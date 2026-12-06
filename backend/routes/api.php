@@ -75,6 +75,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             ->middleware('role:waiter,admin');
         Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus'])
             ->middleware('role:kitchen,waiter,admin');
+        Route::get('/orders/{order}/payments', [OrderController::class, 'payments'])
+            ->middleware('role:waiter,admin');
+        Route::post('/orders/{order}/refund', [OrderController::class, 'refund'])
+            ->middleware('role:admin');
+        Route::get('/orders/{order}/logs', [OrderController::class, 'logs'])
+            ->middleware('role:waiter,kitchen,admin');
 
         // Reports & Dashboard
         Route::get('/reports/daily', [ReportController::class, 'daily'])

@@ -119,21 +119,39 @@ class TableController extends Controller
             $archivedOrders = [];
 
             foreach ($activeOrders as $order) {
+                $previousStatus = $order->status;
+                $now = now();
+
                 if ($order->payment_status === Order::PAYMENT_PAID) {
                     $order->update(['status' => Order::STATUS_PAID]);
+                    $order->recordStatusLog(
+                        $previousStatus,
+                        Order::STATUS_PAID,
+                        $actorId,
+                        $force ? 'Table force-cleared' : 'Table cleared after dining',
+                        $now
+                    );
                 } else {
                     $order->update([
                         'status' => Order::STATUS_CANCELLED,
                         'cancellation_reason' => 'Table force-cleared',
                         'cancelled_by' => $actorId,
-                        'cancelled_at' => now(),
+                        'cancelled_at' => $now,
                     ]);
+                    $order->recordStatusLog(
+                        $previousStatus,
+                        Order::STATUS_CANCELLED,
+                        $actorId,
+                        'Table force-cleared',
+                        $now
+                    );
                 }
 
                 $archivedOrders[] = $order->fresh([
                     'table',
                     'user:id,name,username,role',
                     'items.menuItem.category',
+                    'payments',
                 ]);
             }
 

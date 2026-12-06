@@ -60,6 +60,34 @@ class Order extends Model
         self::PAYMENT_CARD,
     ];
 
+    public const TYPE_DINE_IN = 'dine_in';
+
+    public const TYPE_TAKEOUT = 'takeout';
+
+    public const ORDER_TYPES = [
+        self::TYPE_DINE_IN,
+        self::TYPE_TAKEOUT,
+    ];
+
+    public const DISCOUNT_NONE = 'none';
+
+    public const DISCOUNT_SENIOR = 'senior';
+
+    public const DISCOUNT_PWD = 'pwd';
+
+    public const DISCOUNT_PROMO = 'promo';
+
+    public const DISCOUNT_TYPES = [
+        self::DISCOUNT_NONE,
+        self::DISCOUNT_SENIOR,
+        self::DISCOUNT_PWD,
+        self::DISCOUNT_PROMO,
+    ];
+
+    public const VAT_RATE = 0.12;
+
+    public const STATUTORY_DISCOUNT_RATE = 0.20;
+
     /**
      * Strict forward-only kitchen/dining status transition map (for paid orders).
      *
@@ -77,10 +105,16 @@ class Order extends Model
      */
     protected $fillable = [
         'order_ref',
+        'order_type',
         'table_id',
+        'customer_name',
         'user_id',
         'status',
         'payment_status',
+        'subtotal',
+        'discount_type',
+        'discount_amount',
+        'vat_amount',
         'service_charge',
         'total',
         'payment_method',
@@ -108,6 +142,9 @@ class Order extends Model
     protected function casts(): array
     {
         return [
+            'subtotal' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
+            'vat_amount' => 'decimal:2',
             'service_charge' => 'decimal:2',
             'total' => 'decimal:2',
             'amount_paid' => 'decimal:2',
@@ -123,6 +160,10 @@ class Order extends Model
 
     public function getTableNumberAttribute(): ?string
     {
+        if ($this->table_id === null) {
+            return $this->order_type === self::TYPE_TAKEOUT ? 'Takeout' : null;
+        }
+
         if ($this->relationLoaded('table')) {
             /** @var Table|null $diningTable */
             $diningTable = $this->getRelation('table');
@@ -185,5 +226,34 @@ class Order extends Model
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class, 'order_id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class, 'order_id')->orderBy('paid_at')->orderBy('id');
+    }
+
+    public function statusLogs(): HasMany
+    {
+        return $this->hasMany(OrderStatusLog::class, 'order_id')->orderBy('changed_at')->orderBy('id');
+    }
+
+    public function recordStatusLog(
+        ?string $fromStatus,
+        string $toStatus,
+        ?int $changedBy = null,
+        ?string $notes = null,
+        ?\DateTimeInterface $changedAt = null,
+    ): OrderStatusLog {
+        /** @var OrderStatusLog $log */
+        $log = $this->statusLogs()->create([
+            'from_status' => $fromStatus,
+            'to_status' => $toStatus,
+            'changed_by' => $changedBy,
+            'notes' => $notes,
+            'changed_at' => $changedAt ?? now(),
+        ]);
+
+        return $log;
     }
 }

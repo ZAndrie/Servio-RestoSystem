@@ -176,7 +176,16 @@ class ReportsAndMigrationsTest extends TestCase
 
     public function test_migrations_can_be_rolled_back_and_re_migrated_cleanly(): void
     {
-        $tables = ['users', 'categories', 'menu_items', 'tables', 'orders', 'order_items'];
+        $tables = [
+            'users',
+            'categories',
+            'menu_items',
+            'tables',
+            'orders',
+            'order_items',
+            'payments',
+            'order_status_logs',
+        ];
 
         foreach ($tables as $table) {
             $this->assertTrue(Schema::hasTable($table), "Expected table '{$table}' to exist.");

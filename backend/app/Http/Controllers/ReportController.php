@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Report\DailyReportRequest;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Table;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
@@ -22,6 +23,7 @@ class ReportController extends Controller
                 'table',
                 'user:id,name,username',
                 'items.menuItem',
+                'payments',
             ])
             ->where('payment_status', Order::PAYMENT_PAID)
             ->where('status', '!=', Order::STATUS_CANCELLED)
@@ -40,10 +42,28 @@ class ReportController extends Controller
             })
             ->count();
 
+        $refundsCents = 0;
+        $dailyRefundAmounts = Payment::query()
+            ->where('type', Payment::TYPE_REFUND)
+            ->whereBetween('paid_at', [$start, $end])
+            ->pluck('amount');
+        foreach ($dailyRefundAmounts as $refundAmount) {
+            $refundsCents += (int) round(((float) $refundAmount) * 100);
+        }
+
         $totalSalesCents = 0;
+        $discountsCents = 0;
         $byPaymentMethod = [];
         foreach (Order::PAYMENT_METHODS as $method) {
             $byPaymentMethod[$method] = [
+                'count' => 0,
+                'total_cents' => 0,
+            ];
+        }
+
+        $byOrderType = [];
+        foreach (Order::ORDER_TYPES as $type) {
+            $byOrderType[$type] = [
                 'count' => 0,
                 'total_cents' => 0,
             ];
@@ -54,8 +74,29 @@ class ReportController extends Controller
         foreach ($paidOrders as $order) {
             $orderCents = (int) round(((float) $order->total) * 100);
             $totalSalesCents += $orderCents;
+            $discountsCents += (int) round(((float) ($order->discount_amount ?? 0)) * 100);
 
-            if ($order->payment_method && isset($byPaymentMethod[$order->payment_method])) {
+            $orderType = $order->order_type ?? Order::TYPE_DINE_IN;
+            if (isset($byOrderType[$orderType])) {
+                $byOrderType[$orderType]['count']++;
+                $byOrderType[$orderType]['total_cents'] += $orderCents;
+            }
+
+            $chargePayments = $order->payments->where('type', Payment::TYPE_CHARGE);
+            if ($chargePayments->isNotEmpty()) {
+                $countedMethods = [];
+                foreach ($chargePayments as $payment) {
+                    $method = $payment->payment_method;
+                    if (! isset($byPaymentMethod[$method])) {
+                        continue;
+                    }
+                    $byPaymentMethod[$method]['total_cents'] += (int) round(((float) $payment->amount) * 100);
+                    if (! isset($countedMethods[$method])) {
+                        $byPaymentMethod[$method]['count']++;
+                        $countedMethods[$method] = true;
+                    }
+                }
+            } elseif ($order->payment_method && isset($byPaymentMethod[$order->payment_method])) {
                 $byPaymentMethod[$order->payment_method]['count']++;
                 $byPaymentMethod[$order->payment_method]['total_cents'] += $orderCents;
             }
@@ -87,6 +128,14 @@ class ReportController extends Controller
             ];
         }
 
+        $formattedOrderTypes = [];
+        foreach ($byOrderType as $type => $stats) {
+            $formattedOrderTypes[$type] = [
+                'count' => $stats['count'],
+                'total' => number_format($stats['total_cents'] / 100, 2, '.', ''),
+            ];
+        }
+
         $formattedItemsSold = array_map(
             fn (array $row): array => [
                 'menu_item_id' => $row['menu_item_id'],
@@ -104,10 +153,13 @@ class ReportController extends Controller
             'timezone' => $timezone,
             'summary' => [
                 'total_sales' => number_format($totalSalesCents / 100, 2, '.', ''),
+                'discounts_total' => number_format($discountsCents / 100, 2, '.', ''),
+                'refunds_total' => number_format($refundsCents / 100, 2, '.', ''),
                 'order_count' => $orderCount,
                 'average_order_value' => number_format($averageOrderCents / 100, 2, '.', ''),
                 'cancelled_orders_count' => $cancelledCount,
                 'by_payment_method' => $formattedPaymentMethods,
+                'by_order_type' => $formattedOrderTypes,
             ],
             'items_sold' => $formattedItemsSold,
             'orders' => $paidOrders,

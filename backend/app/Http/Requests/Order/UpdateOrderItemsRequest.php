@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Order;
 
+use App\Models\Order;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateOrderItemsRequest extends FormRequest
 {
@@ -17,6 +19,8 @@ class UpdateOrderItemsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'discount_type' => ['sometimes', 'string', Rule::in(Order::DISCOUNT_TYPES)],
+            'discount_amount' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:99999999.99'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.menu_item_id' => ['required', 'integer', 'exists:menu_items,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:999'],

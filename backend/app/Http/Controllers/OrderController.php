@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Order\CancelOrderRequest;
 use App\Http\Requests\Order\PayOrderRequest;
+use App\Http\Requests\Order\RefundOrderRequest;
 use App\Http\Requests\Order\StoreOrderRequest;
 use App\Http\Requests\Order\UpdateOrderItemsRequest;
 use App\Http\Requests\Order\UpdateOrderStatusRequest;
 use App\Models\MenuItem;
 use App\Models\Order;
+use App\Models\Payment;
 use App\Models\Table;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -51,6 +53,17 @@ class OrderController extends Controller
             }
 
             $query->where('payment_status', $paymentStatus);
+        }
+
+        if ($request->filled('order_type')) {
+            $orderType = trim((string) $request->query('order_type'));
+            if (! in_array($orderType, Order::ORDER_TYPES, true)) {
+                throw ValidationException::withMessages([
+                    'order_type' => ["Invalid order_type filter: {$orderType}"],
+                ]);
+            }
+
+            $query->where('order_type', $orderType);
         }
 
         $activeOnly = false;
@@ -145,27 +158,46 @@ class OrderController extends Controller
     public function store(StoreOrderRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $orderType = (string) ($validated['order_type'] ?? Order::TYPE_DINE_IN);
         $allowOccupied = (bool) ($validated['allow_occupied'] ?? false);
+        $discountType = (string) ($validated['discount_type'] ?? Order::DISCOUNT_NONE);
+        $promoDiscount = array_key_exists('discount_amount', $validated) && $validated['discount_amount'] !== null
+            ? (float) $validated['discount_amount']
+            : null;
         $user = $request->user();
 
-        $order = DB::transaction(function () use ($validated, $allowOccupied, $user): Order {
-            /** @var Table $table */
-            $table = Table::query()->lockForUpdate()->findOrFail($validated['table_id']);
+        $order = DB::transaction(function () use ($validated, $orderType, $allowOccupied, $discountType, $promoDiscount, $user): Order {
+            $table = null;
+            if ($orderType === Order::TYPE_DINE_IN) {
+                /** @var Table $table */
+                $table = Table::query()->lockForUpdate()->findOrFail($validated['table_id']);
 
-            if (! $allowOccupied && $table->status !== Table::STATUS_AVAILABLE) {
-                throw ValidationException::withMessages([
-                    'table_id' => ["Table {$table->table_number} is currently occupied and cannot start a new order."],
-                ]);
+                if (! $allowOccupied && $table->status !== Table::STATUS_AVAILABLE) {
+                    throw ValidationException::withMessages([
+                        'table_id' => ["Table {$table->table_number} is currently occupied and cannot start a new order."],
+                    ]);
+                }
             }
 
-            [$linePayloads, $totalCents] = $this->prepareValidatedLines($validated['items']);
+            [$linePayloads, $subtotalCents] = $this->prepareValidatedLines($validated['items']);
+            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount);
+
+            $customerName = isset($validated['customer_name']) && trim((string) $validated['customer_name']) !== ''
+                ? trim((string) $validated['customer_name'])
+                : null;
 
             $order = Order::query()->create([
-                'table_id' => $table->id,
+                'order_type' => $orderType,
+                'table_id' => $table?->id,
+                'customer_name' => $customerName,
                 'user_id' => $user->id,
                 'status' => Order::STATUS_PENDING,
                 'payment_status' => Order::PAYMENT_UNPAID,
-                'total' => number_format($totalCents / 100, 2, '.', ''),
+                'subtotal' => $pricing['subtotal'],
+                'discount_type' => $discountType,
+                'discount_amount' => $pricing['discount_amount'],
+                'vat_amount' => $pricing['vat_amount'],
+                'total' => $pricing['total'],
             ]);
 
             $orderRef = 'ORD-'.(1000 + $order->id);
@@ -175,11 +207,20 @@ class OrderController extends Controller
                 $order->items()->create($payload);
             }
 
-            $table->update([
-                'status' => Table::STATUS_OCCUPIED,
-                'active_order_id' => $order->id,
-                'active_order_ref' => $orderRef,
-            ]);
+            if ($table !== null) {
+                $table->update([
+                    'status' => Table::STATUS_OCCUPIED,
+                    'active_order_id' => $order->id,
+                    'active_order_ref' => $orderRef,
+                ]);
+            }
+
+            $order->recordStatusLog(
+                null,
+                Order::STATUS_PENDING,
+                $user->id,
+                "Order created ({$orderType})"
+            );
 
             return $order->fresh($this->orderRelations());
         });
@@ -212,7 +253,14 @@ class OrderController extends Controller
                 ]);
             }
 
-            [$linePayloads, $totalCents] = $this->prepareValidatedLines($validated['items']);
+            [$linePayloads, $subtotalCents] = $this->prepareValidatedLines($validated['items']);
+
+            $discountType = (string) ($validated['discount_type'] ?? $lockedOrder->discount_type ?? Order::DISCOUNT_NONE);
+            $promoDiscount = array_key_exists('discount_amount', $validated)
+                ? ($validated['discount_amount'] !== null ? (float) $validated['discount_amount'] : null)
+                : ($discountType === Order::DISCOUNT_PROMO ? (float) $lockedOrder->discount_amount : null);
+
+            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount);
 
             $lockedOrder->items()->delete();
             foreach ($linePayloads as $payload) {
@@ -220,7 +268,11 @@ class OrderController extends Controller
             }
 
             $lockedOrder->update([
-                'total' => number_format($totalCents / 100, 2, '.', ''),
+                'subtotal' => $pricing['subtotal'],
+                'discount_type' => $discountType,
+                'discount_amount' => $pricing['discount_amount'],
+                'vat_amount' => $pricing['vat_amount'],
+                'total' => $pricing['total'],
             ]);
 
             return $lockedOrder->fresh($this->orderRelations());
@@ -256,12 +308,24 @@ class OrderController extends Controller
                 $existingCents += (int) round(((float) $existingItem->unit_price) * 100) * (int) $existingItem->quantity;
             }
 
+            $subtotalCents = $existingCents + $addedCents;
+            $discountType = (string) ($validated['discount_type'] ?? $lockedOrder->discount_type ?? Order::DISCOUNT_NONE);
+            $promoDiscount = array_key_exists('discount_amount', $validated)
+                ? ($validated['discount_amount'] !== null ? (float) $validated['discount_amount'] : null)
+                : ($discountType === Order::DISCOUNT_PROMO ? (float) $lockedOrder->discount_amount : null);
+
+            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount);
+
             foreach ($linePayloads as $payload) {
                 $lockedOrder->items()->create($payload);
             }
 
             $lockedOrder->update([
-                'total' => number_format(($existingCents + $addedCents) / 100, 2, '.', ''),
+                'subtotal' => $pricing['subtotal'],
+                'discount_type' => $discountType,
+                'discount_amount' => $pricing['discount_amount'],
+                'vat_amount' => $pricing['vat_amount'],
+                'total' => $pricing['total'],
             ]);
 
             return $lockedOrder->fresh($this->orderRelations());
@@ -276,9 +340,10 @@ class OrderController extends Controller
         $user = $request->user();
 
         return DB::transaction(function () use ($order, $targetStatus, $user): JsonResponse {
-            // Consistent lock hierarchy: always lock parent table before order to prevent deadlocks.
-            /** @var Table $lockedTable */
-            $lockedTable = Table::query()->lockForUpdate()->findOrFail($order->table_id);
+            // Consistent lock hierarchy: always lock parent table (when dine-in) before order to prevent deadlocks.
+            $lockedTable = $order->table_id !== null
+                ? Table::query()->lockForUpdate()->findOrFail($order->table_id)
+                : null;
 
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
@@ -316,11 +381,19 @@ class OrderController extends Controller
                 ], Response::HTTP_FORBIDDEN);
             }
 
+            $previousStatus = $lockedOrder->status;
+
             $lockedOrder->update([
                 'status' => $targetStatus,
             ]);
 
-            if ($targetStatus === Order::STATUS_PAID) {
+            $lockedOrder->recordStatusLog(
+                $previousStatus,
+                $targetStatus,
+                $user->id
+            );
+
+            if ($targetStatus === Order::STATUS_PAID && $lockedTable !== null) {
                 $this->syncTableState($lockedTable, $lockedOrder->id);
             }
 
@@ -331,11 +404,13 @@ class OrderController extends Controller
     public function pay(PayOrderRequest $request, Order $order): JsonResponse
     {
         $validated = $request->validated();
+        $actorId = $request->user()?->id;
 
-        $paidOrder = DB::transaction(function () use ($order, $validated): Order {
-            // Consistent lock hierarchy: always lock parent table before order to prevent deadlocks.
-            /** @var Table $lockedTable */
-            $lockedTable = Table::query()->lockForUpdate()->findOrFail($order->table_id);
+        $paidOrder = DB::transaction(function () use ($order, $validated, $actorId): Order {
+            // Consistent lock hierarchy: always lock parent table (when dine-in) before order to prevent deadlocks.
+            $lockedTable = $order->table_id !== null
+                ? Table::query()->lockForUpdate()->findOrFail($order->table_id)
+                : null;
 
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
@@ -353,40 +428,145 @@ class OrderController extends Controller
             }
 
             $totalCents = (int) round(((float) $lockedOrder->total) * 100);
-            $amountPaidCents = (int) round(((float) $validated['amount_paid']) * 100);
-            $method = $validated['payment_method'];
 
-            if ($amountPaidCents < $totalCents) {
+            // Normalize single-payment and split-payment payloads into a uniform leg list.
+            $rawLegs = isset($validated['payments']) && is_array($validated['payments'])
+                ? $validated['payments']
+                : [[
+                    'payment_method' => $validated['payment_method'],
+                    'amount_paid' => $validated['amount_paid'],
+                    'reference_no' => $validated['reference_no'] ?? null,
+                    'notes' => $validated['notes'] ?? null,
+                ]];
+
+            $totalTenderedCents = 0;
+            $digitalCents = 0;
+            $hasCashLeg = false;
+            $normalizedLegs = [];
+
+            foreach ($rawLegs as $leg) {
+                $method = (string) $leg['payment_method'];
+                $legCents = (int) round(((float) $leg['amount_paid']) * 100);
+                $totalTenderedCents += $legCents;
+
+                if ($method === Order::PAYMENT_CASH) {
+                    $hasCashLeg = true;
+                } else {
+                    $digitalCents += $legCents;
+                }
+
+                $normalizedLegs[] = [
+                    'payment_method' => $method,
+                    'tendered_cents' => $legCents,
+                    'reference_no' => isset($leg['reference_no']) && trim((string) $leg['reference_no']) !== ''
+                        ? trim((string) $leg['reference_no'])
+                        : null,
+                    'notes' => isset($leg['notes']) && trim((string) $leg['notes']) !== ''
+                        ? trim((string) $leg['notes'])
+                        : null,
+                ];
+            }
+
+            if ($totalTenderedCents < $totalCents) {
                 throw ValidationException::withMessages([
                     'amount_paid' => ["Amount paid must be at least the order total ({$lockedOrder->total})."],
                 ]);
             }
 
-            if (in_array($method, [Order::PAYMENT_GCASH, Order::PAYMENT_CARD], true) && $amountPaidCents !== $totalCents) {
+            if ($digitalCents > $totalCents || (! $hasCashLeg && $digitalCents !== $totalCents)) {
+                $methodLabel = count($normalizedLegs) === 1
+                    ? $normalizedLegs[0]['payment_method']
+                    : 'gcash/card';
+
                 throw ValidationException::withMessages([
-                    'amount_paid' => ["Digital payments ({$method}) must match the exact order total ({$lockedOrder->total})."],
+                    'amount_paid' => ["Digital payments ({$methodLabel}) must match the exact order total ({$lockedOrder->total})."],
                 ]);
             }
 
+            // Allocate applied amounts: digital legs apply in full first, cash legs absorb remaining balance + change.
+            $remainingCents = $totalCents;
+            $paymentRows = [];
+
+            foreach ($normalizedLegs as $index => $leg) {
+                if ($leg['payment_method'] !== Order::PAYMENT_CASH) {
+                    $appliedCents = min($leg['tendered_cents'], $remainingCents);
+                    $remainingCents -= $appliedCents;
+                    $paymentRows[$index] = [
+                        'payment_method' => $leg['payment_method'],
+                        'applied_cents' => $appliedCents,
+                        'tendered_cents' => $leg['tendered_cents'],
+                        'change_cents' => $leg['tendered_cents'] - $appliedCents,
+                        'reference_no' => $leg['reference_no'],
+                        'notes' => $leg['notes'],
+                    ];
+                }
+            }
+
+            foreach ($normalizedLegs as $index => $leg) {
+                if ($leg['payment_method'] === Order::PAYMENT_CASH) {
+                    $appliedCents = min($leg['tendered_cents'], $remainingCents);
+                    $remainingCents -= $appliedCents;
+                    $paymentRows[$index] = [
+                        'payment_method' => $leg['payment_method'],
+                        'applied_cents' => $appliedCents,
+                        'tendered_cents' => $leg['tendered_cents'],
+                        'change_cents' => $leg['tendered_cents'] - $appliedCents,
+                        'reference_no' => $leg['reference_no'],
+                        'notes' => $leg['notes'],
+                    ];
+                }
+            }
+
+            ksort($paymentRows);
+
             $now = now();
+            $primaryMethod = $normalizedLegs[0]['payment_method'];
 
             // Pay-First, Dine-After: mark payment_status='paid', keep status='pending' so
             // the Kitchen Display receives the ticket, start prep timer at paid moment
-            // (retained for current frontend OrderCard.vue compatibility), and keep the table occupied.
+            // (retained for current frontend OrderCard.vue compatibility), and keep dine-in table occupied.
             $lockedOrder->update([
                 'payment_status' => Order::PAYMENT_PAID,
                 'status' => Order::STATUS_PENDING,
-                'payment_method' => $method,
-                'amount_paid' => number_format($amountPaidCents / 100, 2, '.', ''),
+                'payment_method' => $primaryMethod,
+                'amount_paid' => number_format($totalTenderedCents / 100, 2, '.', ''),
                 'paid_at' => $now,
                 'created_at' => $now,
             ]);
 
-            $lockedTable->update([
-                'status' => Table::STATUS_OCCUPIED,
-                'active_order_id' => $lockedOrder->id,
-                'active_order_ref' => $lockedOrder->order_ref,
-            ]);
+            foreach ($paymentRows as $row) {
+                $lockedOrder->payments()->create([
+                    'type' => Payment::TYPE_CHARGE,
+                    'payment_method' => $row['payment_method'],
+                    'amount' => number_format($row['applied_cents'] / 100, 2, '.', ''),
+                    'tendered_amount' => number_format($row['tendered_cents'] / 100, 2, '.', ''),
+                    'change_amount' => number_format($row['change_cents'] / 100, 2, '.', ''),
+                    'reference_no' => $row['reference_no'],
+                    'notes' => $row['notes'],
+                    'processed_by' => $actorId,
+                    'paid_at' => $now,
+                ]);
+            }
+
+            $methodsSummary = count($normalizedLegs) > 1
+                ? 'split: '.implode('+', array_unique(array_column($normalizedLegs, 'payment_method')))
+                : $primaryMethod;
+
+            $lockedOrder->recordStatusLog(
+                Order::STATUS_PENDING,
+                Order::STATUS_PENDING,
+                $actorId,
+                "Payment settled ({$methodsSummary})",
+                $now
+            );
+
+            if ($lockedTable !== null) {
+                $lockedTable->update([
+                    'status' => Table::STATUS_OCCUPIED,
+                    'active_order_id' => $lockedOrder->id,
+                    'active_order_ref' => $lockedOrder->order_ref,
+                ]);
+            }
 
             return $lockedOrder->fresh($this->orderRelations());
         });
@@ -400,12 +580,13 @@ class OrderController extends Controller
         $actorId = $request->user()->id;
 
         $cancelledOrder = DB::transaction(function () use ($order, $validated, $actorId): Order {
-            // Consistent lock hierarchy: always lock parent table before order to prevent deadlocks.
-            /** @var Table $lockedTable */
-            $lockedTable = Table::query()->lockForUpdate()->findOrFail($order->table_id);
+            // Consistent lock hierarchy: always lock parent table (when dine-in) before order to prevent deadlocks.
+            $lockedTable = $order->table_id !== null
+                ? Table::query()->lockForUpdate()->findOrFail($order->table_id)
+                : null;
 
             /** @var Order $lockedOrder */
-            $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
+            $lockedOrder = Order::query()->with('payments')->lockForUpdate()->findOrFail($order->id);
 
             if ($lockedOrder->status === Order::STATUS_CANCELLED) {
                 throw ValidationException::withMessages([
@@ -419,19 +600,248 @@ class OrderController extends Controller
                 ]);
             }
 
+            $previousStatus = $lockedOrder->status;
+            $reason = trim($validated['reason']);
+            $now = now();
+
             $lockedOrder->update([
                 'status' => Order::STATUS_CANCELLED,
-                'cancellation_reason' => trim($validated['reason']),
+                'cancellation_reason' => $reason,
                 'cancelled_by' => $actorId,
-                'cancelled_at' => now(),
+                'cancelled_at' => $now,
             ]);
 
-            $this->syncTableState($lockedTable, $lockedOrder->id);
+            // Record automatic refund ledger entries when cancelling an already-paid order.
+            if ($lockedOrder->payment_status === Order::PAYMENT_PAID) {
+                $this->recordCancellationRefunds($lockedOrder, $actorId, $reason, $now);
+            }
+
+            $lockedOrder->recordStatusLog(
+                $previousStatus,
+                Order::STATUS_CANCELLED,
+                $actorId,
+                $reason,
+                $now
+            );
+
+            if ($lockedTable !== null) {
+                $this->syncTableState($lockedTable, $lockedOrder->id);
+            }
 
             return $lockedOrder->fresh($this->orderRelations());
         });
 
         return response()->json($cancelledOrder);
+    }
+
+    public function payments(Order $order): JsonResponse
+    {
+        $payments = $order->payments()
+            ->with('processedBy:id,name,username,role')
+            ->get();
+
+        $chargedCents = 0;
+        $refundedCents = 0;
+
+        foreach ($payments as $payment) {
+            $cents = (int) round(((float) $payment->amount) * 100);
+            if ($payment->type === Payment::TYPE_REFUND) {
+                $refundedCents += $cents;
+            } else {
+                $chargedCents += $cents;
+            }
+        }
+
+        return response()->json([
+            'order_id' => $order->id,
+            'order_ref' => $order->order_ref,
+            'order_total' => $order->total,
+            'charged_total' => number_format($chargedCents / 100, 2, '.', ''),
+            'refunded_total' => number_format($refundedCents / 100, 2, '.', ''),
+            'net_paid' => number_format(max(0, $chargedCents - $refundedCents) / 100, 2, '.', ''),
+            'payments' => $payments,
+        ]);
+    }
+
+    public function refund(RefundOrderRequest $request, Order $order): JsonResponse
+    {
+        $validated = $request->validated();
+        $actorId = $request->user()->id;
+
+        $payment = DB::transaction(function () use ($order, $validated, $actorId): Payment {
+            if ($order->table_id !== null) {
+                Table::query()->lockForUpdate()->findOrFail($order->table_id);
+            }
+
+            /** @var Order $lockedOrder */
+            $lockedOrder = Order::query()->with('payments')->lockForUpdate()->findOrFail($order->id);
+
+            if ($lockedOrder->payment_status !== Order::PAYMENT_PAID) {
+                throw ValidationException::withMessages([
+                    'order' => ['Only paid orders can be refunded.'],
+                ]);
+            }
+
+            $refundCents = (int) round(((float) $validated['amount']) * 100);
+            $chargedCents = 0;
+            $refundedCents = 0;
+
+            foreach ($lockedOrder->payments as $entry) {
+                $cents = (int) round(((float) $entry->amount) * 100);
+                if ($entry->type === Payment::TYPE_REFUND) {
+                    $refundedCents += $cents;
+                } else {
+                    $chargedCents += $cents;
+                }
+            }
+
+            if ($chargedCents === 0) {
+                $chargedCents = (int) round(((float) $lockedOrder->total) * 100);
+            }
+
+            $refundableCents = max(0, $chargedCents - $refundedCents);
+            if ($refundCents > $refundableCents) {
+                $remainingFormatted = number_format($refundableCents / 100, 2, '.', '');
+                throw ValidationException::withMessages([
+                    'amount' => ["Refund amount exceeds the remaining refundable balance ({$remainingFormatted})."],
+                ]);
+            }
+
+            $now = now();
+            $formattedAmount = number_format($refundCents / 100, 2, '.', '');
+            $reason = trim($validated['reason']);
+
+            /** @var Payment $refund */
+            $refund = $lockedOrder->payments()->create([
+                'type' => Payment::TYPE_REFUND,
+                'payment_method' => $validated['payment_method'],
+                'amount' => $formattedAmount,
+                'tendered_amount' => $formattedAmount,
+                'change_amount' => '0.00',
+                'reference_no' => isset($validated['reference_no']) && trim((string) $validated['reference_no']) !== ''
+                    ? trim((string) $validated['reference_no'])
+                    : null,
+                'notes' => $reason,
+                'processed_by' => $actorId,
+                'paid_at' => $now,
+            ]);
+
+            $lockedOrder->recordStatusLog(
+                $lockedOrder->status,
+                $lockedOrder->status,
+                $actorId,
+                "Refund issued ({$validated['payment_method']} {$formattedAmount}): {$reason}",
+                $now
+            );
+
+            return $refund->load('processedBy:id,name,username,role');
+        });
+
+        return response()->json($payment, Response::HTTP_CREATED);
+    }
+
+    public function logs(Order $order): JsonResponse
+    {
+        $logs = $order->statusLogs()
+            ->with('changedBy:id,name,username,role')
+            ->get();
+
+        $preparingAt = $logs->firstWhere('to_status', Order::STATUS_PREPARING)?->changed_at;
+        $readyAt = $logs->firstWhere('to_status', Order::STATUS_READY)?->changed_at;
+        $servedAt = $logs->firstWhere('to_status', Order::STATUS_SERVED)?->changed_at;
+        $paidAt = $order->paid_at;
+
+        return response()->json([
+            'order_id' => $order->id,
+            'order_ref' => $order->order_ref,
+            'metrics' => [
+                'kitchen_wait_seconds' => ($paidAt && $preparingAt)
+                    ? max(0, (int) $paidAt->diffInSeconds($preparingAt, false))
+                    : null,
+                'prep_seconds' => ($preparingAt && $readyAt)
+                    ? max(0, (int) $preparingAt->diffInSeconds($readyAt, false))
+                    : null,
+                'total_cycle_seconds' => ($paidAt && $servedAt)
+                    ? max(0, (int) $paidAt->diffInSeconds($servedAt, false))
+                    : null,
+            ],
+            'logs' => $logs,
+        ]);
+    }
+
+    /**
+     * Compute subtotal, statutory/promo discount, VAT breakdown, and final total in formatted decimals.
+     *
+     * @return array{subtotal: string, discount_amount: string, vat_amount: string, total: string}
+     */
+    private function computePricing(int $subtotalCents, string $discountType, ?float $promoDiscountAmount): array
+    {
+        if (in_array($discountType, [Order::DISCOUNT_SENIOR, Order::DISCOUNT_PWD], true)) {
+            $vatExemptBaseCents = (int) round($subtotalCents / (1 + Order::VAT_RATE));
+            $discountCents = (int) round($vatExemptBaseCents * Order::STATUTORY_DISCOUNT_RATE);
+            $vatCents = 0;
+            $totalCents = max(0, $vatExemptBaseCents - $discountCents);
+        } elseif ($discountType === Order::DISCOUNT_PROMO) {
+            $requestedCents = (int) round(((float) ($promoDiscountAmount ?? 0)) * 100);
+            if ($requestedCents > $subtotalCents) {
+                throw ValidationException::withMessages([
+                    'discount_amount' => ['Discount amount cannot exceed the order subtotal.'],
+                ]);
+            }
+
+            $discountCents = max(0, $requestedCents);
+            $totalCents = $subtotalCents - $discountCents;
+            $vatCents = $totalCents - (int) round($totalCents / (1 + Order::VAT_RATE));
+        } else {
+            $discountCents = 0;
+            $totalCents = $subtotalCents;
+            $vatCents = $totalCents - (int) round($totalCents / (1 + Order::VAT_RATE));
+        }
+
+        return [
+            'subtotal' => number_format($subtotalCents / 100, 2, '.', ''),
+            'discount_amount' => number_format($discountCents / 100, 2, '.', ''),
+            'vat_amount' => number_format($vatCents / 100, 2, '.', ''),
+            'total' => number_format($totalCents / 100, 2, '.', ''),
+        ];
+    }
+
+    private function recordCancellationRefunds(Order $lockedOrder, int $actorId, string $reason, Carbon $now): void
+    {
+        $netByMethod = [];
+
+        foreach ($lockedOrder->payments as $entry) {
+            $method = $entry->payment_method;
+            $cents = (int) round(((float) $entry->amount) * 100);
+            $netByMethod[$method] = ($netByMethod[$method] ?? 0)
+                + ($entry->type === Payment::TYPE_REFUND ? -$cents : $cents);
+        }
+
+        if ($netByMethod === []) {
+            $totalCents = (int) round(((float) $lockedOrder->total) * 100);
+            $method = $lockedOrder->payment_method ?? Order::PAYMENT_CASH;
+            if ($totalCents > 0) {
+                $netByMethod[$method] = $totalCents;
+            }
+        }
+
+        foreach ($netByMethod as $method => $refundableCents) {
+            if ($refundableCents <= 0) {
+                continue;
+            }
+
+            $formatted = number_format($refundableCents / 100, 2, '.', '');
+            $lockedOrder->payments()->create([
+                'type' => Payment::TYPE_REFUND,
+                'payment_method' => $method,
+                'amount' => $formatted,
+                'tendered_amount' => $formatted,
+                'change_amount' => '0.00',
+                'notes' => "Order cancelled: {$reason}",
+                'processed_by' => $actorId,
+                'paid_at' => $now,
+            ]);
+        }
     }
 
     /**
@@ -524,6 +934,7 @@ class OrderController extends Controller
             'table',
             'user:id,name,username,role',
             'items.menuItem.category',
+            'payments',
         ];
     }
 }
