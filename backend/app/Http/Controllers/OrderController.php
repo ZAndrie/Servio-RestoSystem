@@ -8,6 +8,7 @@ use App\Http\Requests\Order\RefundOrderRequest;
 use App\Http\Requests\Order\StoreOrderRequest;
 use App\Http\Requests\Order\UpdateOrderItemsRequest;
 use App\Http\Requests\Order\UpdateOrderStatusRequest;
+use App\Http\Resources\KitchenOrderResource;
 use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Payment;
@@ -16,6 +17,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,9 +25,16 @@ use Throwable;
 
 class OrderController extends Controller
 {
+    private const KITCHEN_VISIBLE_STATUSES = [
+        Order::STATUS_PENDING,
+        Order::STATUS_PREPARING,
+        Order::STATUS_READY,
+    ];
+
     public function index(Request $request): JsonResponse
     {
-        $query = Order::query()->with($this->orderRelations());
+        $isKitchen = $request->user()?->role === User::ROLE_KITCHEN;
+        $query = Order::query()->with($isKitchen ? $this->kitchenRelations() : $this->orderRelations());
 
         $statuses = [];
         if ($request->filled('status')) {
@@ -41,10 +50,23 @@ class OrderController extends Controller
                 ]);
             }
 
+            if ($isKitchen) {
+                $statuses = array_values(array_intersect($statuses, self::KITCHEN_VISIBLE_STATUSES));
+                if ($statuses === []) {
+                    return response()->json([]);
+                }
+            }
+
+            $query->whereIn('status', $statuses);
+        } elseif ($isKitchen) {
+            $statuses = self::KITCHEN_VISIBLE_STATUSES;
             $query->whereIn('status', $statuses);
         }
 
-        if ($request->filled('payment_status')) {
+        if ($isKitchen) {
+            // Pay-First invariant: Kitchen clients strictly see paid tickets only.
+            $query->where('payment_status', Order::PAYMENT_PAID);
+        } elseif ($request->filled('payment_status')) {
             $paymentStatus = trim((string) $request->query('payment_status'));
             if (! in_array($paymentStatus, Order::PAYMENT_STATUSES, true)) {
                 throw ValidationException::withMessages([
@@ -149,87 +171,145 @@ class OrderController extends Controller
                 ]);
             }
 
-            return response()->json($query->paginate((int) $perPageRaw));
+            $paginator = $query->paginate((int) $perPageRaw);
+            if ($isKitchen) {
+                $paginator->through(
+                    fn (Order $order): array => KitchenOrderResource::make($order)->resolve($request)
+                );
+            }
+
+            return response()->json($paginator);
         }
 
-        return response()->json($query->get());
+        $orders = $query->get();
+
+        if ($isKitchen) {
+            return response()->json(KitchenOrderResource::collection($orders)->resolve($request));
+        }
+
+        return response()->json($orders);
     }
 
     public function store(StoreOrderRequest $request): JsonResponse
     {
         $validated = $request->validated();
-        $orderType = (string) ($validated['order_type'] ?? Order::TYPE_DINE_IN);
-        $allowOccupied = (bool) ($validated['allow_occupied'] ?? false);
-        $discountType = (string) ($validated['discount_type'] ?? Order::DISCOUNT_NONE);
-        $promoDiscount = array_key_exists('discount_amount', $validated) && $validated['discount_amount'] !== null
-            ? (float) $validated['discount_amount']
-            : null;
         $user = $request->user();
 
-        $order = DB::transaction(function () use ($validated, $orderType, $allowOccupied, $discountType, $promoDiscount, $user): Order {
-            $table = null;
-            if ($orderType === Order::TYPE_DINE_IN) {
-                /** @var Table $table */
-                $table = Table::query()->lockForUpdate()->findOrFail($validated['table_id']);
+        $rawIdempotencyKey = $request->header('Idempotency-Key');
+        $idempotencyKey = is_string($rawIdempotencyKey) ? trim($rawIdempotencyKey) : '';
+        if ($idempotencyKey !== '' && strlen($idempotencyKey) > 128) {
+            throw ValidationException::withMessages([
+                'idempotency_key' => ['The Idempotency-Key header may not exceed 128 characters.'],
+            ]);
+        }
 
-                if (! $allowOccupied && $table->status !== Table::STATUS_AVAILABLE) {
-                    throw ValidationException::withMessages([
-                        'table_id' => ["Table {$table->table_number} is currently occupied and cannot start a new order."],
-                    ]);
-                }
-            }
-
-            [$linePayloads, $subtotalCents] = $this->prepareValidatedLines($validated['items']);
-            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount);
-
-            $customerName = isset($validated['customer_name']) && trim((string) $validated['customer_name']) !== ''
-                ? trim((string) $validated['customer_name'])
+        $createOrder = function () use ($validated, $user): Order {
+            $orderType = (string) ($validated['order_type'] ?? Order::TYPE_DINE_IN);
+            $allowOccupied = (bool) ($validated['allow_occupied'] ?? false);
+            $discountType = (string) ($validated['discount_type'] ?? Order::DISCOUNT_NONE);
+            $promoDiscount = array_key_exists('discount_amount', $validated) && $validated['discount_amount'] !== null
+                ? (float) $validated['discount_amount']
                 : null;
 
-            $order = Order::query()->create([
-                'order_type' => $orderType,
-                'table_id' => $table?->id,
-                'customer_name' => $customerName,
-                'user_id' => $user->id,
-                'status' => Order::STATUS_PENDING,
-                'payment_status' => Order::PAYMENT_UNPAID,
-                'subtotal' => $pricing['subtotal'],
-                'discount_type' => $discountType,
-                'discount_amount' => $pricing['discount_amount'],
-                'vat_amount' => $pricing['vat_amount'],
-                'total' => $pricing['total'],
-            ]);
+            return DB::transaction(function () use ($validated, $orderType, $allowOccupied, $discountType, $promoDiscount, $user): Order {
+                $table = null;
+                if ($orderType === Order::TYPE_DINE_IN) {
+                    /** @var Table $table */
+                    $table = Table::query()->lockForUpdate()->findOrFail($validated['table_id']);
 
-            $orderRef = 'ORD-'.(1000 + $order->id);
-            $order->update(['order_ref' => $orderRef]);
+                    if (! $allowOccupied && $table->status !== Table::STATUS_AVAILABLE) {
+                        throw ValidationException::withMessages([
+                            'table_id' => ["Table {$table->table_number} is currently occupied and cannot start a new order."],
+                        ]);
+                    }
+                }
 
-            foreach ($linePayloads as $payload) {
-                $order->items()->create($payload);
-            }
+                [$linePayloads, $subtotalCents] = $this->prepareValidatedLines($validated['items']);
+                $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount);
 
-            if ($table !== null) {
-                $table->update([
-                    'status' => Table::STATUS_OCCUPIED,
-                    'active_order_id' => $order->id,
-                    'active_order_ref' => $orderRef,
+                $customerName = isset($validated['customer_name']) && trim((string) $validated['customer_name']) !== ''
+                    ? trim((string) $validated['customer_name'])
+                    : null;
+
+                $order = Order::query()->create([
+                    'order_type' => $orderType,
+                    'table_id' => $table?->id,
+                    'customer_name' => $customerName,
+                    'user_id' => $user->id,
+                    'status' => Order::STATUS_PENDING,
+                    'payment_status' => Order::PAYMENT_UNPAID,
+                    'subtotal' => $pricing['subtotal'],
+                    'discount_type' => $discountType,
+                    'discount_amount' => $pricing['discount_amount'],
+                    'vat_amount' => $pricing['vat_amount'],
+                    'total' => $pricing['total'],
                 ]);
-            }
 
-            $order->recordStatusLog(
-                null,
-                Order::STATUS_PENDING,
-                $user->id,
-                "Order created ({$orderType})"
-            );
+                $orderRef = 'ORD-'.(1000 + $order->id);
+                $order->update(['order_ref' => $orderRef]);
 
-            return $order->fresh($this->orderRelations());
-        });
+                foreach ($linePayloads as $payload) {
+                    $order->items()->create($payload);
+                }
 
-        return response()->json($order, Response::HTTP_CREATED);
+                if ($table !== null) {
+                    $table->update([
+                        'status' => Table::STATUS_OCCUPIED,
+                        'active_order_id' => $order->id,
+                        'active_order_ref' => $orderRef,
+                    ]);
+                }
+
+                $order->recordStatusLog(
+                    null,
+                    Order::STATUS_PENDING,
+                    $user->id,
+                    "Order created ({$orderType})"
+                );
+
+                return $order->fresh($this->orderRelations());
+            });
+        };
+
+        if ($idempotencyKey !== '') {
+            $cacheKey = 'servio:idempotency:order:'.$user->id.':'.hash('sha256', $idempotencyKey);
+            $lock = Cache::lock($cacheKey.':lock', 10);
+
+            return $lock->block(5, function () use ($cacheKey, $createOrder): JsonResponse {
+                $existingOrderId = Cache::get($cacheKey);
+                if (is_numeric($existingOrderId)) {
+                    $existing = Order::query()->with($this->orderRelations())->find((int) $existingOrderId);
+                    if ($existing !== null) {
+                        return response()->json($existing, Response::HTTP_OK)
+                            ->header('X-Idempotent-Replay', 'true');
+                    }
+                }
+
+                $order = $createOrder();
+                Cache::put($cacheKey, $order->id, now()->addMinutes(10));
+
+                return response()->json($order, Response::HTTP_CREATED)
+                    ->header('X-Idempotent-Replay', 'false');
+            });
+        }
+
+        return response()->json($createOrder(), Response::HTTP_CREATED);
     }
 
-    public function show(Order $order): JsonResponse
+    public function show(Request $request, Order $order): JsonResponse
     {
+        if ($request->user()?->role === User::ROLE_KITCHEN) {
+            if ($order->payment_status !== Order::PAYMENT_PAID) {
+                return response()->json([
+                    'message' => 'Forbidden. Unpaid orders are not visible to kitchen staff.',
+                ], Response::HTTP_FORBIDDEN);
+            }
+
+            return response()->json(
+                KitchenOrderResource::make($order->load($this->kitchenRelations()))->resolve($request)
+            );
+        }
+
         return response()->json($order->load($this->orderRelations()));
     }
 
@@ -339,7 +419,7 @@ class OrderController extends Controller
         $targetStatus = $request->validated('status');
         $user = $request->user();
 
-        return DB::transaction(function () use ($order, $targetStatus, $user): JsonResponse {
+        return DB::transaction(function () use ($request, $order, $targetStatus, $user): JsonResponse {
             // Consistent lock hierarchy: always lock parent table (when dine-in) before order to prevent deadlocks.
             $lockedTable = $order->table_id !== null
                 ? Table::query()->lockForUpdate()->findOrFail($order->table_id)
@@ -395,6 +475,12 @@ class OrderController extends Controller
 
             if ($targetStatus === Order::STATUS_PAID && $lockedTable !== null) {
                 $this->syncTableState($lockedTable, $lockedOrder->id);
+            }
+
+            if ($user->role === User::ROLE_KITCHEN) {
+                return response()->json(
+                    KitchenOrderResource::make($lockedOrder->fresh($this->kitchenRelations()))->resolve($request)
+                );
             }
 
             return response()->json($lockedOrder->fresh($this->orderRelations()));
@@ -525,11 +611,14 @@ class OrderController extends Controller
             // Pay-First, Dine-After: mark payment_status='paid', keep status='pending' so
             // the Kitchen Display receives the ticket, start prep timer at paid moment
             // (retained for current frontend OrderCard.vue compatibility), and keep dine-in table occupied.
+            $changeCents = max(0, $totalTenderedCents - $totalCents);
+
             $lockedOrder->update([
                 'payment_status' => Order::PAYMENT_PAID,
                 'status' => Order::STATUS_PENDING,
                 'payment_method' => $primaryMethod,
                 'amount_paid' => number_format($totalTenderedCents / 100, 2, '.', ''),
+                'change_amount' => number_format($changeCents / 100, 2, '.', ''),
                 'paid_at' => $now,
                 'created_at' => $now,
             ]);
@@ -935,6 +1024,17 @@ class OrderController extends Controller
             'user:id,name,username,role',
             'items.menuItem.category',
             'payments',
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function kitchenRelations(): array
+    {
+        return [
+            'table:id,table_number,capacity,status',
+            'items.menuItem.category',
         ];
     }
 }

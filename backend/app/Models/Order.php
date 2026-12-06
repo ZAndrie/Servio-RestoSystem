@@ -119,6 +119,7 @@ class Order extends Model
         'total',
         'payment_method',
         'amount_paid',
+        'change_amount',
         'cancellation_reason',
         'cancelled_by',
         'cancelled_at',
@@ -148,6 +149,7 @@ class Order extends Model
             'service_charge' => 'decimal:2',
             'total' => 'decimal:2',
             'amount_paid' => 'decimal:2',
+            'change_amount' => 'decimal:2',
             'cancelled_at' => 'datetime',
             'paid_at' => 'datetime',
         ];
@@ -186,8 +188,12 @@ class Order extends Model
         return $this->user()->value('name');
     }
 
-    public function getChangeAmountAttribute(): ?string
+    public function getChangeAmountAttribute(?string $value = null): ?string
     {
+        if ($value !== null) {
+            return number_format((float) $value, 2, '.', '');
+        }
+
         if ($this->amount_paid === null) {
             return null;
         }

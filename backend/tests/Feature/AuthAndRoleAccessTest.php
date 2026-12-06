@@ -143,11 +143,12 @@ class AuthAndRoleAccessTest extends TestCase
         ])->assertForbidden();
         $this->patchJson("/api/menu-items/{$menuItem->id}/availability", ['is_available' => false])->assertForbidden();
         $this->getJson('/api/reports/daily')->assertForbidden();
-        // Waiter CAN access tables, menu, orders, dashboard
+        $this->getJson('/api/reports/sales')->assertForbidden();
+        $this->getJson('/api/dashboard')->assertForbidden();
+        // Waiter CAN access tables, menu, and orders
         $this->getJson('/api/categories')->assertOk();
         $this->getJson('/api/menu-items')->assertOk();
         $this->getJson('/api/tables')->assertOk();
-        $this->getJson('/api/dashboard')->assertOk();
 
         // Kitchen cannot access admin, tables, POS order creation, payment, cancel, dashboard, or reports
         Sanctum::actingAs($kitchen);

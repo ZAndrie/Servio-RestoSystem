@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\MenuItemController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\ReportController;
@@ -9,7 +10,8 @@ use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-// Public authentication endpoint (rate limited per username + IP)
+// Public health check & authentication endpoints
+Route::get('/health', HealthController::class)->middleware('throttle:60,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 // Protected API endpoints (Sanctum token + active staff account required)
@@ -82,10 +84,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('/orders/{order}/logs', [OrderController::class, 'logs'])
             ->middleware('role:waiter,kitchen,admin');
 
-        // Reports & Dashboard
+        // Reports & Dashboard (Admin only per Rev 2.0 RBAC Matrix)
         Route::get('/reports/daily', [ReportController::class, 'daily'])
             ->middleware('role:admin');
+        Route::get('/reports/sales', [ReportController::class, 'sales'])
+            ->middleware('role:admin');
         Route::get('/dashboard', [ReportController::class, 'dashboard'])
-            ->middleware('role:admin,waiter');
+            ->middleware('role:admin');
     });
 });

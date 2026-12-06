@@ -13,10 +13,30 @@ class ReportController extends Controller
 {
     public function daily(DailyReportRequest $request): JsonResponse
     {
+        return $this->buildSalesReport($request);
+    }
+
+    public function sales(DailyReportRequest $request): JsonResponse
+    {
+        return $this->buildSalesReport($request);
+    }
+
+    private function buildSalesReport(DailyReportRequest $request): JsonResponse
+    {
         $timezone = (string) config('app.timezone', 'Asia/Manila');
-        $date = $request->validated('date') ?? now($timezone)->toDateString();
-        $start = Carbon::parse($date, $timezone)->startOfDay();
-        $end = Carbon::parse($date, $timezone)->endOfDay();
+        $validated = $request->validated();
+
+        if (! empty($validated['start_date']) && ! empty($validated['end_date'])) {
+            $startDate = (string) $validated['start_date'];
+            $endDate = (string) $validated['end_date'];
+        } else {
+            $singleDate = (string) ($validated['date'] ?? now($timezone)->toDateString());
+            $startDate = $singleDate;
+            $endDate = $singleDate;
+        }
+
+        $start = Carbon::createFromFormat('!Y-m-d', $startDate, $timezone)->startOfDay();
+        $end = Carbon::createFromFormat('!Y-m-d', $endDate, $timezone)->endOfDay();
 
         $paidOrders = Order::query()
             ->with([
@@ -42,13 +62,34 @@ class ReportController extends Controller
             })
             ->count();
 
+        $dailyBuckets = [];
+        $cursor = $start->copy();
+        while ($cursor->lte($end)) {
+            $dayKey = $cursor->toDateString();
+            $dailyBuckets[$dayKey] = [
+                'date' => $dayKey,
+                'order_count' => 0,
+                'total_sales_cents' => 0,
+                'discounts_cents' => 0,
+                'refunds_cents' => 0,
+            ];
+            $cursor->addDay();
+        }
+
         $refundsCents = 0;
-        $dailyRefundAmounts = Payment::query()
+        $dailyRefundRows = Payment::query()
+            ->select(['amount', 'paid_at'])
             ->where('type', Payment::TYPE_REFUND)
             ->whereBetween('paid_at', [$start, $end])
-            ->pluck('amount');
-        foreach ($dailyRefundAmounts as $refundAmount) {
-            $refundsCents += (int) round(((float) $refundAmount) * 100);
+            ->get();
+
+        foreach ($dailyRefundRows as $refundRow) {
+            $amountCents = (int) round(((float) $refundRow->amount) * 100);
+            $refundsCents += $amountCents;
+            $refundDay = $refundRow->paid_at?->copy()->setTimezone($timezone)->toDateString();
+            if ($refundDay && isset($dailyBuckets[$refundDay])) {
+                $dailyBuckets[$refundDay]['refunds_cents'] += $amountCents;
+            }
         }
 
         $totalSalesCents = 0;
@@ -73,8 +114,16 @@ class ReportController extends Controller
 
         foreach ($paidOrders as $order) {
             $orderCents = (int) round(((float) $order->total) * 100);
+            $orderDiscountCents = (int) round(((float) ($order->discount_amount ?? 0)) * 100);
             $totalSalesCents += $orderCents;
-            $discountsCents += (int) round(((float) ($order->discount_amount ?? 0)) * 100);
+            $discountsCents += $orderDiscountCents;
+
+            $orderDay = $order->paid_at?->copy()->setTimezone($timezone)->toDateString();
+            if ($orderDay && isset($dailyBuckets[$orderDay])) {
+                $dailyBuckets[$orderDay]['order_count']++;
+                $dailyBuckets[$orderDay]['total_sales_cents'] += $orderCents;
+                $dailyBuckets[$orderDay]['discounts_cents'] += $orderDiscountCents;
+            }
 
             $orderType = $order->order_type ?? Order::TYPE_DINE_IN;
             if (isset($byOrderType[$orderType])) {
@@ -136,6 +185,17 @@ class ReportController extends Controller
             ];
         }
 
+        $formattedDailyBreakdown = array_map(
+            fn (array $day): array => [
+                'date' => $day['date'],
+                'order_count' => $day['order_count'],
+                'total_sales' => number_format($day['total_sales_cents'] / 100, 2, '.', ''),
+                'discounts_total' => number_format($day['discounts_cents'] / 100, 2, '.', ''),
+                'refunds_total' => number_format($day['refunds_cents'] / 100, 2, '.', ''),
+            ],
+            array_values($dailyBuckets)
+        );
+
         $formattedItemsSold = array_map(
             fn (array $row): array => [
                 'menu_item_id' => $row['menu_item_id'],
@@ -149,7 +209,9 @@ class ReportController extends Controller
         usort($formattedItemsSold, fn (array $a, array $b): int => $b['quantity_sold'] <=> $a['quantity_sold']);
 
         return response()->json([
-            'date' => $date,
+            'date' => $startDate === $endDate ? $startDate : null,
+            'start_date' => $startDate,
+            'end_date' => $endDate,
             'timezone' => $timezone,
             'summary' => [
                 'total_sales' => number_format($totalSalesCents / 100, 2, '.', ''),
@@ -161,6 +223,7 @@ class ReportController extends Controller
                 'by_payment_method' => $formattedPaymentMethods,
                 'by_order_type' => $formattedOrderTypes,
             ],
+            'daily_breakdown' => $formattedDailyBreakdown,
             'items_sold' => $formattedItemsSold,
             'orders' => $paidOrders,
         ]);
