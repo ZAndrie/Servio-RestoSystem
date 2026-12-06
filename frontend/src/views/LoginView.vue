@@ -5,37 +5,34 @@
       aria-labelledby="login-heading"
     >
       <!-- Top Utility Bar -->
-      <div class="flex items-center justify-between pb-4 border-b border-[var(--color-line)]">
+      <div class="pb-3 border-b border-[var(--color-line)]">
         <router-link
           to="/"
-          class="min-h-[44px] -ml-2 px-2 inline-flex items-center gap-1.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-muted)] hover:text-[var(--color-accent)] transition-ui"
+          class="min-h-[44px] -ml-2 px-2 inline-flex items-center gap-1.5 rounded-[var(--radius-input)] text-base font-medium text-[var(--color-muted)] hover:text-[var(--color-accent)] transition-ui"
         >
-          <BaseIcon name="arrow-left" :size="15" />
+          <BaseIcon name="arrow-left" :size="16" />
           <span>Back to Home</span>
         </router-link>
-        <span class="font-mono text-xs uppercase tracking-[0.06em] text-[var(--color-muted)]">
-          Staff Portal
-        </span>
       </div>
 
-      <!-- Left-Aligned Editorial Brand Header (Not generic centered SaaS card) -->
-      <header class="flex items-start gap-3.5">
+      <!-- Left-Aligned Brand Header -->
+      <header class="flex items-start gap-4">
         <img
           src="/servio-logo-icon.jpg"
           alt="Servio"
           width="48"
           height="48"
-          class="w-12 h-12 rounded-[var(--radius-input)] object-cover border border-[var(--color-line)] shrink-0 mt-0.5"
+          class="w-12 h-12 rounded-[var(--radius-input)] object-cover border border-[var(--color-line)] shrink-0 mt-1"
         />
         <div class="space-y-1">
           <h1
             id="login-heading"
-            class="servio-wordmark text-2xl text-[var(--color-ink)]"
+            class="servio-wordmark text-[2rem] leading-tight text-[var(--color-ink)]"
           >
             Servio
           </h1>
-          <p class="text-sm text-[var(--color-muted)] text-pretty">
-            Sign in to your dining room, kitchen, or owner station.
+          <p class="text-base text-[var(--color-muted)] text-pretty">
+            Sign in with your team account to begin your shift.
           </p>
         </div>
       </header>
@@ -43,16 +40,16 @@
       <!-- First-login password change view (when required by account policy) -->
       <form
         v-if="showPasswordUpdate"
-        class="space-y-4"
+        class="space-y-5"
         novalidate
         @submit.prevent="handlePasswordUpdate"
       >
-        <div class="p-3.5 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 text-[var(--color-honey-ink)] text-sm">
+        <div class="p-4 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 text-[var(--color-honey-ink)] text-base">
           Set a new password for your account before starting your shift.
         </div>
 
-        <div class="space-y-1.5">
-          <label for="new-password" class="block text-sm font-medium text-[var(--color-ink)]">
+        <div class="space-y-2">
+          <label for="new-password" class="block text-base font-medium text-[var(--color-ink)]">
             New password
           </label>
           <input
@@ -73,7 +70,7 @@
             v-if="newPasswordError"
             id="new-password-error"
             role="alert"
-            class="text-xs font-semibold text-[var(--color-berry-ink)]"
+            class="text-sm font-semibold text-[var(--color-berry-ink)]"
           >
             {{ newPasswordError }}
           </p>
@@ -92,44 +89,17 @@
 
       <!-- Standard Sign-In -->
       <template v-else>
-        <!-- Quick Staff Demo Buttons: Strictly gated behind USE_MOCK (compiled out of production API builds) -->
-        <div
-          v-if="isMockMode"
-          class="p-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] space-y-2.5"
-        >
-          <span class="block label-tracked text-[var(--color-muted)] text-center">
-            Offline Demo Mode · Tap your role
-          </span>
-          <div class="grid grid-cols-3 gap-2">
-            <button
-              v-for="demo in demoStaff"
-              :key="demo.username"
-              type="button"
-              :disabled="authStore.isLoading"
-              class="min-h-[48px] px-2 py-2 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] hover:border-[var(--color-line-strong)] hover:bg-[var(--color-surface-alt)] active:translate-y-px transition-ui text-center cursor-pointer disabled:opacity-50"
-              @click="quickLogin(demo.username)"
-            >
-              <span class="block text-sm font-semibold text-[var(--color-ink)] leading-tight">
-                {{ demo.firstName }}
-              </span>
-              <span class="block text-xs text-[var(--color-muted)] mt-0.5">
-                {{ demo.roleLabel }}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        <form class="space-y-4" novalidate @submit.prevent="handleSubmit">
+        <form class="space-y-5" novalidate @submit.prevent="handleSubmit">
           <div
             v-if="authStore.error"
             role="alert"
-            class="p-3.5 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/35 text-[var(--color-berry-ink)] text-sm font-medium"
+            class="p-3.5 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/35 text-[var(--color-berry-ink)] text-base font-medium"
           >
             {{ authStore.error }}
           </div>
 
-          <div class="space-y-1.5">
-            <label for="login-username" class="block text-sm font-medium text-[var(--color-ink)]">
+          <div class="space-y-2">
+            <label for="login-username" class="block text-base font-medium text-[var(--color-ink)]">
               Username
             </label>
             <input
@@ -149,34 +119,45 @@
               v-if="fieldErrors.username"
               id="login-username-error"
               role="alert"
-              class="text-xs font-semibold text-[var(--color-berry-ink)]"
+              class="text-sm font-semibold text-[var(--color-berry-ink)]"
             >
               {{ fieldErrors.username }}
             </p>
           </div>
 
-          <div class="space-y-1.5">
-            <label for="login-password" class="block text-sm font-medium text-[var(--color-ink)]">
+          <div class="space-y-2">
+            <label for="login-password" class="block text-base font-medium text-[var(--color-ink)]">
               Password
             </label>
-            <input
-              id="login-password"
-              v-model="password"
-              type="password"
-              required
-              autocomplete="current-password"
-              placeholder="Enter password"
-              :aria-invalid="Boolean(fieldErrors.password)"
-              :aria-describedby="fieldErrors.password ? 'login-password-error' : undefined"
-              class="w-full min-h-[48px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)] focus:outline-none transition-ui"
-              :class="fieldErrors.password ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
-              @input="fieldErrors.password = ''"
-            />
+            <div class="relative flex items-center">
+              <input
+                id="login-password"
+                v-model="password"
+                :type="revealPassword ? 'text' : 'password'"
+                required
+                autocomplete="current-password"
+                placeholder="Enter password"
+                :aria-invalid="Boolean(fieldErrors.password)"
+                :aria-describedby="fieldErrors.password ? 'login-password-error' : undefined"
+                class="w-full min-h-[48px] pl-3.5 pr-16 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)] focus:outline-none transition-ui"
+                :class="fieldErrors.password ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+                @input="fieldErrors.password = ''"
+              />
+              <button
+                type="button"
+                class="absolute right-1 min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-ui cursor-pointer"
+                :aria-pressed="revealPassword"
+                :aria-label="revealPassword ? 'Hide password' : 'Show password'"
+                @click="revealPassword = !revealPassword"
+              >
+                {{ revealPassword ? 'Hide' : 'Show' }}
+              </button>
+            </div>
             <p
               v-if="fieldErrors.password"
               id="login-password-error"
               role="alert"
-              class="text-xs font-semibold text-[var(--color-berry-ink)]"
+              class="text-sm font-semibold text-[var(--color-berry-ink)]"
             >
               {{ fieldErrors.password }}
             </p>
@@ -193,9 +174,36 @@
           </BaseButton>
         </form>
 
-        <p class="text-center text-xs text-[var(--color-muted)]">
-          Servio Restaurant Ordering
-        </p>
+        <!-- Progressive Disclosure Demo Access (Strictly compiled only when USE_MOCK is true) -->
+        <div v-if="isMockMode" class="pt-2 border-t border-[var(--color-line)] space-y-3">
+          <button
+            type="button"
+            class="w-full min-h-[44px] px-3 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-bg)] flex items-center justify-between transition-ui cursor-pointer"
+            :aria-expanded="showDemoRoles"
+            @click="showDemoRoles = !showDemoRoles"
+          >
+            <span>Demo station access</span>
+            <BaseIcon :name="showDemoRoles ? 'chevron-up' : 'chevron-down'" :size="15" />
+          </button>
+
+          <div v-if="showDemoRoles" class="grid grid-cols-3 gap-2">
+            <button
+              v-for="demo in demoStaff"
+              :key="demo.username"
+              type="button"
+              :disabled="authStore.isLoading"
+              class="min-h-[52px] px-2 py-2 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] hover:border-[var(--color-line-strong)] hover:bg-[var(--color-surface-alt)] active:translate-y-px transition-ui text-center cursor-pointer disabled:opacity-50"
+              @click="quickLogin(demo.username)"
+            >
+              <span class="block text-base font-semibold text-[var(--color-ink)] leading-tight">
+                {{ demo.firstName }}
+              </span>
+              <span class="block text-sm text-[var(--color-muted)] mt-0.5">
+                {{ demo.roleLabel }}
+              </span>
+            </button>
+          </div>
+        </div>
       </template>
     </section>
   </main>
@@ -216,6 +224,8 @@ const authStore = useAuthStore()
 const isMockMode = USE_MOCK
 const username = ref('')
 const password = ref('')
+const revealPassword = ref(false)
+const showDemoRoles = ref(false)
 const showPasswordUpdate = ref(false)
 const newPassword = ref('')
 const newPasswordError = ref('')
@@ -236,7 +246,12 @@ const demoStaff = USE_MOCK
 
 const navigateToLanding = () => {
   const redirect = route.query.redirect as string | undefined
-  if (redirect && redirect !== '/login') {
+  if (
+    redirect &&
+    redirect.startsWith('/') &&
+    !redirect.startsWith('//') &&
+    redirect !== '/login'
+  ) {
     router.push(redirect)
     return
   }

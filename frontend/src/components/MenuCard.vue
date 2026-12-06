@@ -22,33 +22,27 @@
         :desaturated="!item.is_available"
       />
 
-      <!-- Clean Architectural Tag (No bubbly capsule badges floating over food) -->
+      <!-- Clean Architectural Tag (Reserve photo overlays strictly for Sold out & qty) -->
       <span
         v-if="!item.is_available"
-        class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-ink)] text-[var(--color-surface)] font-mono text-[11px] font-semibold uppercase tracking-[0.04em]"
+        class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-ink)] text-[var(--color-surface)] text-sm font-semibold"
       >
         Sold out
-      </span>
-      <span
-        v-else-if="item.is_popular"
-        class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-[var(--color-ink)] font-mono text-[11px] font-semibold tracking-[0.02em]"
-      >
-        House favorite
       </span>
 
       <!-- Live Quantity in Order Counter -->
       <span
         v-if="cartQty > 0"
-        class="absolute top-2.5 right-2.5 min-w-[26px] h-[26px] px-2 rounded-[var(--radius-input)] bg-[var(--color-accent)] text-[var(--color-surface)] font-mono text-xs font-bold tabular-nums inline-flex items-center justify-center"
+        class="absolute top-2.5 right-2.5 min-w-[28px] h-[28px] px-2 rounded-[var(--radius-input)] bg-[var(--color-accent)] text-[var(--color-surface)] font-mono text-sm font-bold tabular-nums inline-flex items-center justify-center"
       >
         {{ cartQty }}
       </span>
     </div>
 
-    <!-- Clean, Scannable Footer: Dish Name + Price + Crisp Tactile "+" -->
-    <div class="p-3.5 flex-1 flex flex-col justify-between gap-3 w-full">
+    <!-- Clean, Scannable Footer: Dish Name + Price + Tactile "+" -->
+    <div class="p-4 flex-1 flex flex-col justify-between gap-3 w-full">
       <h3
-        class="font-display text-base font-bold text-[var(--color-ink)] leading-heading"
+        class="font-display text-[1.1875rem] font-bold text-[var(--color-ink)] leading-snug"
         :class="{ 'text-[var(--color-muted)]': !item.is_available }"
       >
         {{ item.name }}

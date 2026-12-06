@@ -3,7 +3,7 @@
     <!-- Header -->
     <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
       <div class="space-y-1">
-        <h1 class="font-display text-2xl font-bold text-[var(--color-ink)]">
+        <h1 class="font-display text-[1.75rem] sm:text-[2.125rem] leading-[1.15] font-bold text-[var(--color-ink)]">
           {{ isReportRoute ? 'Sales Report' : greeting }}
         </h1>
         <p class="text-base text-[var(--color-muted)] text-pretty">
@@ -12,9 +12,6 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <BaseButton variant="outline" size="sm" icon="table" @click="router.push('/tables')">
-          Dining Room
-        </BaseButton>
         <BaseButton variant="outline" size="sm" icon="cooking" @click="router.push('/kitchen')">
           Kitchen Board
         </BaseButton>
@@ -24,14 +21,14 @@
     <!-- Date Range Bar -->
     <section
       aria-label="Date range"
-      class="px-4 py-3 rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] space-y-2.5"
+      class="px-5 py-3.5 rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] space-y-2.5"
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap items-center gap-3 text-sm">
+        <div class="flex flex-wrap items-center gap-3 text-base">
           <span class="label-tracked text-[var(--color-muted)]">Date range</span>
           <div class="flex flex-wrap items-center gap-2.5">
-            <div class="flex items-center gap-1.5">
-              <label for="report-start" class="text-xs font-semibold text-[var(--color-muted)]">
+            <div class="flex items-center gap-2">
+              <label for="report-start" class="text-sm font-medium text-[var(--color-muted)]">
                 From
               </label>
               <input
@@ -40,12 +37,12 @@
                 type="date"
                 :aria-invalid="isInvalidRange ? 'true' : undefined"
                 :aria-describedby="isInvalidRange ? 'date-range-error' : undefined"
-                class="min-h-[44px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm font-semibold tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                class="min-h-[44px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm sm:text-base font-medium tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                 :class="isInvalidRange ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
               />
             </div>
-            <div class="flex items-center gap-1.5">
-              <label for="report-end" class="text-xs font-semibold text-[var(--color-muted)]">
+            <div class="flex items-center gap-2">
+              <label for="report-end" class="text-sm font-medium text-[var(--color-muted)]">
                 To
               </label>
               <input
@@ -54,7 +51,7 @@
                 type="date"
                 :aria-invalid="isInvalidRange ? 'true' : undefined"
                 :aria-describedby="isInvalidRange ? 'date-range-error' : undefined"
-                class="min-h-[44px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm font-semibold tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                class="min-h-[44px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm sm:text-base font-medium tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
                 :class="isInvalidRange ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
               />
             </div>
@@ -70,14 +67,14 @@
         v-if="isInvalidRange"
         id="date-range-error"
         role="alert"
-        class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/40 text-sm text-[var(--color-berry-ink)]"
+        class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/40 text-sm text-[var(--color-berry-ink)]"
       >
         <span class="font-semibold">
           Start date cannot be later than end date. Showing no orders until corrected.
         </span>
         <button
           type="button"
-          class="min-h-[44px] px-3 rounded-[var(--radius-pill)] bg-[var(--color-surface)] border border-[var(--color-berry)]/40 text-xs font-bold text-[var(--color-berry-ink)] hover:bg-[var(--color-bg)] transition-ui cursor-pointer shrink-0"
+          class="min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-berry)]/40 text-sm font-semibold text-[var(--color-berry-ink)] hover:bg-[var(--color-bg)] transition-ui cursor-pointer shrink-0"
           @click="resetDateRange"
         >
           Reset to today
@@ -90,7 +87,7 @@
       aria-label="Key business metrics"
       class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-[var(--color-line)]"
     >
-      <div class="md:col-span-5 p-6 bg-[var(--color-bg)]/50 space-y-1.5">
+      <div class="md:col-span-5 p-6 bg-[var(--color-bg)]/45 space-y-1.5">
         <span class="label-tracked text-[var(--color-muted)]">{{ salesPeriodLabel }}</span>
         <p class="servio-total-numeral text-2xl font-bold text-[var(--color-accent)]">
           {{ formatCurrency(totalRevenue) }}
@@ -100,21 +97,21 @@
         </p>
       </div>
 
-      <div class="md:col-span-7 grid grid-cols-3 divide-x divide-[var(--color-line)]">
+      <div class="md:col-span-7 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-line)]">
         <div class="p-5 flex flex-col justify-center space-y-1">
           <span class="label-tracked text-[var(--color-muted)]">Paid</span>
           <p class="text-xl font-bold text-[var(--color-ink)] tabular-nums">
             {{ paidOrders.length }}
           </p>
-          <span class="text-xs text-[var(--color-muted)]">orders</span>
+          <span class="text-sm text-[var(--color-muted)]">orders</span>
         </div>
 
         <div class="p-5 flex flex-col justify-center space-y-1">
           <span class="label-tracked text-[var(--color-muted)]">Tables</span>
           <p class="text-xl font-bold text-[var(--color-ink)] tabular-nums">
-            {{ tablesStore.occupiedTables.length }}<span class="text-sm text-[var(--color-muted)]">/{{ tablesStore.tables.length || 10 }}</span>
+            {{ tablesStore.occupiedTables.length }}<span class="text-base text-[var(--color-muted)]">/{{ tablesStore.tables.length || 10 }}</span>
           </p>
-          <span class="text-xs text-[var(--color-muted)]">occupied</span>
+          <span class="text-sm text-[var(--color-muted)]">occupied</span>
         </div>
 
         <div class="p-5 flex flex-col justify-center space-y-1">
@@ -122,7 +119,7 @@
           <p class="text-lg sm:text-xl font-bold text-[var(--color-ink)] tabular-nums">
             {{ formatCurrency(averageTicket) }}
           </p>
-          <span class="text-xs text-[var(--color-muted)]">per table</span>
+          <span class="text-sm text-[var(--color-muted)]">per table</span>
         </div>
       </div>
     </section>
@@ -155,13 +152,12 @@
             class="space-y-1.5"
           >
             <div class="flex items-baseline justify-between text-base">
-              <span class="font-medium text-[var(--color-ink)] flex items-center gap-2">
-                <BaseIcon :name="row.icon" :size="16" custom-class="text-[var(--color-muted)]" />
-                <span>{{ row.label }}</span>
+              <span class="font-medium text-[var(--color-ink)]">
+                {{ row.label }}
               </span>
               <span class="tabular-nums font-semibold text-[var(--color-ink)] text-right">
                 {{ formatCurrency(row.amount) }}
-                <span class="text-xs text-[var(--color-muted)] ml-1">({{ row.percent }}%)</span>
+                <span class="text-sm font-normal text-[var(--color-muted)] ml-1">({{ row.percent }}%)</span>
               </span>
             </div>
             <div class="h-1.5 rounded-[2px] bg-[var(--color-line)]/75 overflow-hidden">
@@ -178,9 +174,9 @@
             v-if="showPaymentDetail"
             class="pt-4 border-t border-[var(--color-line)]"
           >
-            <table class="w-full text-sm">
+            <table class="w-full text-sm sm:text-base">
               <thead>
-                <tr class="text-left text-[var(--color-muted)] border-b border-[var(--color-line)]">
+                <tr class="text-left text-sm text-[var(--color-muted)] border-b border-[var(--color-line)]">
                   <th class="pb-2 font-semibold">Order</th>
                   <th class="pb-2 font-semibold">Method</th>
                   <th class="pb-2 font-semibold text-right">Total</th>
@@ -188,11 +184,11 @@
               </thead>
               <tbody class="divide-y divide-[var(--color-line)]/70">
                 <tr v-for="order in paidOrders" :key="order.id">
-                  <td class="py-2.5 font-mono tabular-nums text-[var(--color-ink)]">
+                  <td class="py-2.5 tabular-nums text-[var(--color-ink)]">
                     {{ order.order_ref }} · {{ formatTableLabel(order.table_number) }}
                   </td>
-                  <td class="py-2.5 uppercase text-[var(--color-muted)]">
-                    {{ order.payment_method }}
+                  <td class="py-2.5 text-[var(--color-muted)]">
+                    {{ formatMethodLabel(order.payment_method) }}
                   </td>
                   <td class="py-2.5 text-right font-semibold tabular-nums text-[var(--color-ink)]">
                     {{ formatCurrency(order.total) }}
@@ -226,7 +222,7 @@
           </button>
         </div>
 
-        <div v-if="topDishes.length === 0" class="p-8 text-center text-sm text-[var(--color-muted)]">
+        <div v-if="topDishes.length === 0" class="p-8 text-center text-base text-[var(--color-muted)]">
           No settled dishes recorded yet for this range.
         </div>
 
@@ -234,17 +230,17 @@
           <li
             v-for="(dish, idx) in visibleTopDishes"
             :key="dish.name"
-            class="py-3 flex items-center justify-between gap-3"
+            class="py-3.5 flex items-center justify-between gap-3"
           >
             <div class="flex items-center gap-3 min-w-0">
-              <span class="font-mono text-sm font-semibold text-[var(--color-muted)] w-5 tabular-nums shrink-0">
+              <span class="text-sm font-semibold text-[var(--color-muted)] w-5 tabular-nums shrink-0">
                 {{ idx + 1 }}.
               </span>
               <div class="min-w-0">
                 <p class="text-base font-semibold text-[var(--color-ink)] truncate">
                   {{ dish.name }}
                 </p>
-                <p class="text-xs text-[var(--color-muted)] tabular-nums">
+                <p class="text-sm text-[var(--color-muted)] tabular-nums">
                   {{ dish.quantity }} {{ dish.quantity === 1 ? 'portion' : 'portions' }} sold
                 </p>
               </div>
@@ -291,13 +287,13 @@
                 <p class="font-semibold text-base text-[var(--color-ink)] tabular-nums">
                   {{ formatTableLabel(order.table_number) }}
                 </p>
-                <p class="font-mono text-xs tabular-nums text-[var(--color-muted)]">
-                  {{ order.order_ref }} · {{ order.server_name }}
+                <p class="text-sm tabular-nums text-[var(--color-muted)]">
+                  {{ order.order_ref }} · {{ formatDiscreetStaffName(order.server_name) }}
                 </p>
               </div>
               <span
                 v-if="order.payment_status === 'unpaid'"
-                class="inline-flex items-center px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border border-[var(--color-honey)]/50 label-tracked shrink-0"
+                class="inline-flex items-center px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border border-[var(--color-honey)]/50 text-sm font-semibold shrink-0"
               >
                 Unpaid
               </span>
@@ -318,7 +314,7 @@
         <div class="hidden md:block overflow-x-auto">
           <table class="w-full text-base text-left">
             <thead>
-              <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/70 text-xs uppercase text-[var(--color-muted)]">
+              <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/60 text-sm text-[var(--color-muted)]">
                 <th class="py-3 px-5 font-semibold">Table</th>
                 <th class="py-3 px-5 font-semibold">Order</th>
                 <th class="py-3 px-5 font-semibold">Server</th>
@@ -331,16 +327,16 @@
                 <td class="py-3.5 px-5 font-semibold tabular-nums text-[var(--color-ink)]">
                   {{ formatTableLabel(order.table_number) }}
                 </td>
-                <td class="py-3.5 px-5 font-mono text-sm tabular-nums text-[var(--color-muted)]">
+                <td class="py-3.5 px-5 text-sm tabular-nums text-[var(--color-muted)]">
                   {{ order.order_ref }}
                 </td>
                 <td class="py-3.5 px-5 text-[var(--color-ink)]">
-                  {{ order.server_name }}
+                  {{ formatDiscreetStaffName(order.server_name) }}
                 </td>
                 <td class="py-3.5 px-5">
                   <span
                     v-if="order.payment_status === 'unpaid'"
-                    class="inline-flex items-center px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border border-[var(--color-honey)]/50 label-tracked"
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border border-[var(--color-honey)]/50 text-sm font-semibold"
                   >
                     Unpaid
                   </span>
@@ -366,12 +362,12 @@ import { useOrdersStore } from '@/stores/orders'
 import { useTablesStore } from '@/stores/tables'
 import {
   formatCurrency,
+  formatDiscreetStaffName,
   formatTableLabel,
   getManilaDateISO,
   getManilaGreeting,
 } from '@/utils/format'
 import BaseButton from '@/components/base/BaseButton.vue'
-import BaseIcon from '@/components/icons/BaseIcon.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 
 const route = useRoute()
@@ -451,6 +447,13 @@ const totalRevenue = computed(() =>
 const averageTicket = computed(() =>
   paidOrders.value.length > 0 ? totalRevenue.value / paidOrders.value.length : 0,
 )
+
+const formatMethodLabel = (method?: string | null): string => {
+  if (method === 'gcash') return 'GCash'
+  if (method === 'card') return 'Card'
+  if (method === 'cash') return 'Cash'
+  return method || '—'
+}
 
 const methodBreakdown = computed(() => {
   const sums = { cash: 0, gcash: 0, card: 0 }

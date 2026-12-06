@@ -1,55 +1,57 @@
 /* ==========================================================================
-   SERVIO EDITORIAL LAYER — UNIFIED WITH MAIN OKLCH DESIGN SYSTEM
-   Warm Filipino Hospitality Ledger & Countertop Precision
-   Zero duplicate color palettes · Zero scroll gimmicks · Zero novelty patterns
+   SERVIO EDITORIAL LAYER — DISCREET & TYPOGRAPHY-LED + GSAP SCROLL STAGE
+   Matches clear readable scale:
+   Hero 44–60px · Section 28–36px · Subheading 21–26px · Body 17–19px
    ========================================================================== */
 
 .servio-site {
   background-color: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
+  font-size: var(--text-base);
   overflow-x: clip;
 }
 
-/* Grounded Editorial Type Scale (Intentional proportion, never cartoonishly oversized) */
+/* Main display heading: 44–60px fluid scale */
 .site-display-hero {
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: clamp(2.15rem, 4.1vw, 3.45rem);
-  line-height: 1.1;
+  font-size: clamp(2.5rem, 4.2vw, 3.75rem);
+  line-height: 1.09;
   letter-spacing: -0.022em;
   text-wrap: balance;
 }
 
+/* Section heading: 28–36px fluid scale */
 .site-display-xl {
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: clamp(1.6rem, 2.7vw, 2.25rem);
-  line-height: 1.16;
-  letter-spacing: -0.018em;
+  font-size: clamp(1.75rem, 2.4vw, 2.25rem);
+  line-height: 1.18;
+  letter-spacing: -0.016em;
   text-wrap: balance;
 }
 
+/* Subheading: 21–26px fluid scale */
 .site-display-md {
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: clamp(1.125rem, 1.5vw, 1.35rem);
-  line-height: 1.26;
-  letter-spacing: -0.012em;
+  font-size: clamp(1.3125rem, 1.55vw, 1.5625rem);
+  line-height: 1.28;
+  letter-spacing: -0.01em;
 }
 
-/* Quiet Monospace Ledger Index (Replaces generic uppercase pill badges) */
-.site-mono-index {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1.3;
+/* Discreet Supporting Section Marker (Sentence case, 15px, no shouting caps) */
+.site-section-label {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
 }
 
+/* Comfortable editorial body: 17–19px */
 .site-body-lg {
-  font-size: clamp(1.03rem, 1.25vw, 1.15rem);
+  font-size: clamp(1.0625rem, 1.25vw, 1.1875rem);
   line-height: 1.62;
 }
 
@@ -62,7 +64,7 @@
   display: none;
 }
 
-/* Crisp Editorial Photo Frame (Sharp hospitality craft, no heavy card shadows) */
+/* Clean Editorial Photo Frame */
 .site-frame {
   border-radius: var(--radius-card);
   overflow: hidden;
@@ -74,7 +76,7 @@
 .site-menu-leader {
   flex: 1 1 auto;
   border-bottom: 1px dotted var(--color-line-strong);
-  margin: 0 0.65rem 0.34rem;
+  margin: 0 0.75rem 0.36rem;
   min-width: 1.5rem;
 }
 
@@ -88,15 +90,84 @@
   position: absolute;
   left: 0.75rem;
   right: 0.75rem;
-  bottom: 0.45rem;
+  bottom: 0.5rem;
   height: 1.5px;
   background-color: var(--color-accent);
   transform: scaleX(0);
   transform-origin: left center;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 160ms ease-out;
 }
 
 .site-nav-link:hover::after,
 .site-nav-link.is-active::after {
   transform: scaleX(1);
+}
+
+/* ==========================================================================
+   GSAP SHOWCASE SCROLL CHOREOGRAPHY UTILITIES
+   ========================================================================== */
+
+.gsap-progress-bar {
+  position: fixed;
+  top: 68px;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 60;
+  background: linear-gradient(90deg, var(--color-accent), var(--color-kds-pot), var(--color-accent));
+  transform-origin: left center;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+@media (min-width: 640px) {
+  .gsap-progress-bar {
+    top: 72px;
+  }
+}
+
+.gsap-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+
+.gsap-word {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.gsap-perspective {
+  perspective: 1200px;
+}
+
+.gsap-3d-item {
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.gsap-marquee-ribbon {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  font-size: clamp(1rem, 1.35vw, 1.25rem);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  user-select: none;
+  will-change: transform;
+}
+
+.gsap-step-card {
+  will-change: transform, opacity;
+}
+
+.gsap-ghost-num {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(4.5rem, 8vw, 7.5rem);
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  user-select: none;
 }

@@ -17,7 +17,7 @@
           @click="toggle(item.id)"
         >
           <span
-            class="font-display text-base sm:text-lg font-bold leading-snug transition-colors"
+            class="font-display text-[1.1875rem] sm:text-[1.3125rem] font-bold leading-snug transition-colors"
             :class="
               dark
                 ? 'text-[var(--color-sidebar-ink)] group-hover:text-[var(--color-kds-honey)]'
@@ -27,7 +27,7 @@
             {{ item.question }}
           </span>
           <span
-            class="w-9 h-9 rounded-[var(--radius-input)] border flex items-center justify-center shrink-0 transition-transform duration-180"
+            class="w-10 h-10 rounded-[var(--radius-input)] border flex items-center justify-center shrink-0 transition-transform duration-180"
             :class="[
               dark
                 ? 'border-[var(--color-sidebar-line)] text-[var(--color-sidebar-muted)] group-hover:text-[var(--color-sidebar-ink)]'
@@ -36,7 +36,7 @@
             ]"
             aria-hidden="true"
           >
-            <BaseIcon name="plus" :size="16" />
+            <BaseIcon name="plus" :size="17" />
           </span>
         </button>
       </h3>
@@ -50,7 +50,7 @@
       >
         <div class="overflow-hidden">
           <p
-            class="pb-5 text-base leading-relaxed max-w-[62ch] text-pretty"
+            class="pb-6 text-base leading-relaxed max-w-[60ch] text-pretty"
             :class="dark ? 'text-[var(--color-sidebar-muted)]' : 'text-[var(--color-muted)]'"
           >
             {{ item.answer }}

@@ -1,84 +1,84 @@
 @import "tailwindcss";
 
 /* ==========================================================================
-   SERVIO DESIGN SYSTEM TOKENS — "A Warm Filipino Family Kitchen"
-   All colors in OKLCH · 4px spacing base · 3 radii · 6 type sizes
-   Warm hospitality pairing: Merriweather (headings) + Nunito (friendly UI)
+   SERVIO DESIGN SYSTEM TOKENS — DISCREET HOSPITALITY & TYPOGRAPHIC CLARITY
+   All colors in OKLCH · Unbleached linen, roasted espresso, burnished tanso
+   Readable type scale (17px base body, 15px supporting min for UI copy)
    ========================================================================== */
 
 @theme {
-  /* 1. OKLCH Unified Hospitality Ledger Palette (Verified WCAG >= 4.5:1 light, >= 7:1 kitchen) */
-  --color-bg: oklch(96.2% 0.011 82);
-  --color-surface: oklch(99% 0.004 82);
-  --color-surface-alt: oklch(93.8% 0.013 80);
-  --color-surface-hover: oklch(91.5% 0.016 78);
-  --color-ink: oklch(21% 0.015 56);
-  --color-muted: oklch(45% 0.02 64);
-  --color-line: oklch(88% 0.014 78);
-  --color-line-strong: oklch(76% 0.018 75);
+  /* 1. Restrained OKLCH Palette (Verified WCAG >= 4.5:1 light, >= 7:1 kitchen) */
+  --color-bg: oklch(96.5% 0.008 82);
+  --color-surface: oklch(99.1% 0.003 82);
+  --color-surface-alt: oklch(94.2% 0.010 80);
+  --color-surface-hover: oklch(91.8% 0.013 78);
+  --color-ink: oklch(20% 0.012 56);
+  --color-muted: oklch(43% 0.016 64);
+  --color-line: oklch(89% 0.010 78);
+  --color-line-strong: oklch(76% 0.015 75);
 
-  /* Roasted Barako Espresso (Sidebar, Editorial Contrast Band & Colophon) */
-  --color-sidebar: oklch(20% 0.014 54);
-  --color-sidebar-surface: oklch(25.5% 0.015 54);
-  --color-sidebar-ink: oklch(94% 0.011 82);
-  --color-sidebar-muted: oklch(74% 0.016 74);
-  --color-sidebar-line: oklch(30% 0.016 54);
+  /* Roasted Barako Espresso (Sidebar, Stations Band, Colophon) */
+  --color-sidebar: oklch(19% 0.012 54);
+  --color-sidebar-surface: oklch(24.5% 0.014 54);
+  --color-sidebar-ink: oklch(94.5% 0.009 82);
+  --color-sidebar-muted: oklch(76% 0.014 74);
+  --color-sidebar-line: oklch(30% 0.014 54);
 
-  /* Burnished Tanso (Terracotta-Bronze Primary Accent — >= 6.4:1 contrast on paper/surface) */
-  --color-accent: oklch(47% 0.105 52);
-  --color-accent-hover: oklch(41% 0.105 52);
-  --color-accent-soft: oklch(87% 0.045 64);
-  --color-accent-subtle: oklch(94.5% 0.024 68);
+  /* Single Restrained Accent — Burnished Tanso (>= 6.4:1 contrast on light surfaces) */
+  --color-accent: oklch(46% 0.092 50);
+  --color-accent-hover: oklch(40% 0.092 50);
+  --color-accent-soft: oklch(88% 0.036 62);
+  --color-accent-subtle: oklch(95% 0.018 68);
 
-  /* Semantic Status Hues (Restrained, always paired with text) */
-  --color-honey: oklch(76% 0.12 82);
-  --color-honey-ink: oklch(39% 0.095 78);
-  --color-honey-bg: oklch(93.5% 0.05 84);
+  /* Quiet Semantic Status Hues (Understated saturation; always paired with clear text) */
+  --color-honey: oklch(74% 0.095 82);
+  --color-honey-ink: oklch(38% 0.080 78);
+  --color-honey-bg: oklch(94.5% 0.032 84);
 
-  --color-pot: oklch(58% 0.115 54);
-  --color-pot-ink: oklch(42% 0.105 52);
-  --color-pot-bg: oklch(93.5% 0.04 58);
+  --color-pot: oklch(56% 0.092 52);
+  --color-pot-ink: oklch(41% 0.088 50);
+  --color-pot-bg: oklch(94.5% 0.026 58);
 
-  --color-leaf: oklch(54% 0.085 152);
-  --color-leaf-ink: oklch(36% 0.075 152);
-  --color-leaf-bg: oklch(93.5% 0.032 150);
+  --color-leaf: oklch(52% 0.070 152);
+  --color-leaf-ink: oklch(35% 0.068 152);
+  --color-leaf-bg: oklch(94.5% 0.022 150);
 
-  --color-berry: oklch(50% 0.155 22);
-  --color-berry-ink: oklch(44% 0.155 22);
-  --color-berry-bg: oklch(94.5% 0.038 22);
+  --color-berry: oklch(49% 0.135 22);
+  --color-berry-ink: oklch(43% 0.135 22);
+  --color-berry-bg: oklch(95.2% 0.028 22);
 
-  /* Kitchen Display Dark Variant (Same warm hues, remapped lightness, >= 7:1) */
-  --color-kds-bg: oklch(18% 0.016 50);
-  --color-kds-surface: oklch(23% 0.018 52);
-  --color-kds-surface-hover: oklch(27.5% 0.02 52);
-  --color-kds-ink: oklch(95% 0.012 84);
-  --color-kds-muted: oklch(78% 0.016 78);
-  --color-kds-line: oklch(33% 0.02 55);
-  --color-kds-honey: oklch(85% 0.12 85);
-  --color-kds-pot: oklch(78% 0.115 58);
-  --color-kds-leaf: oklch(80% 0.10 148);
-  --color-kds-berry: oklch(77% 0.14 22);
+  /* Kitchen Display Dark Variant (>= 7:1 high legibility across pass) */
+  --color-kds-bg: oklch(17.5% 0.014 50);
+  --color-kds-surface: oklch(22.5% 0.016 52);
+  --color-kds-surface-hover: oklch(27% 0.018 52);
+  --color-kds-ink: oklch(95.5% 0.010 84);
+  --color-kds-muted: oklch(79% 0.014 78);
+  --color-kds-line: oklch(33% 0.018 55);
+  --color-kds-honey: oklch(85% 0.10 85);
+  --color-kds-pot: oklch(78% 0.095 58);
+  --color-kds-leaf: oklch(80% 0.085 148);
+  --color-kds-berry: oklch(78% 0.12 22);
 
-  /* 2. Strictly 6 Type Sizes */
-  --text-xs: 0.75rem;      /* 12px — ledger labels, mono indices, receipt print */
-  --text-sm: 0.875rem;     /* 14px — secondary subtitles, helper copy */
-  --text-base: 1rem;       /* 16px — primary body copy, inputs, buttons */
-  --text-lg: 1.125rem;     /* 18px — serif dish names, subheadings */
-  --text-xl: 1.375rem;     /* 22px — kitchen ticket items (>= 20px), order total, section titles */
-  --text-2xl: 1.75rem;     /* 28px — greetings, page headings, primary metrics */
+  /* 2. Large, Clear Typography Scale */
+  --text-xs: 0.8125rem;   /* 13px — thermal 80mm receipt print / compact tabular codes only */
+  --text-sm: 0.9375rem;   /* 15px — supporting text, form hints, secondary labels */
+  --text-base: 1.0625rem; /* 17px — comfortable body copy, nav, inputs, buttons */
+  --text-lg: 1.25rem;     /* 20px — card dish names, subheadings */
+  --text-xl: 1.5rem;      /* 24px — subheadings, kitchen items, order total */
+  --text-2xl: 2.125rem;   /* 34px — primary page headings */
 
-  /* 3. Crisp Architectural Radii (Tactile countertop geometry, not bubbly templates) */
-  --radius-input: 6px;     /* buttons, inputs, tabs, sidebar links, inner tiles */
-  --radius-card: 10px;     /* panels, dish cards, dialogs, sheets */
-  --radius-pill: 999px;    /* reserved strictly for compact live counters & status dots */
+  /* 3. Understated Architectural Radii */
+  --radius-input: 6px;    /* buttons, inputs, tabs, sidebar links, tags */
+  --radius-card: 8px;     /* panels, dish cards, dialogs, sheets */
+  --radius-pill: 999px;   /* reserved strictly for tiny status dots & circular tabletop icons */
 
-  /* 4. Self-Hosted Warm Hospitality Fonts (All verified U+20B1 Peso glyph) */
+  /* 4. Self-Hosted Fonts (Verified U+20B1 Peso glyph) */
   --font-serif: 'Merriweather', Georgia, Cambria, serif;
   --font-sans: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* 5. Single Restrained Shadow (Floating dialogs/drawers only — never static cards) */
-  --shadow-float: 0 12px 28px -14px oklch(21% 0.015 56 / 0.18), 0 1px 4px oklch(21% 0.015 56 / 0.06);
+  /* 5. Single Restrained Shadow (Floating dialogs/drawers only) */
+  --shadow-float: 0 12px 26px -14px oklch(20% 0.012 56 / 0.14), 0 1px 4px oklch(20% 0.012 56 / 0.05);
 }
 
 /* ==========================================================================
@@ -87,7 +87,7 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: 5.5rem;
   font-kerning: normal;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -102,7 +102,7 @@ html {
 body {
   margin: 0;
   min-height: 100dvh;
-  line-height: 1.5;
+  line-height: 1.58;
   font-size: var(--text-base);
   background-color: var(--color-bg);
   color: var(--color-ink);
@@ -122,7 +122,7 @@ body {
   font-kerning: normal;
   font-feature-settings: "kern" 1, "liga" 1;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   line-height: 1.1;
   text-wrap: balance;
 }
@@ -135,12 +135,12 @@ body {
   line-height: 1.15;
 }
 
+/* Quiet Sentence-Case Section Label (Replaces loud tiny uppercase letter-spacing) */
 .label-tracked {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  line-height: 1.25;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.35;
 }
 
 .tabular-nums {
@@ -148,17 +148,17 @@ body {
   font-feature-settings: "tnum" 1;
 }
 
-.leading-heading { line-height: 1.2; }
-.leading-card-desc { line-height: 1.45; }
-.leading-order-line { line-height: 1.3; }
-.leading-ticket { line-height: 1.3; }
+.leading-heading { line-height: 1.24; }
+.leading-card-desc { line-height: 1.5; }
+.leading-order-line { line-height: 1.35; }
+.leading-ticket { line-height: 1.35; }
 
 .text-balance { text-wrap: balance; }
 .text-pretty { text-wrap: pretty; }
 
-.prose-measure { max-width: 65ch; }
+.prose-measure { max-width: 62ch; }
 
-/* Touch target enforcement & pseudo-element hit area extension */
+/* Touch target enforcement */
 .touch-target {
   min-width: 44px;
   min-height: 44px;
@@ -228,27 +228,26 @@ body {
   outline-offset: 2px;
 }
 
-/* Interruptible CSS transitions */
+/* Calm, restrained transitions */
 .transition-ui {
-  transition-property: color, background-color, border-color, opacity, transform, box-shadow;
-  transition-duration: 180ms;
-  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-property: color, background-color, border-color, opacity;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
 }
 
 .transition-sheet {
   transition-property: transform, opacity;
-  transition-duration: 220ms;
+  transition-duration: 200ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Instant menu card rendering — zero artificial stagger delay during service */
 .menu-card-stagger {
   opacity: 1;
 }
 
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 180ms;
+  animation-duration: 160ms;
   animation-timing-function: ease-out;
 }
 
@@ -260,23 +259,15 @@ body {
   }
 
   .transition-ui,
-  .transition-sheet,
-  .menu-card-stagger {
+  .transition-sheet {
     transition-property: opacity, background-color, border-color, color !important;
-    transition-duration: 120ms !important;
-    transition-delay: 0ms !important;
-  }
-
-  @starting-style {
-    .menu-card-stagger {
-      transform: none !important;
-    }
+    transition-duration: 100ms !important;
   }
 
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) {
-    animation-duration: 120ms !important;
+    animation-duration: 100ms !important;
   }
 }
 
@@ -290,17 +281,23 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: oklch(78% 0.02 78 / 0.65);
-  border-radius: 999px;
+  background: oklch(78% 0.015 78 / 0.65);
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: oklch(64% 0.025 70 / 0.85);
+  background: oklch(64% 0.02 70 / 0.85);
 }
 
 /* ==========================================================================
    80mm THERMAL RECEIPT PRINT STYLESHEET (72mm printable content, 42 columns)
+   Uses a body-level .receipt-print-portal so BaseDialog overflow/max-h and
+   body scroll-lock can never clip or paginate receipts across blank sheets.
    ========================================================================== */
+.receipt-print-portal {
+  display: none;
+}
+
 @media print {
   @page {
     size: 80mm auto;
@@ -309,35 +306,42 @@ body {
 
   html,
   body {
-    width: 80mm !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
     font-family: var(--font-mono) !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
-  body * {
-    visibility: hidden;
+  body.printing-receipt > *:not(.receipt-print-portal),
+  body:has(.receipt-print-portal) > *:not(.receipt-print-portal) {
+    display: none !important;
+  }
+
+  .receipt-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 72mm !important;
+    max-width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 4mm !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
     transform: none !important;
   }
 
-  .receipt-print-area,
-  .receipt-print-area * {
+  .receipt-print-portal * {
     visibility: visible !important;
-  }
-
-  .receipt-print-area {
-    position: fixed !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 72mm !important;
-    margin: 4mm !important;
-    padding: 0 !important;
-    border: none !important;
-    box-shadow: none !important;
-    background: #ffffff !important;
-    color: #000000 !important;
+    transform: none !important;
   }
 
   .no-print {

@@ -50,15 +50,27 @@
           :class="!staff.is_active ? 'bg-[var(--color-surface-alt)]/50 opacity-75' : ''"
         >
           <div class="flex items-start justify-between gap-2">
-            <div>
+            <div class="min-w-0">
               <p class="font-semibold text-base text-[var(--color-ink)]">{{ staff.name }}</p>
-              <p class="font-mono text-sm text-[var(--color-muted)]">@{{ staff.username }}</p>
+              <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                <span class="font-mono text-sm text-[var(--color-muted)]">
+                  @{{ revealedUserIds[staff.id] ? staff.username : maskUsername(staff.username) }}
+                </span>
+                <button
+                  type="button"
+                  class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+                  :aria-pressed="Boolean(revealedUserIds[staff.id])"
+                  :aria-label="revealedUserIds[staff.id] ? `Hide username for ${staff.name}` : `Show username for ${staff.name}`"
+                  @click="toggleRevealUsername(staff.id)"
+                >
+                  {{ revealedUserIds[staff.id] ? 'Hide' : 'Show handle' }}
+                </button>
+              </div>
             </div>
             <span
-              class="inline-flex items-center px-3 py-1 rounded-[var(--radius-pill)] label-tracked border shrink-0"
-              :class="roleBadgeClass(staff.role)"
+              class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] text-[var(--color-ink)] border border-[var(--color-line)] text-sm font-medium shrink-0"
             >
-              {{ staff.role }}
+              {{ formatRoleLabel(staff.role) }}
             </span>
           </div>
           <div class="flex items-center justify-between gap-3 pt-1">
@@ -79,9 +91,9 @@
       <div class="hidden md:block overflow-x-auto">
         <table class="w-full text-left text-base">
           <thead>
-            <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/70 text-xs uppercase text-[var(--color-muted)]">
+            <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/60 text-sm text-[var(--color-muted)]">
               <th class="py-3.5 px-5 font-semibold">Staff member</th>
-              <th class="py-3.5 px-4 font-semibold">Username</th>
+              <th class="py-3.5 px-4 font-semibold">Sign-in handle</th>
               <th class="py-3.5 px-4 font-semibold">Role</th>
               <th class="py-3.5 px-4 font-semibold">Access</th>
               <th class="py-3.5 px-5 font-semibold text-right">Credentials</th>
@@ -94,18 +106,30 @@
               class="transition-ui"
               :class="!staff.is_active ? 'bg-[var(--color-surface-alt)]/50 opacity-75' : 'hover:bg-[var(--color-bg)]/50'"
             >
-              <td class="py-4 px-5 font-semibold text-[var(--color-ink)]">
+              <td class="py-4 px-5 text-base font-semibold text-[var(--color-ink)]">
                 {{ staff.name }}
               </td>
-              <td class="py-4 px-4 font-mono text-sm text-[var(--color-muted)]">
-                @{{ staff.username }}
+              <td class="py-4 px-4">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono text-sm sm:text-base text-[var(--color-muted)]">
+                    @{{ revealedUserIds[staff.id] ? staff.username : maskUsername(staff.username) }}
+                  </span>
+                  <button
+                    type="button"
+                    class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+                    :aria-pressed="Boolean(revealedUserIds[staff.id])"
+                    :aria-label="revealedUserIds[staff.id] ? `Hide username for ${staff.name}` : `Show username for ${staff.name}`"
+                    @click="toggleRevealUsername(staff.id)"
+                  >
+                    {{ revealedUserIds[staff.id] ? 'Hide' : 'Show handle' }}
+                  </button>
+                </div>
               </td>
               <td class="py-4 px-4">
                 <span
-                  class="inline-flex items-center px-3 py-1 rounded-[var(--radius-pill)] label-tracked border"
-                  :class="roleBadgeClass(staff.role)"
+                  class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] text-[var(--color-ink)] border border-[var(--color-line)] text-sm font-medium"
                 >
-                  {{ staff.role }}
+                  {{ formatRoleLabel(staff.role) }}
                 </span>
               </td>
               <td class="py-4 px-4">
@@ -223,7 +247,7 @@
             </label>
             <button
               type="button"
-              class="min-h-[44px] px-2.5 rounded-[var(--radius-pill)] text-xs font-bold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
+              class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
               @click="fillGeneratedCreatePassword"
             >
               Generate strong password
@@ -304,7 +328,7 @@
             </label>
             <button
               type="button"
-              class="min-h-[44px] px-2.5 rounded-[var(--radius-pill)] text-xs font-bold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
+              class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
               @click="fillGeneratedResetPassword"
             >
               Generate
@@ -369,6 +393,7 @@ import type { Role, User } from '@/types'
 import { userService } from '@/services/userService'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
+import { maskUsername } from '@/utils/format'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
@@ -377,6 +402,7 @@ const authStore = useAuthStore()
 const toastStore = useToastStore()
 
 const staffList = ref<User[]>([])
+const revealedUserIds = reactive<Record<number, boolean>>({})
 const isLoading = ref(false)
 const loadError = ref<string | null>(null)
 const isSubmitting = ref(false)
@@ -458,10 +484,14 @@ const fetchStaff = async () => {
 
 onMounted(fetchStaff)
 
-const roleBadgeClass = (role: Role) => {
-  if (role === 'admin') return 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/35'
-  if (role === 'kitchen') return 'bg-[var(--color-pot-bg)] text-[var(--color-pot-ink)] border-[var(--color-pot)]/40'
-  return 'bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border-[var(--color-honey)]/45'
+const toggleRevealUsername = (id: number) => {
+  revealedUserIds[id] = !revealedUserIds[id]
+}
+
+const formatRoleLabel = (role: Role): string => {
+  if (role === 'admin') return 'Owner / Admin'
+  if (role === 'kitchen') return 'Kitchen'
+  return 'Waiter / Cashier'
 }
 
 const handleToggleActive = async (staff: User) => {
@@ -509,7 +539,7 @@ const handleCreateUser = async () => {
       password: cleanPassword,
     })
     staffList.value.unshift(created)
-    toastStore.success('Staff registered', `${created.name} (@${created.username}) can now sign in.`)
+    toastStore.success('Staff registered', `${created.name} can now sign in.`)
     newStaff.name = ''
     newStaff.username = ''
     newStaff.role = 'waiter'

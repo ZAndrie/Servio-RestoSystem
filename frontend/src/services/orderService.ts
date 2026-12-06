@@ -20,7 +20,7 @@ const normalizeOrderItem = (raw: Record<string, unknown>): OrderItem => {
   }
 }
 
-const normalizeOrder = (payload: unknown): Order => {
+const normalizeOrder = (payload: unknown, stripFinancials: boolean = false): Order => {
   const container = payload as Record<string, unknown>
   const raw = (container?.order && typeof container.order === 'object'
     ? container.order
@@ -40,33 +40,50 @@ const normalizeOrder = (payload: unknown): Order => {
     order_ref: String(raw.order_ref || `ORD-${1000 + id}`),
     table_id: Number(raw.table_id ?? table?.id ?? 0),
     table_number: String(raw.table_number ?? table?.table_number ?? `T-${raw.table_id ?? ''}`),
-    user_id: Number(raw.user_id ?? user?.id ?? 0),
-    server_name: String(raw.server_name ?? user?.name ?? 'Staff'),
+    user_id: stripFinancials ? 0 : Number(raw.user_id ?? user?.id ?? 0),
+    server_name: stripFinancials ? '' : String(raw.server_name ?? user?.name ?? 'Staff'),
     status,
     payment_status: paymentStatus,
-    subtotal: raw.subtotal != null ? Number(raw.subtotal) : undefined,
-    service_charge: raw.service_charge != null ? Number(raw.service_charge) : null,
-    total: Number(raw.total ?? 0),
-    payment_method: (raw.payment_method as PaymentMethod | null | undefined) ?? null,
-    amount_paid: raw.amount_paid != null ? Number(raw.amount_paid) : null,
-    change_amount: changeRaw != null ? Number(changeRaw) : null,
-    cancellation_reason: raw.cancellation_reason ? String(raw.cancellation_reason) : null,
-    cancelled_by: raw.cancelled_by != null ? Number(raw.cancelled_by) : null,
-    paid_at: raw.paid_at ? String(raw.paid_at) : null,
+    subtotal: stripFinancials ? undefined : raw.subtotal != null ? Number(raw.subtotal) : undefined,
+    service_charge: stripFinancials ? null : raw.service_charge != null ? Number(raw.service_charge) : null,
+    total: stripFinancials ? 0 : Number(raw.total ?? 0),
+    payment_method: stripFinancials ? null : (raw.payment_method as PaymentMethod | null | undefined) ?? null,
+    amount_paid: stripFinancials ? null : raw.amount_paid != null ? Number(raw.amount_paid) : null,
+    change_amount: stripFinancials ? null : changeRaw != null ? Number(changeRaw) : null,
+    cancellation_reason: stripFinancials ? null : raw.cancellation_reason ? String(raw.cancellation_reason) : null,
+    cancelled_by: null,
+    paid_at: stripFinancials ? null : raw.paid_at ? String(raw.paid_at) : null,
     created_at: String(raw.created_at || new Date().toISOString()),
     updated_at: raw.updated_at ? String(raw.updated_at) : undefined,
-    items: rawItems.map(normalizeOrderItem),
+    items: rawItems.map(normalizeOrderItem).map((it) =>
+      stripFinancials ? { ...it, unit_price: 0 } : it,
+    ),
   }
 }
 
 export const orderService = {
-  async getOrders(): Promise<Order[]> {
+  async getOrders(options: { kitchenQueueOnly?: boolean } = {}): Promise<Order[]> {
+    const kitchenQueueOnly = Boolean(options.kitchenQueueOnly)
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 60))
-      return JSON.parse(JSON.stringify(memoryOrders))
+      const rawList: Order[] = JSON.parse(JSON.stringify(memoryOrders))
+      if (!kitchenQueueOnly) return rawList
+      return rawList
+        .filter(
+          (o) =>
+            (o.payment_status === 'paid' || o.status === 'paid') &&
+            ['pending', 'preparing', 'ready'].includes(o.status),
+        )
+        .map((o) => normalizeOrder(o, true))
     }
-    const res = await api.get('/orders')
-    return Array.isArray(res.data) ? res.data.map(normalizeOrder) : []
+    const res = await api.get('/orders', {
+      params: kitchenQueueOnly
+        ? { status: 'pending,preparing,ready', payment_status: 'paid' }
+        : undefined,
+    })
+    return Array.isArray(res.data)
+      ? res.data.map((row) => normalizeOrder(row, kitchenQueueOnly))
+      : []
   },
 
   // Pay-First, Dine-After: Order starts as 'unpaid'; Kitchen receives it once payment is confirmed

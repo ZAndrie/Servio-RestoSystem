@@ -47,7 +47,7 @@
               Waiting for Payment
             </h2>
             <span
-              class="px-2.5 py-0.5 rounded-[var(--radius-pill)] text-sm font-bold tabular-nums"
+              class="px-2.5 py-0.5 rounded-[var(--radius-input)] text-sm font-bold tabular-nums"
               :class="unpaidOrders.length > 0 ? 'bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)]' : 'bg-[var(--color-surface-alt)] text-[var(--color-muted)]'"
             >
               {{ unpaidOrders.length }}
@@ -92,8 +92,8 @@
                       #{{ order.order_ref.replace(/^#?ORD-?/i, '') }}
                     </span>
                   </div>
-                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[var(--radius-pill)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] label-tracked">
-                    <BaseIcon name="clock" :size="12" />
+                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] text-sm font-semibold">
+                    <BaseIcon name="clock" :size="13" />
                     <span>Unpaid</span>
                   </span>
                 </div>
@@ -102,7 +102,7 @@
                   <p class="text-base font-bold tabular-nums text-[var(--color-ink)]">
                     {{ formatCurrency(order.total) }}
                   </p>
-                  <p class="text-xs text-[var(--color-muted)] tabular-nums">
+                  <p class="text-sm text-[var(--color-muted)] tabular-nums">
                     {{
                       order.items.reduce((s, i) => s + i.quantity, 0) === 1
                         ? '1 item'
@@ -115,17 +115,23 @@
           </ul>
         </div>
 
-        <!-- Recent Paid Receipts (Reprint anytime) -->
+        <!-- Recent Paid Receipts (Progressive disclosure — collapsed by default) -->
         <div
           v-if="ordersStore.paidOrders.length > 0"
           class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden"
         >
-          <div class="px-5 py-3.5 border-b border-[var(--color-line)]">
-            <h2 class="label-tracked text-[var(--color-muted)]">
-              Paid receipts (reprint)
+          <button
+            type="button"
+            class="w-full px-5 py-3.5 border-b border-[var(--color-line)] flex items-center justify-between gap-2 cursor-pointer hover:bg-[var(--color-surface-alt)] transition-ui"
+            :aria-expanded="showRecentReceipts"
+            @click="showRecentReceipts = !showRecentReceipts"
+          >
+            <h2 class="text-sm font-semibold text-[var(--color-muted)]">
+              Recent receipts ({{ ordersStore.paidOrders.length }})
             </h2>
-          </div>
-          <ul class="divide-y divide-[var(--color-line)]">
+            <BaseIcon :name="showRecentReceipts ? 'chevron-up' : 'chevron-down'" :size="15" custom-class="text-[var(--color-muted)]" />
+          </button>
+          <ul v-if="showRecentReceipts" class="divide-y divide-[var(--color-line)]">
             <li
               v-for="paid in ordersStore.paidOrders.slice(0, 5)"
               :key="paid.id"
@@ -135,8 +141,8 @@
                 <p class="text-sm font-bold text-[var(--color-ink)] tabular-nums">
                   {{ friendlyTableName(paid.table_number) }} · #{{ paid.order_ref.replace(/^#?ORD-?/i, '') }}
                 </p>
-                <p class="text-xs text-[var(--color-muted)] uppercase tabular-nums">
-                  {{ paid.payment_method || 'Paid' }} · {{ formatCurrency(paid.total) }}
+                <p class="text-sm text-[var(--color-muted)] tabular-nums">
+                  {{ paid.payment_method === 'gcash' ? 'GCash' : paid.payment_method === 'card' ? 'Card' : paid.payment_method === 'cash' ? 'Cash' : 'Paid' }} · {{ formatCurrency(paid.total) }}
                 </p>
               </div>
               <BaseButton
@@ -158,7 +164,7 @@
           v-if="!selectedOrder"
           class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] px-6 py-16 text-center space-y-2"
         >
-          <div class="w-12 h-12 mx-auto rounded-[var(--radius-pill)] bg-[var(--color-surface-alt)] text-[var(--color-muted)] flex items-center justify-center mb-3">
+          <div class="w-12 h-12 mx-auto rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] text-[var(--color-muted)] flex items-center justify-center mb-3">
             <BaseIcon name="receipt" :size="22" />
           </div>
           <p class="font-display text-xl font-bold text-[var(--color-ink)]">
@@ -184,7 +190,7 @@
               </p>
             </div>
 
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-pill)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 text-[var(--color-honey-ink)] label-tracked">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 text-[var(--color-honey-ink)] text-sm font-semibold">
               <BaseIcon name="clock" :size="14" />
               <span>Pay before cooking</span>
             </span>
@@ -221,7 +227,7 @@
                 </div>
                 <p
                   v-if="item.notes"
-                  class="ml-7 px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] text-xs font-semibold inline-block"
+                  class="ml-7 px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] text-sm font-semibold inline-block"
                 >
                   Note: {{ item.notes }}
                 </p>
@@ -280,7 +286,7 @@
                       v-for="preset in cashPresets"
                       :key="preset.label"
                       type="button"
-                      class="min-h-[44px] px-4 rounded-[var(--radius-pill)] bg-[var(--color-bg)] border border-[var(--color-line)] hover:border-[var(--color-line-strong)] text-sm font-bold tabular-nums text-[var(--color-ink)] transition-ui cursor-pointer"
+                      class="min-h-[44px] px-4 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] hover:border-[var(--color-line-strong)] text-sm font-bold tabular-nums text-[var(--color-ink)] transition-ui cursor-pointer"
                       @click="cashTendered = preset.amount"
                     >
                       {{ preset.label }}
@@ -415,6 +421,7 @@ const selectedMethod = ref<PaymentMethod | null>(null)
 const cashTendered = ref<number | null>(null)
 const receiptOrder = ref<Order | null>(null)
 const justCompletedPayment = ref(false)
+const showRecentReceipts = ref(false)
 
 const paymentMethods: { value: PaymentMethod; label: string; icon: string }[] = [
   { value: 'cash', label: 'Cash', icon: 'cash' },

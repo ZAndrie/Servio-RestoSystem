@@ -13,6 +13,18 @@ interface AuthState {
 
 const VALID_ROLES: ReadonlySet<Role> = new Set(['admin', 'waiter', 'kitchen'])
 
+// Strip non-essential fields (username, created_at, extra DB columns) from persisted client storage
+function toMinimalSessionUser(raw: Partial<User>): User {
+  return {
+    id: Number(raw.id),
+    name: String(raw.name || 'Staff'),
+    username: '',
+    role: raw.role as Role,
+    is_active: raw.is_active !== false,
+    must_change_password: Boolean(raw.must_change_password),
+  }
+}
+
 // Dev/offline mock credentials (tree-shaken in production builds when USE_MOCK is false)
 const DEV_MOCK_PASSWORDS: Record<string, string> = USE_MOCK
   ? {
@@ -34,14 +46,13 @@ function loadStoredUser(): User | null {
       !parsed ||
       typeof parsed !== 'object' ||
       typeof parsed.id !== 'number' ||
-      typeof parsed.username !== 'string' ||
       !VALID_ROLES.has(parsed.role as Role)
     ) {
       window.localStorage.removeItem('servio_user')
       window.localStorage.removeItem('servio_token')
       return null
     }
-    return parsed as User
+    return toMinimalSessionUser(parsed)
   } catch {
     window.localStorage.removeItem('servio_user')
     window.localStorage.removeItem('servio_token')
@@ -52,6 +63,21 @@ function loadStoredUser(): User | null {
 function loadStoredToken(hasValidUser: boolean): string | null {
   if (typeof window === 'undefined' || !hasValidUser) return null
   return window.localStorage.getItem('servio_token') || null
+}
+
+function persistMinimalSession(token: string, user: User) {
+  if (typeof window === 'undefined') return
+  window.localStorage.setItem('servio_token', token)
+  window.localStorage.setItem(
+    'servio_user',
+    JSON.stringify({
+      id: user.id,
+      name: user.name,
+      role: user.role,
+      is_active: user.is_active,
+      must_change_password: user.must_change_password,
+    }),
+  )
 }
 
 export const useAuthStore = defineStore('auth', {
@@ -104,19 +130,16 @@ export const useAuthStore = defineStore('auth', {
       }
 
       if (USE_MOCK) {
-        const canonical = MOCK_USERS.find(
-          (u) => u.id === this.user?.id && u.username === this.user?.username,
-        )
+        const canonical = MOCK_USERS.find((u) => u.id === this.user?.id)
         if (!canonical || !canonical.is_active) {
           this.clearLocalSession()
           return false
         }
-        // Always enforce authoritative role & active status from canonical mock record
-        this.user = {
+        this.user = toMinimalSessionUser({
           ...canonical,
           must_change_password: this.user.must_change_password,
-        }
-        window.localStorage.setItem('servio_user', JSON.stringify(this.user))
+        })
+        persistMinimalSession(this.token, this.user)
         this.sessionVerified = true
         return true
       }
@@ -128,8 +151,8 @@ export const useAuthStore = defineStore('auth', {
           this.clearLocalSession()
           return false
         }
-        this.user = serverUser
-        window.localStorage.setItem('servio_user', JSON.stringify(this.user))
+        this.user = toMinimalSessionUser(serverUser)
+        persistMinimalSession(this.token, this.user)
         this.sessionVerified = true
         return true
       } catch {
@@ -146,15 +169,14 @@ export const useAuthStore = defineStore('auth', {
         if (!USE_MOCK) {
           const response = await api.post('/login', { username: username.trim(), password })
           this.token = response.data.token
-          this.user = response.data.user
+          this.user = toMinimalSessionUser(response.data.user)
           this.sessionVerified = true
-          localStorage.setItem('servio_token', this.token as string)
-          localStorage.setItem('servio_user', JSON.stringify(this.user))
+          persistMinimalSession(this.token as string, this.user)
           return { success: true }
         }
 
         // Offline/dev mock authentication — enforces password match and active status
-        await new Promise((r) => setTimeout(r, 200))
+        await new Promise((r) => setTimeout(r, 180))
         const normalized = username.toLowerCase().trim()
         const matched = MOCK_USERS.find((u) => u.username.toLowerCase() === normalized)
 
@@ -175,10 +197,9 @@ export const useAuthStore = defineStore('auth', {
         }
 
         this.token = `mock_token_${normalized}_${Date.now()}`
-        this.user = { ...matched }
+        this.user = toMinimalSessionUser(matched)
         this.sessionVerified = true
-        localStorage.setItem('servio_token', this.token)
-        localStorage.setItem('servio_user', JSON.stringify(this.user))
+        persistMinimalSession(this.token, this.user)
         return { success: true }
       } catch (err: unknown) {
         const msg =
@@ -209,14 +230,15 @@ export const useAuthStore = defineStore('auth', {
         if (!USE_MOCK && this.token && !this.token.startsWith('mock_token_')) {
           await api.post('/change-password', { password: newPassword })
         } else {
-          await new Promise((r) => setTimeout(r, 200))
-          if (this.user) {
-            DEV_MOCK_PASSWORDS[this.user.username.toLowerCase()] = newPassword
+          await new Promise((r) => setTimeout(r, 180))
+          const matched = MOCK_USERS.find((u) => u.id === this.user?.id)
+          if (matched) {
+            DEV_MOCK_PASSWORDS[matched.username.toLowerCase()] = newPassword
           }
         }
-        if (this.user) {
+        if (this.user && this.token) {
           this.user.must_change_password = false
-          localStorage.setItem('servio_user', JSON.stringify(this.user))
+          persistMinimalSession(this.token, this.user)
         }
         return true
       } catch {

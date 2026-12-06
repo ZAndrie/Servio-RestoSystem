@@ -25,10 +25,11 @@
             </span>
           </div>
           <p
+            v-if="!kds"
             class="text-sm truncate"
-            :class="kds ? 'text-[var(--color-kds-muted)]' : 'text-[var(--color-muted)]'"
+            :class="'text-[var(--color-muted)]'"
           >
-            Taken by {{ order.server_name }}
+            {{ discreetServerName }}
           </p>
         </div>
 
@@ -36,28 +37,20 @@
           <div class="flex items-center gap-1.5">
             <span
               v-if="!kds && order.payment_status === 'unpaid'"
-              class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-pill)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border border-[var(--color-honey)]/50 label-tracked"
+              class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border border-[var(--color-honey)]/50 text-sm font-semibold"
             >
-              Awaiting Payment
+              Unpaid
             </span>
-            <template v-else>
-              <span
-                v-if="!kds && order.payment_status === 'paid'"
-                class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-pill)] bg-[var(--color-leaf-bg)] text-[var(--color-leaf-ink)] border border-[var(--color-leaf)]/40 label-tracked"
-              >
-                Paid
-              </span>
-              <StatusBadge :status="order.status" :dark="kds" compact />
-            </template>
+            <StatusBadge v-if="kds || order.payment_status === 'paid'" :status="order.status" :dark="kds" compact />
           </div>
 
           <span
-            class="inline-flex items-center gap-1 tabular-nums px-2.5 py-0.5 rounded-[var(--radius-pill)]"
-            :class="timerClasses"
+            class="inline-flex items-center gap-1 tabular-nums text-sm font-medium px-2 py-0.5"
+            :class="isOverdue ? (kds ? 'text-[var(--color-kds-berry)] font-bold' : 'text-[var(--color-berry-ink)] font-bold bg-[var(--color-berry-bg)] rounded-[var(--radius-input)]') : (kds ? 'text-[var(--color-kds-muted)]' : 'text-[var(--color-muted)]')"
           >
-            <BaseIcon name="clock" :size="kds ? 15 : 13" />
+            <BaseIcon name="clock" :size="kds ? 15 : 14" />
             <span>{{ elapsedClock }}</span>
-            <span v-if="isOverdue" class="label-tracked ml-0.5">· Running late</span>
+            <span v-if="isOverdue" class="ml-0.5">· Late</span>
           </span>
         </div>
       </header>
@@ -153,7 +146,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import type { Order } from '@/types'
 import { useTicker } from '@/composables/useTicker'
-import { formatCurrency, formatElapsedClock, formatTableLabel, getElapsedMinutes } from '@/utils/format'
+import { formatCurrency, formatDiscreetStaffName, formatElapsedClock, formatTableLabel, getElapsedMinutes } from '@/utils/format'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 
@@ -174,6 +167,8 @@ onMounted(start)
 onUnmounted(stop)
 
 const friendlyTable = computed(() => formatTableLabel(props.order.table_number))
+
+const discreetServerName = computed(() => formatDiscreetStaffName(props.order.server_name))
 
 const elapsedClock = computed(() => formatElapsedClock(props.order.created_at, now.value))
 
@@ -210,16 +205,5 @@ const cardClasses = computed(() => {
     return 'bg-[var(--color-surface)] border-[var(--color-berry)]/70'
   }
   return 'bg-[var(--color-surface)] border-[var(--color-line)]'
-})
-
-const timerClasses = computed(() => {
-  if (props.kds) {
-    return isOverdue.value
-      ? 'text-base font-bold bg-[var(--color-kds-berry)]/20 text-[var(--color-kds-berry)]'
-      : 'text-base font-bold bg-[var(--color-kds-bg)] text-[var(--color-kds-ink)]'
-  }
-  return isOverdue.value
-    ? 'text-sm font-bold bg-[var(--color-berry-bg)] text-[var(--color-berry-ink)]'
-    : 'text-sm font-semibold bg-[var(--color-surface-alt)] text-[var(--color-muted)]'
 })
 </script>

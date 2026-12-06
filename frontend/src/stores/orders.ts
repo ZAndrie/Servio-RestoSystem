@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { Order, OrderStatus, PaymentMethod, OrderItem } from '@/types'
 import { orderService } from '@/services/orderService'
+import { useAuthStore } from './auth'
 import { useTablesStore } from './tables'
 import { useToastStore } from './toast'
 
@@ -91,7 +92,10 @@ export const useOrdersStore = defineStore('orders', {
       }
 
       try {
-        const incoming = await orderService.getOrders()
+        const authStore = useAuthStore()
+        const incoming = await orderService.getOrders({
+          kitchenQueueOnly: authStore.isKitchen,
+        })
 
         if (this.orders.length === 0) {
           this.orders = incoming
@@ -104,6 +108,8 @@ export const useOrdersStore = defineStore('orders', {
               if (existing.payment_status !== inc.payment_status) {
                 existing.payment_status = inc.payment_status
               }
+              if (existing.user_id !== inc.user_id) existing.user_id = inc.user_id
+              if (existing.server_name !== inc.server_name) existing.server_name = inc.server_name
               if (existing.total !== inc.total) existing.total = inc.total
               if (existing.service_charge !== inc.service_charge) {
                 existing.service_charge = inc.service_charge
@@ -182,6 +188,14 @@ export const useOrdersStore = defineStore('orders', {
         visibilityHandler = null
       }
       this.isPolling = false
+    },
+
+    // Wipe in-memory order records on sign-out so shared devices never bleed state across roles
+    clearSessionData() {
+      this.stopPolling()
+      this.orders = []
+      this.error = null
+      this.lastPolledAt = null
     },
 
     // Pay-First Step 2 -> Step 3: Creates unpaid order (or add-on ticket) and routes to Payment before Kitchen receives it

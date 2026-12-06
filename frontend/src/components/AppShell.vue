@@ -4,7 +4,7 @@
     <a
       v-if="showNavigation"
       href="#app-main-content"
-      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2.5 focus:rounded-[var(--radius-pill)] focus:bg-[var(--color-accent)] focus:text-[var(--color-surface)] focus:font-bold focus:text-sm focus:shadow-lg"
+      class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:px-4 focus:py-2.5 focus:rounded-[var(--radius-input)] focus:bg-[var(--color-accent)] focus:text-[var(--color-surface)] focus:font-bold focus:text-sm focus:shadow-lg"
     >
       Skip to main content
     </a>
@@ -51,11 +51,11 @@
             <span class="inline-flex items-center justify-center optical-nav-icon shrink-0" aria-hidden="true">
               <BaseIcon :name="item.icon" :size="18" />
             </span>
-            <span class="hidden xl:inline truncate">{{ item.label }}</span>
+            <span class="hidden xl:inline truncate text-[16px]">{{ item.label }}</span>
             <span
               v-if="item.badge && item.badge > 0"
               aria-hidden="true"
-              class="hidden xl:inline-flex ml-auto min-w-[20px] h-[20px] px-1.5 items-center justify-center rounded-[var(--radius-input)] font-mono text-xs font-bold tabular-nums"
+              class="hidden xl:inline-flex ml-auto min-w-[22px] h-[22px] px-1.5 items-center justify-center rounded-[var(--radius-input)] font-mono text-[13px] font-semibold tabular-nums"
               :class="
                 isNavActive(item)
                   ? 'bg-[var(--color-surface)]/20 text-[var(--color-surface)]'
@@ -67,7 +67,7 @@
             <span
               v-if="item.badge && item.badge > 0"
               aria-hidden="true"
-              class="xl:hidden absolute top-1 right-1 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-[var(--radius-pill)] text-[10px] font-bold tabular-nums bg-[var(--color-kds-leaf)] text-[var(--color-kds-bg)]"
+              class="xl:hidden absolute top-1 right-1 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-[var(--radius-pill)] text-[11px] font-bold tabular-nums bg-[var(--color-kds-leaf)] text-[var(--color-kds-bg)]"
             >
               {{ item.badge }}
             </span>
@@ -75,20 +75,20 @@
         </nav>
       </div>
 
-      <!-- Bottom Staff Shift Info + Sign Out (Useful info, no decorative filler card) -->
+      <!-- Discreet Staff Shift Status + Sign Out (Abbreviated name minimizes PII) -->
       <div class="pt-4 border-t border-[var(--color-sidebar-line)] space-y-2">
         <div class="hidden xl:block px-2.5 pb-1">
-          <p class="text-sm font-semibold text-[var(--color-sidebar-ink)] truncate">
-            {{ authStore.user?.name || 'Staff on duty' }}
+          <p class="text-[15px] font-semibold text-[var(--color-sidebar-ink)] truncate">
+            {{ discreetStaffName }}
           </p>
-          <p class="font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--color-sidebar-muted)] mt-0.5">
+          <p class="text-[14px] text-[var(--color-sidebar-muted)] capitalize mt-0.5">
             {{ authStore.role || 'station' }}
           </p>
         </div>
 
         <button
           type="button"
-          class="w-full min-h-[44px] px-3 xl:px-3.5 rounded-[var(--radius-input)] flex items-center justify-center xl:justify-start gap-2.5 text-sm font-semibold text-[var(--color-sidebar-muted)] hover:text-[var(--color-sidebar-ink)] hover:bg-[var(--color-sidebar-surface)] transition-ui cursor-pointer"
+          class="w-full min-h-[44px] px-3 xl:px-3.5 rounded-[var(--radius-input)] flex items-center justify-center xl:justify-start gap-2.5 text-[16px] font-semibold text-[var(--color-sidebar-muted)] hover:text-[var(--color-sidebar-ink)] hover:bg-[var(--color-sidebar-surface)] transition-ui cursor-pointer"
           aria-label="Sign out"
           title="Sign out"
           @click="handleLogout"
@@ -158,6 +158,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useOrdersStore } from '@/stores/orders'
 import { useCartStore } from '@/stores/cart'
+import { formatDiscreetStaffName } from '@/utils/format'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 
 interface NavItem {
@@ -174,6 +175,8 @@ const router = useRouter()
 const authStore = useAuthStore()
 const ordersStore = useOrdersStore()
 const cartStore = useCartStore()
+
+const discreetStaffName = computed(() => formatDiscreetStaffName(authStore.user?.name))
 
 const showNavigation = computed(() => {
   if (!authStore.isAuthenticated) return false
@@ -234,7 +237,7 @@ const isNavActive = (item: NavItem) => {
 }
 
 const handleLogout = async () => {
-  ordersStore.stopPolling()
+  ordersStore.clearSessionData()
   cartStore.resetAll()
   await authStore.logout()
   router.push('/login')

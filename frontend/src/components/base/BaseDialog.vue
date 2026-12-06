@@ -52,7 +52,7 @@
             <Dialog.Close
               as="button"
               type="button"
-              class="touch-extend-44 w-9 h-9 rounded-[var(--radius-pill)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui shrink-0 cursor-pointer"
+              class="touch-extend-44 w-9 h-9 rounded-[var(--radius-input)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui shrink-0 cursor-pointer"
               aria-label="Close dialog"
               @click="close"
             >

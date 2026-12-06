@@ -28,7 +28,7 @@
             </span>
           </div>
 
-          <h1 class="font-display text-2xl font-bold text-[var(--color-ink)]">
+          <h1 class="font-display text-[1.65rem] sm:text-[2.125rem] leading-tight font-bold text-[var(--color-ink)]">
             {{ greeting }}
           </h1>
           <p class="text-base text-[var(--color-muted)] text-pretty">
@@ -36,7 +36,7 @@
           </p>
         </div>
 
-        <div class="flex items-center gap-3 shrink-0">
+        <div class="shrink-0">
           <!-- Quick Table Switcher Combobox (also supports typing "07" -> T-07) -->
           <BaseCombobox
             :model-value="cartStore.selectedTableId"
@@ -50,14 +50,6 @@
             input-class="tabular-nums font-semibold"
             @select="onSelectTable"
           />
-
-          <div
-            class="w-11 h-11 rounded-[var(--radius-input)] bg-[var(--color-sidebar)] text-[var(--color-sidebar-ink)] font-mono font-bold text-sm flex items-center justify-center shrink-0 select-none border border-[var(--color-line)]"
-            :title="authStore.user?.name || 'Staff'"
-            :aria-label="`Signed in as ${authStore.user?.name || 'Staff'}`"
-          >
-            {{ authStore.initials }}
-          </div>
         </div>
       </header>
 
@@ -119,7 +111,7 @@
           <h2 id="pos-menu-heading" class="label-tracked text-[var(--color-muted)]">
             Menu dishes
           </h2>
-          <span class="text-xs text-[var(--color-muted)] tabular-nums">
+          <span class="text-sm text-[var(--color-muted)] tabular-nums">
             {{ displayedItems.length }} {{ displayedItems.length === 1 ? 'dish' : 'dishes' }}
           </span>
         </div>
@@ -193,8 +185,9 @@
         </div>
       </section>
 
-      <!-- Bottom Live Status Strip for Selected Table -->
+      <!-- Bottom Live Status Strip for Selected Table (Only when an active order exists) -->
       <TableStatusStrip
+        v-if="selectedTableActiveOrder"
         :table-number="selectedTable?.table_number || 'T-01'"
         :active-order="selectedTableActiveOrder"
       />
@@ -224,7 +217,7 @@
         @click="isMobileSheetOpen = true"
       >
         <span class="flex items-center gap-2.5 text-base font-semibold min-w-0">
-          <span class="min-w-[26px] h-[26px] px-2 rounded-[var(--radius-input)] bg-[var(--color-accent)] text-[var(--color-surface)] font-mono text-xs font-bold tabular-nums inline-flex items-center justify-center">
+          <span class="min-w-[28px] h-[28px] px-2 rounded-[var(--radius-input)] bg-[var(--color-accent)] text-[var(--color-surface)] font-mono text-sm font-bold tabular-nums inline-flex items-center justify-center">
             {{ cartStore.itemCount }}
           </span>
           <span class="truncate">

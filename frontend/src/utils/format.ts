@@ -1,5 +1,5 @@
 /**
- * Servio Formatting Utilities (Term 3: Tabular Numbers & PHP Currency, Asia/Manila time)
+ * Servio Formatting & Information Minimization Utilities
  */
 
 export const phCurrencyFormatter = new Intl.NumberFormat('en-PH', {
@@ -18,6 +18,30 @@ export const formatTableLabel = (tableNumber?: string | null): string => {
   if (!raw) return 'Table'
   const num = Number(raw.replace(/\D/g, ''))
   return Number.isFinite(num) && num > 0 ? `Table ${num}` : raw
+}
+
+/**
+ * Privacy-minimized staff display ("Ana Reyes" -> "Ana R.") for shared floor tickets & guest receipts.
+ */
+export const formatDiscreetStaffName = (fullName?: string | null): string => {
+  const clean = (fullName || '').trim()
+  if (!clean) return 'Staff'
+  const parts = clean.split(/\s+/).filter(Boolean)
+  if (parts.length === 1) return parts[0]!
+  const first = parts[0]!
+  const lastInitial = parts[parts.length - 1]?.[0]?.toUpperCase()
+  return lastInitial ? `${first} ${lastInitial}.` : first
+}
+
+/**
+ * Masks an internal staff account handle ("waiter_paolo" -> "wa••••lo") until revealed by an Admin.
+ */
+export const maskUsername = (username?: string | null): string => {
+  const clean = (username || '').trim()
+  if (!clean) return '••••'
+  if (clean.length <= 3) return `${clean[0] ?? '•'}••`
+  if (clean.length <= 6) return `${clean.slice(0, 2)}•••`
+  return `${clean.slice(0, 2)}••••${clean.slice(-2)}`
 }
 
 export const getManilaHour = (date: Date = new Date()): number => {

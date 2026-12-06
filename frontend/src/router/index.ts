@@ -5,9 +5,9 @@ import { useToastStore } from '@/stores/toast'
 
 import HomeView from '@/views/HomeView.vue'
 
-const DEFAULT_TITLE = 'Servio — Restaurant Order Management System'
+const DEFAULT_TITLE = 'Servio — Simple Restaurant Ordering & Service'
 const DEFAULT_DESCRIPTION =
-  'Servio — Restaurant Order Management System. Visual dining tables, one-tap Filipino POS ordering, upfront cashiering with 80 mm receipts, Kitchen Display (KDS), and daily owner reports.'
+  'Servio helps restaurants take food orders, accept cash, GCash, or card payments, and keep the dining room and kitchen working smoothly together.'
 
 const routes: RouteRecordRaw[] = [
   {

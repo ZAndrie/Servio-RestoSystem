@@ -12,7 +12,7 @@
     >
       <div class="flex items-center gap-3 min-w-0">
         <span
-          class="w-9 h-9 rounded-[var(--radius-pill)] flex items-center justify-center shrink-0"
+          class="w-9 h-9 rounded-[var(--radius-input)] flex items-center justify-center shrink-0"
           :class="iconWrapClass"
         >
           <BaseIcon :name="statusIcon" :size="18" custom-class="optical-cloche" />
@@ -25,7 +25,7 @@
             </span>
             <span
               v-if="activeOrder && activeOrder.payment_status === 'unpaid'"
-              class="inline-flex items-center px-2 py-0.5 rounded-[var(--radius-pill)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border border-[var(--color-honey)]/50 label-tracked"
+              class="inline-flex items-center px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border border-[var(--color-honey)]/50 text-sm font-semibold"
             >
               Unpaid
             </span>
@@ -40,7 +40,7 @@
       <div class="flex items-center gap-2 shrink-0">
         <span
           v-if="activeOrder"
-          class="text-sm font-bold tabular-nums px-3 py-1 rounded-[var(--radius-pill)]"
+          class="text-sm font-semibold tabular-nums px-2.5 py-1 rounded-[var(--radius-input)]"
           :class="
             isOverdue
               ? 'bg-[var(--color-berry-bg)] text-[var(--color-berry-ink)]'

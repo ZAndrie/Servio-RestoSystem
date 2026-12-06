@@ -1,522 +1,264 @@
 <template>
-  <div class="servio-site min-h-[100dvh] flex flex-col bg-[var(--color-bg)] text-[var(--color-ink)]">
-    <HomeHeader :section-links="sectionLinks" :modules="systemExploreCards" />
+  <div
+    ref="siteRootRef"
+    class="servio-site min-h-[100dvh] flex flex-col bg-[var(--color-bg)] text-[var(--color-ink)]"
+  >
+    <HomeHeader :section-links="sectionLinks" />
+
+    <!-- GSAP Showcase Global Scroll Progress Ribbon -->
+    <div ref="progressBarRef" class="gsap-progress-bar" aria-hidden="true" />
 
     <!-- Fixed Masthead Offset -->
     <div class="h-[68px] sm:h-[72px] shrink-0" aria-hidden="true" />
 
     <main id="main-content" tabindex="-1" class="flex-1 focus:outline-none">
-      <!-- 1. ASYMMETRIC EDITORIAL HERO — REAL HOSPITALITY LEDGER, ZERO AI PILL BADGES -->
-      <section class="pt-10 sm:pt-14 lg:pt-16 pb-14 sm:pb-18">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
+      <!-- 1. HERO WITH EXAGGERATED SPLIT-WORD ENTRANCE + SCRUBBED 3D PORTAL DISSOLUTION -->
+      <section
+        ref="heroSectionRef"
+        class="relative pt-12 sm:pt-16 lg:pt-24 pb-20 sm:pb-28 lg:pb-32 overflow-x-clip"
+      >
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           <!-- Left Editorial Column -->
-          <div class="lg:col-span-7 space-y-6 lg:pt-3">
-            <p class="site-mono-index text-[var(--color-accent)] border-l-2 border-[var(--color-accent)] pl-3">
-              Pay First, Dine After · Local LAN Restaurant System
+          <div class="lg:col-span-7 space-y-7 gsap-perspective">
+            <p class="js-hero-eyebrow site-section-label text-[var(--color-accent)]">
+              For restaurants and eateries
             </p>
 
             <h1 class="site-display-hero text-[var(--color-ink)]">
-              Dining room, cashier, and kitchen — moving in one quiet rhythm.
+              <span
+                v-for="(word, idx) in heroTitleWords"
+                :key="`hw-${idx}`"
+                class="gsap-word-mask mr-[0.24em] last:mr-0"
+              >
+                <span class="js-hero-word gsap-word">{{ word }}</span>
+              </span>
             </h1>
 
-            <p class="site-body-lg text-[var(--color-muted)] max-w-[52ch] text-pretty">
-              Servio connects visual table seating, one-tap Filipino dish ordering, upfront
-              cashiering with 80 mm thermal receipts, and a high-contrast Kitchen Display Board.
-              Built for family-run dining rooms on local Wi-Fi with zero internet dependency.
+            <p class="js-hero-copy site-body-lg text-[var(--color-muted)] max-w-[46ch] text-pretty">
+              Servio helps your team take food orders, accept payment at the counter, and let
+              the kitchen know what to cook next — all without messy paper slips.
             </p>
 
-            <div class="flex flex-wrap items-center gap-3 pt-1">
+            <div class="js-hero-actions flex flex-wrap items-center gap-3.5 pt-2">
               <router-link
                 :to="authStore.isAuthenticated ? workspacePath : '/login'"
                 class="min-h-[48px] px-6 rounded-[var(--radius-input)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] text-[var(--color-surface)] text-base font-semibold inline-flex items-center gap-2 transition-colors"
               >
-                <span>{{ authStore.isAuthenticated ? `Continue to ${workspaceLabel}` : 'Start shift' }}</span>
-                <BaseIcon name="chevron-right" :size="16" />
+                <span>{{ authStore.isAuthenticated ? `Continue to ${workspaceLabel}` : 'Staff sign in' }}</span>
+                <BaseIcon name="chevron-right" :size="17" />
               </router-link>
 
               <a
-                href="#workflow"
+                href="#how-it-works"
                 class="min-h-[48px] px-5 rounded-[var(--radius-input)] border border-[var(--color-line-strong)] bg-[var(--color-surface)] hover:bg-[var(--color-surface-alt)] text-[var(--color-ink)] text-base font-semibold inline-flex items-center transition-colors"
               >
                 See how it works
               </a>
             </div>
-
-            <!-- Quiet Operational Spec Line (No SaaS big-number KPI cards) -->
-            <dl class="grid grid-cols-2 sm:grid-cols-4 gap-y-4 pt-7 border-t border-[var(--color-line)] text-sm">
-              <div class="pr-4 sm:border-r sm:border-[var(--color-line)]">
-                <dt class="font-mono text-xs text-[var(--color-muted)]">Checkout</dt>
-                <dd class="font-semibold text-[var(--color-ink)] mt-0.5">3-tap pay first</dd>
-              </div>
-              <div class="sm:px-4 sm:border-r sm:border-[var(--color-line)]">
-                <dt class="font-mono text-xs text-[var(--color-muted)]">Receipts</dt>
-                <dd class="font-semibold text-[var(--color-ink)] mt-0.5">80 mm thermal</dd>
-              </div>
-              <div class="pr-4 sm:px-4 sm:border-r sm:border-[var(--color-line)]">
-                <dt class="font-mono text-xs text-[var(--color-muted)]">Kitchen Board</dt>
-                <dd class="font-semibold text-[var(--color-ink)] mt-0.5 tabular-nums">3.5 s LAN sync</dd>
-              </div>
-              <div class="sm:pl-4">
-                <dt class="font-mono text-xs text-[var(--color-muted)]">Network</dt>
-                <dd class="font-semibold text-[var(--color-ink)] mt-0.5">100% offline</dd>
-              </div>
-            </dl>
           </div>
 
-          <!-- Right Column: Authentic Table Photograph + Attached Printed Order Chit -->
-          <div class="lg:col-span-5 space-y-3">
-            <div class="site-frame aspect-[4/3]">
+          <!-- Right Column: Clean Framed Hospitality Photo (No tilting) -->
+          <div class="lg:col-span-5">
+            <div ref="heroFrameRef" class="site-frame aspect-[4/3] shadow-[var(--shadow-float)] will-change-transform">
               <img
-                :src="heroLeadDish.image || '/Dishes/Sinigang na Baboy.jpg'"
-                :alt="heroLeadDish.name"
+                ref="heroImgRef"
+                src="/Dishes/Sinigang na Baboy.jpg"
+                alt="A warm home-style Filipino meal served on a sunlit wooden dining table"
                 width="640"
                 height="480"
-                class="w-full h-full object-cover"
+                class="w-full h-full object-cover will-change-transform"
                 loading="eager"
               />
             </div>
-
-            <!-- Printed Counter Docket Strip (Honest sample when signed out, real order when signed in) -->
-            <div class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] p-4 sm:p-5 space-y-3">
-              <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-dashed border-[var(--color-line-strong)]">
-                <span class="site-mono-index text-[var(--color-accent)]">
-                  {{ previewTicket.isLive ? 'Live Dining Room Ticket' : 'Sample Pay-First Flow' }}
-                </span>
-                <span class="font-mono text-xs text-[var(--color-muted)] tabular-nums">
-                  T-01–T-10 · {{ catalogItems.length }} dishes
-                </span>
-              </div>
-
-              <div class="flex items-baseline justify-between gap-3">
-                <div class="min-w-0">
-                  <p class="font-display text-base font-bold text-[var(--color-ink)]">
-                    {{ previewTicket.heading }}
-                  </p>
-                  <p class="text-sm text-[var(--color-muted)] truncate mt-0.5">
-                    {{ previewTicket.summary }}
-                  </p>
-                </div>
-                <span class="font-mono text-base font-bold text-[var(--color-ink)] tabular-nums shrink-0">
-                  {{ formatCurrency(previewTicket.total) }}
-                </span>
-              </div>
-
-              <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--color-line)] text-xs">
-                <span class="font-mono text-[var(--color-leaf-ink)] font-semibold">
-                  {{ previewTicket.badge }}
-                </span>
-                <router-link
-                  :to="authStore.isAuthenticated ? workspacePath : '/login'"
-                  class="min-h-[44px] px-2 -mr-2 inline-flex items-center font-semibold text-[var(--color-accent)] hover:text-[var(--color-accent-hover)] transition-colors"
-                >
-                  {{ authStore.isAuthenticated ? `Open ${workspaceLabel} →` : 'Waiter · Kitchen · Admin →' }}
-                </router-link>
-              </div>
-            </div>
           </div>
         </div>
       </section>
 
-      <!-- 2. LIVE MENU CATALOG — EDITORIAL PLATE FEATURE + PRINTED FILIPINO MENU SHEET -->
+      <!-- 2. MINIMIZED CONTINUOUS SIDEWAYS MARQUEE RIBBON (3x per half so even 4K screens never show an empty tail) -->
       <section
-        id="dishes"
-        class="scroll-mt-24 py-14 sm:py-18 border-t border-[var(--color-line)] bg-[var(--color-surface)]"
-        aria-label="Live Servio menu dish showcase"
+        aria-hidden="true"
+        class="py-3.5 sm:py-4 border-y border-[var(--color-line)] bg-[var(--color-surface-alt)] overflow-hidden select-none"
       >
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-          <!-- Header Row -->
-          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
-            <div class="space-y-2 max-w-2xl">
-              <p class="site-mono-index text-[var(--color-accent)]">
-                01 / Live POS Menu Catalog
-              </p>
-              <h2 class="site-display-xl text-[var(--color-ink)]">
-                Familiar Filipino plates, synced across every terminal.
-              </h2>
-              <p class="text-base text-[var(--color-muted)] max-w-[56ch]">
-                Prices, photos, and Sold Out switches updated in Admin Menu flow straight to every
-                waiter’s screen and kitchen ticket.
-              </p>
-            </div>
-
-            <!-- Quiet Architectural Stepper -->
-            <div v-if="carouselDishes.length > 0" class="flex items-center gap-2 shrink-0">
-              <span class="font-mono text-xs font-semibold text-[var(--color-muted)] tabular-nums pr-2">
-                {{ String(activeSlide + 1).padStart(2, '0') }} / {{ String(carouselDishes.length).padStart(2, '0') }}
-              </span>
-              <button
-                type="button"
-                class="w-11 h-11 rounded-[var(--radius-input)] border border-[var(--color-line-strong)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] inline-flex items-center justify-center transition-colors cursor-pointer"
-                aria-label="Previous dish"
-                @click="prevSlide"
-              >
-                <BaseIcon name="chevron-right" :size="17" custom-class="rotate-180" />
-              </button>
-              <button
-                type="button"
-                class="w-11 h-11 rounded-[var(--radius-input)] border border-[var(--color-line-strong)] bg-[var(--color-surface)] text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] inline-flex items-center justify-center transition-colors cursor-pointer"
-                aria-label="Next dish"
-                @click="nextSlide"
-              >
-                <BaseIcon name="chevron-right" :size="17" />
-              </button>
-            </div>
-          </div>
-
-          <!-- Asymmetric Plate Feature (Clean unobstructed photo left + structured notes right) -->
+        <div ref="marqueeTrackRef" class="gsap-marquee-ribbon flex w-max text-[var(--color-ink)]/85">
           <div
-            v-if="currentDish"
-            class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start"
-            tabindex="0"
-            aria-roledescription="carousel"
-            aria-label="Featured dishes"
-            @keydown.left.prevent="prevSlide"
-            @keydown.right.prevent="nextSlide"
+            v-for="half in 2"
+            :key="`mq-${half}`"
+            class="flex shrink-0 items-center gap-7 pr-7"
           >
-            <div class="lg:col-span-7">
-              <div class="site-frame aspect-[4/3]">
-                <img
-                  :src="currentDish.image"
-                  :alt="currentDish.name"
-                  width="640"
-                  height="480"
-                  class="w-full h-full object-cover"
-                />
-              </div>
-            </div>
-
-            <div class="lg:col-span-5 flex flex-col justify-between space-y-6">
-              <div class="space-y-3 pb-6 border-b border-[var(--color-line)]">
-                <div class="flex items-center gap-2 text-xs font-mono">
-                  <span
-                    class="w-2 h-2 rounded-full"
-                    :class="currentDish.is_available ? 'bg-[var(--color-leaf)]' : 'bg-[var(--color-berry)]'"
-                    aria-hidden="true"
-                  />
-                  <span
-                    class="font-semibold uppercase tracking-[0.05em]"
-                    :class="currentDish.is_available ? 'text-[var(--color-leaf-ink)]' : 'text-[var(--color-berry-ink)]'"
-                  >
-                    {{ currentDish.is_available ? 'Available on POS' : 'Marked Sold Out' }}
-                  </span>
-                  <span v-if="currentDish.is_popular" class="text-[var(--color-muted)]">
-                    · House favorite
-                  </span>
-                </div>
-
-                <h3 class="font-display text-2xl font-bold text-[var(--color-ink)]">
-                  {{ currentDish.name }}
-                </h3>
-
-                <p class="text-base text-[var(--color-muted)] leading-relaxed">
-                  {{ currentDish.description }}
-                </p>
-
-                <p class="servio-total-numeral text-2xl font-bold text-[var(--color-accent)] pt-1">
-                  {{ formatCurrency(currentDish.price) }}
-                </p>
-              </div>
-
-              <!-- Filmstrip Quick Dish Selector (Balanced 4-thumb row) -->
-              <div class="space-y-2.5">
-                <p class="site-mono-index text-[var(--color-muted)]">
-                  Browse plated dishes
-                </p>
-                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <button
-                    v-for="entry in nearbyDishes"
-                    :key="entry.dish.id"
-                    type="button"
-                    class="group text-left rounded-[var(--radius-input)] border overflow-hidden transition-colors cursor-pointer"
-                    :class="
-                      entry.index === activeSlide
-                        ? 'border-[var(--color-accent)] bg-[var(--color-bg)]'
-                        : 'border-[var(--color-line)] bg-[var(--color-surface)] hover:border-[var(--color-line-strong)]'
-                    "
-                    @click="activeSlide = entry.index"
-                  >
-                    <div class="aspect-[4/3] bg-[var(--color-surface-alt)] overflow-hidden">
-                      <img
-                        :src="entry.dish.image"
-                        :alt="entry.dish.name"
-                        width="240"
-                        height="180"
-                        class="w-full h-full object-cover"
-                        loading="lazy"
-                      />
-                    </div>
-                    <p class="px-2 py-1.5 text-xs font-semibold text-[var(--color-ink)] truncate">
-                      {{ entry.dish.name }}
-                    </p>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Printed 2-Column Live Menu Sheet (Dotted Leaders + Crisp Rectangular Category Tabs) -->
-          <div class="pt-8 border-t border-[var(--color-line)] space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div
-                class="flex flex-wrap items-center gap-1.5"
-                role="group"
-                aria-label="Filter menu snapshot by category"
-              >
-                <button
-                  type="button"
-                  :aria-pressed="activeMenuCategoryId === null"
-                  class="min-h-[44px] px-4 rounded-[var(--radius-input)] text-sm font-semibold border transition-colors cursor-pointer"
-                  :class="
-                    activeMenuCategoryId === null
-                      ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
-                      : 'bg-[var(--color-surface)] border-[var(--color-line)] text-[var(--color-ink)] hover:border-[var(--color-line-strong)]'
-                  "
-                  @click="activeMenuCategoryId = null"
-                >
-                  All ({{ catalogItems.length }})
-                </button>
-                <button
-                  v-for="cat in catalogCategories"
-                  :key="cat.id"
-                  type="button"
-                  :aria-pressed="activeMenuCategoryId === cat.id"
-                  class="min-h-[44px] px-4 rounded-[var(--radius-input)] text-sm font-semibold border transition-colors cursor-pointer"
-                  :class="
-                    activeMenuCategoryId === cat.id
-                      ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
-                      : 'bg-[var(--color-surface)] border-[var(--color-line)] text-[var(--color-ink)] hover:border-[var(--color-line-strong)]'
-                  "
-                  @click="activeMenuCategoryId = cat.id"
-                >
-                  {{ cat.name }}
-                </button>
-              </div>
-
-              <router-link
-                v-if="!authStore.isAuthenticated || authStore.isAdmin"
-                :to="authStore.isAdmin ? '/admin/menu' : '/login'"
-                class="min-h-[44px] inline-flex items-center text-sm font-semibold text-[var(--color-accent)] hover:text-[var(--color-accent-hover)] transition-colors"
-              >
-                {{ authStore.isAdmin ? 'Edit catalog in Admin Menu →' : 'Manage catalog in Admin →' }}
-              </router-link>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-1">
-              <div
-                v-for="item in snapshotMenuItems"
-                :key="item.id"
-                class="flex items-baseline gap-1 py-3 border-b border-[var(--color-line)]"
-                :class="!item.is_available ? 'opacity-65' : ''"
-              >
-                <span class="font-display text-base font-bold text-[var(--color-ink)]">
-                  {{ item.name }}
-                </span>
-                <span
-                  v-if="!item.is_available"
-                  class="ml-1.5 font-mono text-[11px] font-semibold uppercase text-[var(--color-berry-ink)]"
-                >
-                  (Sold out)
-                </span>
-                <span class="site-menu-leader" aria-hidden="true" />
-                <span class="font-mono text-sm font-semibold tabular-nums text-[var(--color-ink)] shrink-0">
-                  {{ formatCurrency(item.price) }}
-                </span>
-              </div>
-            </div>
+            <template v-for="rep in 3" :key="`rep-${half}-${rep}`">
+              <template v-for="(phrase, pIdx) in marqueePhrases" :key="`p-${half}-${rep}-${pIdx}`">
+                <span>{{ phrase }}</span>
+                <span class="text-[var(--color-accent)]">·</span>
+              </template>
+            </template>
           </div>
         </div>
       </section>
 
-      <!-- 3. PAY-FIRST SERVICE FLOW — HAIRLINE 4-COLUMN LEDGER (REPLACES REPETITIVE ROUNDED CARDS) -->
+      <!-- 3. PINNED HORIZONTAL STORYBOOK — HOW IT WORKS (Smooth level glide, zero tilt) -->
       <section
-        id="workflow"
-        class="scroll-mt-24 py-14 sm:py-18 bg-[var(--color-surface-alt)] border-y border-[var(--color-line)]"
+        id="how-it-works"
+        ref="stepsPinSectionRef"
+        class="scroll-mt-24 py-16 sm:py-24 lg:min-h-[calc(100dvh-72px)] lg:py-16 lg:flex lg:flex-col lg:justify-center bg-[var(--color-surface)] border-b border-[var(--color-line)] overflow-x-clip"
       >
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+        <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 space-y-10 lg:space-y-12">
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
-            <div class="lg:col-span-7 space-y-2">
-              <p class="site-mono-index text-[var(--color-accent)]">
-                02 / Pay-First Workflow
+            <div class="lg:col-span-7 space-y-2.5">
+              <p class="js-steps-head site-section-label text-[var(--color-accent)]">
+                How it works
               </p>
-              <h2 class="site-display-xl text-[var(--color-ink)]">
-                One clear order of service from table to kitchen.
+              <h2 class="js-steps-head site-display-xl text-[var(--color-ink)]">
+                Four simple steps from table to kitchen.
               </h2>
             </div>
-            <p class="lg:col-span-5 text-base text-[var(--color-muted)] leading-relaxed">
-              Cooks only receive tickets once payment is confirmed at the register — eliminating
-              unpaid walkouts and mismatched verbal add-ons.
-            </p>
+            <div class="lg:col-span-5 space-y-4">
+              <p class="js-steps-head site-body-lg text-[var(--color-muted)] leading-relaxed">
+                Everything moves in one clear order, so guests are served smoothly and nothing
+                gets forgotten during busy hours.
+              </p>
+              <!-- Scrubbed Step Progress Meter -->
+              <div class="hidden lg:flex items-center gap-3" aria-hidden="true">
+                <span class="font-mono text-sm font-semibold text-[var(--color-muted)] tabular-nums">01</span>
+                <div class="flex-1 h-1.5 rounded-full bg-[var(--color-line)] overflow-hidden">
+                  <div
+                    ref="stepsMeterRef"
+                    class="h-full bg-[var(--color-accent)] origin-left scale-x-0"
+                  />
+                </div>
+                <span class="font-mono text-sm font-semibold text-[var(--color-muted)] tabular-nums">04</span>
+              </div>
+            </div>
           </div>
 
-          <ol class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-b border-[var(--color-line)] divide-y sm:divide-y-0 lg:divide-x divide-[var(--color-line)]">
-            <li
-              v-for="step in workflowSteps"
-              :key="step.num"
-              class="py-6 sm:p-6 lg:first:pl-0 lg:last:pr-0 flex flex-col justify-between gap-5"
+          <!-- Horizontal Scrub Track on Desktop, Vertical Stack on Mobile -->
+          <div class="overflow-visible pt-4 lg:pt-6">
+            <ol
+              ref="stepsTrackRef"
+              class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-nowrap gap-6 lg:gap-8"
             >
-              <div class="space-y-3">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-mono text-sm font-bold text-[var(--color-accent)] tabular-nums">
+              <li
+                v-for="step in serviceSteps"
+                :key="step.num"
+                class="js-step-card gsap-step-card lg:w-[44vw] lg:max-w-[560px] lg:shrink-0 rounded-[var(--radius-card)] bg-[var(--color-bg)] border border-[var(--color-line)] p-7 sm:p-9 lg:p-11 flex flex-col justify-between gap-8 min-h-[260px] lg:min-h-[340px]"
+              >
+                <div class="flex items-start justify-between gap-4">
+                  <span class="js-step-num gsap-ghost-num text-[var(--color-accent)]/25 tabular-nums">
                     {{ step.num }}
                   </span>
-                  <span class="font-mono text-xs text-[var(--color-muted)]">
-                    {{ step.station }}
+                  <span class="font-mono text-sm font-bold text-[var(--color-accent)] px-3 py-1 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] tabular-nums">
+                    Step {{ step.num }}
                   </span>
                 </div>
-                <h3 class="site-display-md text-[var(--color-ink)]">
-                  {{ step.title }}
-                </h3>
-                <p class="text-sm text-[var(--color-muted)] leading-relaxed">
-                  {{ step.desc }}
-                </p>
-              </div>
-            </li>
-          </ol>
-        </div>
-      </section>
 
-      <!-- 4. STAFF STATIONS — FULL-WIDTH ESPRESSO DIRECTORY ROWS (REPLACES 3-TIER SAAS CARDS) -->
-      <section
-        id="stations"
-        class="scroll-mt-24 py-16 sm:py-20 bg-[var(--color-sidebar)] text-[var(--color-sidebar-ink)]"
-      >
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
-            <div class="lg:col-span-7 space-y-2">
-              <p class="site-mono-index text-[var(--color-kds-honey)]">
-                03 / Staff Stations
-              </p>
-              <h2 class="site-display-xl text-[var(--color-sidebar-ink)]">
-                Dedicated terminals for every role on the floor.
-              </h2>
-            </div>
-            <p class="lg:col-span-5 text-base text-[var(--color-sidebar-muted)] leading-relaxed">
-              Each staff account opens straight into its assigned station — keeping floor waiters
-              fast, kitchen cooks focused, and owners informed.
-            </p>
-          </div>
-
-          <div class="border-t border-[var(--color-sidebar-line)] divide-y divide-[var(--color-sidebar-line)]">
-            <article
-              v-for="(station, idx) in staffStations"
-              :key="station.role"
-              class="py-7 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
-            >
-              <!-- Role Identity -->
-              <div class="lg:col-span-3 space-y-1">
-                <p class="font-mono text-xs text-[var(--color-kds-honey)] tabular-nums">
-                  0{{ idx + 1 }} · {{ station.badge }}
-                </p>
-                <h3 class="font-display text-xl font-bold text-[var(--color-sidebar-ink)]">
-                  {{ station.role }}
-                </h3>
-              </div>
-
-              <!-- Operational Capabilities (Plain scannable prose, no pill soup) -->
-              <div class="lg:col-span-6 space-y-2">
-                <p class="text-base text-[var(--color-sidebar-ink)]/90 leading-relaxed">
-                  {{ station.summary }}
-                </p>
-                <p class="text-sm text-[var(--color-sidebar-muted)] leading-relaxed">
-                  {{ station.points.join(' · ') }}
-                </p>
-              </div>
-
-              <!-- Role-Aware Action (Preserves AUD-006 zero-bounce behavior) -->
-              <div class="lg:col-span-3 flex lg:justify-end">
-                <router-link
-                  v-if="!authStore.isAuthenticated || canAccessRoles(station.allowedRoles)"
-                  :to="authStore.isAuthenticated ? station.targetRoute : '/login'"
-                  class="min-h-[44px] px-4 rounded-[var(--radius-input)] text-sm font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                  :class="
-                    station.featured
-                      ? 'bg-[var(--color-kds-pot)] text-[var(--color-kds-bg)] hover:brightness-95'
-                      : 'border border-[var(--color-sidebar-line)] bg-[var(--color-sidebar-surface)] text-[var(--color-sidebar-ink)] hover:border-[var(--color-sidebar-muted)]'
-                  "
-                >
-                  <span>{{ authStore.isAuthenticated ? station.openLabel : `Sign in as ${station.shortName}` }}</span>
-                  <BaseIcon name="chevron-right" :size="15" />
-                </router-link>
-                <span
-                  v-else
-                  class="min-h-[44px] px-4 rounded-[var(--radius-input)] border border-[var(--color-sidebar-line)] text-xs font-mono text-[var(--color-sidebar-muted)] inline-flex items-center"
-                >
-                  Requires {{ station.shortName }} account
-                </span>
-              </div>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- 5. OWNER CONTROLS & OFFLINE LAN — ASYMMETRIC EDITORIAL SPREAD (REPLACES 3-ICON-BOX GRID) -->
-      <section
-        id="owner-controls"
-        class="scroll-mt-24 py-16 sm:py-20 bg-[var(--color-bg)]"
-      >
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16">
-          <div id="architecture" class="scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
-            <div class="lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-              <p class="site-mono-index text-[var(--color-accent)]">
-                04 / Owner Controls &amp; Local LAN
-              </p>
-              <h2 class="site-display-xl text-[var(--color-ink)]">
-                Clear daily numbers, zero internet dependency.
-              </h2>
-              <p class="text-base text-[var(--color-muted)] leading-relaxed max-w-[44ch]">
-                All fonts (with verified native <code class="font-mono font-bold text-[var(--color-ink)]">₱</code> Peso glyphs),
-                dish photos, icons, and polling run strictly on your restaurant Wi-Fi. No cloud
-                lag, no subscription lockouts, and clean 80 mm receipts.
-              </p>
-              <div class="pt-2">
-                <router-link
-                  :to="authStore.isAuthenticated ? workspacePath : '/login'"
-                  class="min-h-[46px] px-5 rounded-[var(--radius-input)] bg-[var(--color-ink)] hover:bg-[var(--color-sidebar-surface)] text-[var(--color-surface)] text-sm font-semibold inline-flex items-center gap-2 transition-colors"
-                >
-                  <span>{{ authStore.isAuthenticated ? `Open ${workspaceLabel}` : 'Open Servio POS' }}</span>
-                  <BaseIcon name="chevron-right" :size="15" />
-                </router-link>
-              </div>
-            </div>
-
-            <div class="lg:col-span-7 border-t border-[var(--color-line)] divide-y divide-[var(--color-line)]">
-              <div
-                v-for="item in ownerArchitectureItems"
-                :key="item.code"
-                class="py-6 grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-6 items-baseline"
-              >
-                <span class="sm:col-span-2 font-mono text-xs font-bold text-[var(--color-accent)]">
-                  {{ item.code }}
-                </span>
-                <div class="sm:col-span-10 space-y-1.5">
-                  <h3 class="site-display-md text-[var(--color-ink)]">
-                    {{ item.title }}
+                <div class="space-y-3">
+                  <h3 class="site-display-xl text-[var(--color-ink)]">
+                    {{ step.title }}
                   </h3>
-                  <p class="text-sm sm:text-base text-[var(--color-muted)] leading-relaxed">
-                    {{ item.desc }}
+                  <p class="site-body-lg text-[var(--color-muted)] leading-relaxed max-w-[38ch]">
+                    {{ step.desc }}
                   </p>
                 </div>
-              </div>
+              </li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. FULL-BLEED DARK ESPRESSO CURTAIN BURST — WHAT IT HELPS WITH -->
+      <section
+        id="benefits"
+        ref="benefitsWrapRef"
+        class="scroll-mt-24 py-6 sm:py-10 bg-[var(--color-bg)] overflow-x-clip"
+      >
+        <div
+          ref="benefitsCurtainRef"
+          class="relative py-20 sm:py-28 lg:py-32 bg-[var(--color-sidebar)] text-[var(--color-sidebar-ink)] overflow-hidden will-change-transform"
+        >
+          <!-- Exaggerated Drifting Parallax Ghost Word Behind Section -->
+          <div
+            ref="benefitsGhostRef"
+            aria-hidden="true"
+            class="pointer-events-none select-none absolute -right-12 top-1/2 -translate-y-1/2 font-display font-bold text-[clamp(8rem,22vw,20rem)] leading-none text-[var(--color-sidebar-ink)]/[0.035] tracking-tighter will-change-transform"
+          >
+            Servio
+          </div>
+
+          <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-14">
+            <div class="max-w-2xl space-y-2.5">
+              <p class="js-benefits-eyebrow site-section-label text-[var(--color-kds-honey)]">
+                What it helps with
+              </p>
+              <h2 class="site-display-xl text-[var(--color-sidebar-ink)]">
+                <span
+                  v-for="(word, idx) in benefitsTitleWords"
+                  :key="`bw-${idx}`"
+                  class="gsap-word-mask mr-[0.25em] last:mr-0"
+                >
+                  <span class="js-benefits-word gsap-word">{{ word }}</span>
+                </span>
+              </h2>
+            </div>
+
+            <div>
+              <article
+                v-for="(item, idx) in everydayBenefits"
+                :key="item.title"
+                class="js-benefit-row relative py-9 sm:py-11 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-8 items-baseline"
+              >
+                <!-- Scrub-drawn bronze hairline -->
+                <div
+                  class="js-benefit-rule absolute top-0 inset-x-0 h-px bg-[var(--color-kds-honey)]/45 origin-left"
+                  aria-hidden="true"
+                />
+
+                <div class="js-benefit-left lg:col-span-5 flex items-baseline gap-4 will-change-transform">
+                  <span class="font-mono text-lg font-bold text-[var(--color-kds-honey)] tabular-nums shrink-0">
+                    0{{ idx + 1 }}
+                  </span>
+                  <h3 class="site-display-md text-[var(--color-sidebar-ink)]">
+                    {{ item.title }}
+                  </h3>
+                </div>
+
+                <p class="js-benefit-right lg:col-span-7 site-body-lg text-[var(--color-sidebar-muted)] leading-relaxed max-w-[54ch] will-change-transform">
+                  {{ item.desc }}
+                </p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. COMMON QUESTIONS — 3D PERSPECTIVE ELASTIC CASCADE -->
+      <section
+        id="questions"
+        ref="questionsSectionRef"
+        class="scroll-mt-24 py-20 sm:py-28 bg-[var(--color-bg)] overflow-x-clip"
+      >
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start gsap-perspective">
+          <div class="js-faq-intro lg:col-span-4 space-y-3 will-change-transform">
+            <p class="site-section-label text-[var(--color-accent)]">
+              Common questions
+            </p>
+            <h2 class="site-display-xl text-[var(--color-ink)]">
+              Simple answers before you start.
+            </h2>
+            <p class="text-base text-[var(--color-muted)] leading-relaxed">
+              Works on phones, tablets, and counter screens with large, easy-to-read text.
+            </p>
+            <div class="js-faq-cta pt-3">
+              <router-link
+                :to="authStore.isAuthenticated ? workspacePath : '/login'"
+                class="min-h-[48px] px-5 rounded-[var(--radius-input)] bg-[var(--color-ink)] hover:bg-[var(--color-sidebar-surface)] text-[var(--color-surface)] text-base font-semibold inline-flex items-center gap-2 transition-colors"
+              >
+                <span>{{ authStore.isAuthenticated ? `Open ${workspaceLabel}` : 'Staff sign in' }}</span>
+                <BaseIcon name="chevron-right" :size="16" />
+              </router-link>
             </div>
           </div>
 
-          <!-- 6. LEFT-ALIGNED EDITORIAL QUICK ANSWERS (NOT centered) -->
-          <div class="pt-14 border-t border-[var(--color-line)] grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
-            <div class="lg:col-span-4 space-y-2">
-              <p class="site-mono-index text-[var(--color-accent)]">
-                05 / Quick Answers
-              </p>
-              <h2 class="site-display-xl text-[var(--color-ink)]">
-                How Servio runs on shift.
-              </h2>
-              <p class="text-sm text-[var(--color-muted)] leading-relaxed">
-                Supports handheld phones (360 px), dining room tablets, countertop POS registers,
-                and wall-mounted Kitchen Display screens.
-              </p>
-            </div>
-            <div class="lg:col-span-8">
-              <SiteAccordion :items="systemFaqs" />
-            </div>
+          <div ref="faqListRef" class="lg:col-span-8 gsap-perspective">
+            <SiteAccordion :items="commonQuestions" />
           </div>
         </div>
       </section>
@@ -528,28 +270,51 @@
 
 <script setup lang="ts">
 import '@/styles/publicSite.css'
-import { ref, computed, onMounted } from 'vue'
-import type { Role } from '@/types'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { useMenuStore } from '@/stores/menu'
-import { useOrdersStore } from '@/stores/orders'
-import { USE_MOCK } from '@/services/api'
-import { MOCK_CATEGORIES, MOCK_MENU_ITEMS } from '@/services/mockData'
-import { formatCurrency, formatTableLabel } from '@/utils/format'
+import { loadGsap, type GsapContext, type GsapMatchMedia } from '@/utils/gsap'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 import SiteAccordion, { type AccordionItem } from '@/components/site/SiteAccordion.vue'
-import HomeHeader, { type HomeSectionLink, type SystemExploreModule } from '@/components/home/HomeHeader.vue'
+import HomeHeader, { type HomeSectionLink } from '@/components/home/HomeHeader.vue'
 import HomeFooter from '@/components/home/HomeFooter.vue'
 
 const authStore = useAuthStore()
-const menuStore = useMenuStore()
-const ordersStore = useOrdersStore()
 
-const activeSlide = ref(0)
-const activeMenuCategoryId = ref<number | null>(null)
+const siteRootRef = ref<HTMLElement | null>(null)
+const progressBarRef = ref<HTMLElement | null>(null)
+const heroSectionRef = ref<HTMLElement | null>(null)
+const heroFrameRef = ref<HTMLElement | null>(null)
+const heroImgRef = ref<HTMLImageElement | null>(null)
+const marqueeTrackRef = ref<HTMLElement | null>(null)
+const stepsPinSectionRef = ref<HTMLElement | null>(null)
+const stepsTrackRef = ref<HTMLElement | null>(null)
+const stepsMeterRef = ref<HTMLElement | null>(null)
+const benefitsWrapRef = ref<HTMLElement | null>(null)
+const benefitsCurtainRef = ref<HTMLElement | null>(null)
+const benefitsGhostRef = ref<HTMLElement | null>(null)
+const questionsSectionRef = ref<HTMLElement | null>(null)
+const faqListRef = ref<HTMLElement | null>(null)
+
+let gsapCtx: GsapContext | null = null
+let gsapMM: GsapMatchMedia | null = null
+let prevScrollBehavior = ''
+
+const heroTitleWords = 'A calmer way to take orders and serve every table.'.split(' ')
+const benefitsTitleWords = 'Less rushing. Fewer mistakes. Happier tables.'.split(' ')
+const marqueePhrases = [
+  'Seat',
+  'Order',
+  'Pay',
+  'Serve',
+  'Warm',
+  'Clear',
+  'No paper slips',
+  'Happy tables',
+  'Right on time',
+]
 
 const workspaceLabel = computed(() => {
-  if (authStore.isAdmin) return 'Owner Dashboard'
+  if (authStore.isAdmin) return 'Dashboard'
   if (authStore.isKitchen) return 'Kitchen Board'
   return 'Dining Room'
 })
@@ -560,283 +325,477 @@ const workspacePath = computed(() => {
   return '/tables'
 })
 
-const canAccessRoles = (allowedRoles: Role[]) =>
-  Boolean(authStore.role && allowedRoles.includes(authStore.role))
-
-const catalogItems = computed(() =>
-  menuStore.items.length > 0 ? menuStore.items : MOCK_MENU_ITEMS,
-)
-
-const catalogCategories = computed(() =>
-  menuStore.categories.length > 0 ? menuStore.categories : MOCK_CATEGORIES,
-)
-
-const heroLeadDish = computed(() => {
-  const withPhoto = catalogItems.value.filter((d) => Boolean(d.image))
-  return withPhoto[0] ?? { name: 'Sinigang na Baboy', image: '/Dishes/Sinigang na Baboy.jpg' }
-})
-
-const carouselDishes = computed(() =>
-  catalogItems.value.filter((d) => Boolean(d.image)).slice(0, 10),
-)
-
-const prevIndex = computed(() =>
-  carouselDishes.value.length > 0
-    ? (activeSlide.value - 1 + carouselDishes.value.length) % carouselDishes.value.length
-    : 0,
-)
-
-const nextIndex = computed(() =>
-  carouselDishes.value.length > 0
-    ? (activeSlide.value + 1) % carouselDishes.value.length
-    : 0,
-)
-
-const currentDish = computed(() => carouselDishes.value[activeSlide.value] ?? null)
-
-const nearbyDishes = computed(() => {
-  const list = carouselDishes.value
-  if (list.length === 0) return []
-  const indices = [
-    activeSlide.value,
-    (activeSlide.value + 1) % list.length,
-    (activeSlide.value + 2) % list.length,
-    (activeSlide.value + 3) % list.length,
-  ]
-  const unique = Array.from(new Set(indices))
-  return unique.map((index) => ({ index, dish: list[index]! }))
-})
-
-const prevSlide = () => {
-  activeSlide.value = prevIndex.value
-}
-
-const nextSlide = () => {
-  activeSlide.value = nextIndex.value
-}
-
-const snapshotMenuItems = computed(() => {
-  const list = activeMenuCategoryId.value
-    ? catalogItems.value.filter((i) => i.category_id === activeMenuCategoryId.value)
-    : catalogItems.value
-  return list.slice(0, 12)
-})
-
-const previewTicket = computed(() => {
-  if (authStore.isAuthenticated && ordersStore.activeOrders.length > 0) {
-    const first = ordersStore.activeOrders[0]
-    const refNum = first.order_ref.replace(/^#?ORD-?/i, '')
-    const itemsText = first.items
-      .slice(0, 2)
-      .map((i) => i.name)
-      .join(' + ')
-    return {
-      isLive: true,
-      heading: `${formatTableLabel(first.table_number)} · #${refNum}`,
-      badge: first.payment_status === 'paid' ? `PAID · ${first.status.toUpperCase()}` : 'UNPAID',
-      summary: itemsText || 'Active table items',
-      total: first.total,
-    }
-  }
-  return {
-    isLive: false,
-    heading: 'Table 4 · Sample #1204',
-    badge: '1. PAID → 2. COOKING → 3. SERVE',
-    summary: 'Sinigang na Baboy + Calamansi Juice',
-    total: 420,
-  }
-})
-
 const sectionLinks: HomeSectionLink[] = [
-  { href: '#dishes', label: 'Menu' },
-  { href: '#workflow', label: 'Workflow' },
-  { href: '#stations', label: 'Stations' },
-  { href: '#owner-controls', label: 'Owner tools' },
-  { href: '#architecture', label: 'Why Servio' },
+  { href: '#how-it-works', label: 'How it works' },
+  { href: '#benefits', label: 'What it helps with' },
+  { href: '#questions', label: 'Questions' },
 ]
 
-const systemExploreCards: SystemExploreModule[] = [
-  {
-    title: 'Visual Table Map',
-    desc: 'Live 2–8 seat floor map with available, occupied & ready alerts.',
-    sectionHref: '#workflow',
-    authRoute: '/tables',
-    allowedRoles: ['waiter', 'admin'],
-    roleTag: 'Floor',
-  },
-  {
-    title: 'Waiter POS',
-    desc: 'One-tap Filipino dish cards, reload-safe drafts & kitchen notes.',
-    sectionHref: '#dishes',
-    authRoute: '/pos',
-    allowedRoles: ['waiter', 'admin'],
-    roleTag: 'Floor',
-  },
-  {
-    title: 'Pay First & Receipts',
-    desc: 'Cash, GCash & Card upfront checkout with 80 mm thermal print.',
-    sectionHref: '#workflow',
-    authRoute: '/payment',
-    allowedRoles: ['waiter', 'admin'],
-    roleTag: 'Cashier',
-  },
-  {
-    title: 'Kitchen Board (KDS)',
-    desc: 'High-contrast dark display with 3.5 s paid-ticket polling.',
-    sectionHref: '#stations',
-    authRoute: '/kitchen',
-    allowedRoles: ['kitchen', 'admin'],
-    roleTag: 'Kitchen',
-  },
-  {
-    title: 'Sales & Reports',
-    desc: 'Manila-time daily revenue, payment split & best-selling dishes.',
-    sectionHref: '#owner-controls',
-    authRoute: '/admin/dashboard',
-    allowedRoles: ['admin'],
-    roleTag: 'Admin',
-  },
-  {
-    title: 'Menu & Staff Admin',
-    desc: 'Dish photo uploads, instant Sold Out switches & staff accounts.',
-    sectionHref: '#owner-controls',
-    authRoute: '/admin/menu',
-    allowedRoles: ['admin'],
-    roleTag: 'Admin',
-  },
-]
-
-const workflowSteps = [
+const serviceSteps = [
   {
     num: '01',
-    station: 'Tables',
-    title: 'Choose a Table',
-    desc: 'See open, occupied, unpaid, and food-ready tables across the dining room and seat guests in one tap.',
+    title: 'Seat your guests',
+    desc: 'See which tables are open and which ones are taken at a single glance.',
   },
   {
     num: '02',
-    station: 'Waiter POS',
-    title: 'Take the Order',
-    desc: 'Tap Filipino dishes, desserts, and drinks straight into the tray with optional kitchen notes and live totals.',
+    title: 'Take the order',
+    desc: 'Tap the dishes your guests want and add simple notes like "no onions" or "less ice."',
   },
   {
     num: '03',
-    station: 'Pay Bill',
-    title: 'Collect Payment First',
-    desc: 'Accept Cash, GCash, or Card upfront with quick-tender change math and an 80 mm thermal receipt.',
+    title: 'Accept payment',
+    desc: 'Take cash, GCash, or card at the counter and hand the guest a neat printed receipt.',
   },
   {
     num: '04',
-    station: 'Kitchen Board',
-    title: 'Cook, Serve & Clear',
-    desc: 'Paid tickets land on the Kitchen Board immediately; serve warm and clear tables safely once guests leave.',
+    title: 'Cook and serve',
+    desc: 'Paid orders go straight to the kitchen right away so food comes out warm and on time.',
   },
 ]
 
-const staffStations = [
+const everydayBenefits = [
   {
-    role: 'Waiter & Cashier',
-    shortName: 'Waiter',
-    badge: 'Floor & Register',
-    featured: false,
-    targetRoute: '/tables',
-    openLabel: 'Open Dining Room',
-    allowedRoles: ['waiter', 'admin'] as Role[],
-    summary: 'Built for fast table turnover, zero missed add-ons, and calm upfront billing.',
-    points: [
-      'Visual 2–8 seat floor map',
-      'Reload-safe POS drafts & kitchen notes',
-      'Cash, GCash & Card with 80 mm thermal receipts',
-    ],
+    title: 'No lost paper slips',
+    desc: 'Orders are written clearly on screen instead of hurried handwriting, so the kitchen always gets the right dish and every special request.',
   },
   {
-    role: 'Kitchen Staff',
-    shortName: 'Kitchen',
-    badge: 'Wall Display (KDS)',
-    featured: true,
-    targetRoute: '/kitchen',
-    openLabel: 'Open Kitchen Board',
-    allowedRoles: ['kitchen', 'admin'] as Role[],
-    summary: 'Full-screen dark display engineered to stay readable across a bright, busy pass.',
-    points: [
-      'Paid tickets only via 3.5 s LAN polling',
-      'Large high-contrast dish text',
-      'Live elapsed timers & >10 min late alerts',
-    ],
+    title: 'Faster, clearer checkout',
+    desc: 'Totals and change are counted for you automatically, whether guests pay with cash, GCash, or card.',
   },
   {
-    role: 'Owner & Admin',
-    shortName: 'Owner',
-    badge: 'Management',
-    featured: false,
-    targetRoute: '/admin/dashboard',
-    openLabel: 'Open Owner Dashboard',
-    allowedRoles: ['admin'] as Role[],
-    summary: 'Tune the menu, watch daily sales, and manage staff accounts without spreadsheet friction.',
-    points: [
-      'Manila-time revenue & payment split',
-      'Live dish editor & Sold Out toggles',
-      'Role-based staff accounts & safe deactivation',
-    ],
+    title: 'Easy to learn in minutes',
+    desc: 'Large, clear buttons and plain words mean anyone on your team can pick it up quickly on a phone, tablet, or counter screen.',
   },
 ]
 
-const ownerArchitectureItems = [
+const commonQuestions: AccordionItem[] = [
   {
-    code: 'RPT',
-    title: 'Daily sales & payment split',
-    desc: 'Track Manila-time daily revenue, average table bill, exact Cash/GCash/Card percentages, and best-selling Filipino dishes by date range.',
-  },
-  {
-    code: 'CAT',
-    title: 'Menu catalog & instant Sold Out',
-    desc: 'Add or edit dishes with JPG/PNG/WebP photo uploads, House Favorite flags, and Sold Out switches that propagate immediately across waiter terminals.',
-  },
-  {
-    code: 'RBAC',
-    title: 'Role-based staff governance',
-    desc: 'Create Admin, Waiter, and Kitchen accounts with generated temporary passwords, first-login password updates, and history-preserving soft deactivation.',
-  },
-  {
-    code: 'LAN',
-    title: 'Offline local Wi-Fi resilience',
-    desc: 'Zero external CDNs, self-hosted fonts with verified ₱ Peso glyphs, and lightweight 3.5-second polling so service keeps moving even when internet drops.',
-  },
-]
-
-const systemFaqs: AccordionItem[] = [
-  {
-    id: 'sys-pay-first',
-    question: 'How does the Pay First, Dine After workflow work?',
+    id: 'faq-what-is-servio',
+    question: 'What is Servio?',
     answer:
-      'Waiters tap an open table, add dishes in POS, and collect Cash, GCash, or Card payment upfront. Only paid orders are dispatched to the Kitchen Display (KDS), eliminating unpaid walkouts and mismatched kitchen tickets.',
+      'Servio is a simple restaurant tool that helps your team seat tables, take food orders, handle payments, and keep the kitchen in step — all in one clear place.',
   },
   {
-    id: 'sys-offline',
-    question: 'Does Servio work when restaurant internet drops?',
+    id: 'faq-easy-to-learn',
+    question: 'Do I need technical training to use it?',
     answer:
-      'Yes. All typography (including verified Philippine Peso ₱ glyphs), icons, dish photos, and polling endpoints run strictly over local restaurant Wi-Fi / LAN with zero external CDN dependencies.',
+      'No. Everything uses plain everyday words, large buttons, and clear steps so anyone can feel comfortable using it in just a few minutes.',
   },
   {
-    id: 'sys-sync',
-    question: 'How do Kitchen, Waiter, and Admin screens stay synchronized?',
+    id: 'faq-payment-methods',
+    question: 'What ways can guests pay?',
     answer:
-      'Servio uses lightweight 3.5-second visibility-aware polling across Tables, Active Orders, Payment, and Kitchen screens so devices recover automatically from Wi-Fi handoffs without brittle WebSocket daemons.',
+      'Guests can pay with cash, GCash, or card. For cash payments, Servio counts the exact change for you and prepares a neat printed receipt.',
   },
   {
-    id: 'sys-receipt',
-    question: 'How does 80 mm thermal receipt printing work?',
+    id: 'faq-special-requests',
+    question: 'How do special food requests reach the kitchen?',
     answer:
-      'After payment confirmation, Servio opens a clean receipt preview formatted strictly to 80 mm paper (72 mm / 42-column Geist Mono print CSS) ready for countertop thermal printers.',
+      'When taking an order, you can type a short note next to any dish — like "less spicy" or "extra rice" — and it shows up clearly when the food is being prepared.',
   },
 ]
 
 onMounted(async () => {
-  if (USE_MOCK || authStore.isAuthenticated) {
-    await menuStore.fetchMenu()
-  }
-  if (authStore.isAuthenticated && ordersStore.orders.length === 0) {
-    await ordersStore.fetchOrders(true)
+  await nextTick()
+  const loaded = await loadGsap()
+  if (!loaded || !siteRootRef.value) return
+
+  const { gsap, ScrollTrigger } = loaded
+
+  // Prevent CSS smooth-scroll from fighting ScrollTrigger pin/scrub math
+  prevScrollBehavior = document.documentElement.style.scrollBehavior
+  document.documentElement.style.scrollBehavior = 'auto'
+
+  gsapMM = gsap.matchMedia()
+  gsapMM.add(
+    {
+      isDesktop: '(min-width: 1024px)',
+      isMobile: '(max-width: 1023px)',
+      reduceMotion: '(prefers-reduced-motion: reduce)',
+    },
+    (context) => {
+      const { isDesktop, reduceMotion } = context.conditions ?? {}
+      if (reduceMotion) return
+
+      gsapCtx = gsap.context(() => {
+        // 1. GLOBAL SCROLL PROGRESS RIBBON
+        if (progressBarRef.value) {
+          gsap.to(progressBarRef.value, {
+            scaleX: 1,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: siteRootRef.value,
+              start: 'top top',
+              end: 'bottom bottom',
+              scrub: 0.25,
+            },
+          })
+        }
+
+        // 2. MINIMIZED CONTINUOUS SIDEWAYS MARQUEE (Seamless infinite loop across any viewport width)
+        if (marqueeTrackRef.value) {
+          gsap.fromTo(
+            marqueeTrackRef.value,
+            { xPercent: 0 },
+            {
+              xPercent: -50,
+              duration: 54,
+              ease: 'none',
+              repeat: -1,
+            },
+          )
+        }
+
+        // 3. HERO ENTRANCE TIMELINE (Clean word rise + level clip-path wipe, zero tilt)
+        const heroEntrance = gsap.timeline({ defaults: { ease: 'power4.out' } })
+        heroEntrance
+          .from('.js-hero-eyebrow', { y: 30, opacity: 0, duration: 0.7 })
+          .from(
+            '.js-hero-word',
+            {
+              yPercent: 120,
+              opacity: 0,
+              duration: 0.95,
+              stagger: 0.05,
+            },
+            '-=0.45',
+          )
+          .from('.js-hero-copy', { y: 36, opacity: 0, duration: 0.8 }, '-=0.6')
+          .from(
+            '.js-hero-actions > *',
+            {
+              y: 28,
+              scale: 0.9,
+              opacity: 0,
+              stagger: 0.12,
+              duration: 0.7,
+              ease: 'back.out(1.7)',
+            },
+            '-=0.5',
+          )
+
+        if (heroFrameRef.value && heroImgRef.value) {
+          heroEntrance
+            .fromTo(
+              heroFrameRef.value,
+              {
+                clipPath: 'inset(100% 0% 0% 0% round 16px)',
+                scale: 1.06,
+              },
+              {
+                clipPath: 'inset(0% 0% 0% 0% round 8px)',
+                scale: 1,
+                duration: 1.15,
+                ease: 'expo.out',
+              },
+              0.15,
+            )
+            .from(
+              heroImgRef.value,
+              { scale: 1.28, duration: 1.3, ease: 'expo.out' },
+              0.15,
+            )
+        }
+
+        // 4. HERO SCRUBBED SCROLL-OUT (Clean vertical parallax + zoom, zero tilting/rotation)
+        if (heroSectionRef.value && heroFrameRef.value && heroImgRef.value) {
+          const heroScrollTl = gsap.timeline({
+            scrollTrigger: {
+              trigger: heroSectionRef.value,
+              start: 'top top',
+              end: 'bottom top',
+              scrub: 0.85,
+            },
+          })
+
+          heroScrollTl
+            .to(
+              '.js-hero-word',
+              {
+                y: (idx: number) => (idx % 2 === 0 ? -80 : -40),
+                opacity: 0.15,
+                ease: 'none',
+              },
+              0,
+            )
+            .to(
+              '.js-hero-copy, .js-hero-actions',
+              {
+                y: -60,
+                opacity: 0,
+                ease: 'none',
+              },
+              0,
+            )
+            .to(
+              heroFrameRef.value,
+              {
+                y: -70,
+                scale: 1.08,
+                ease: 'none',
+              },
+              0,
+            )
+            .to(
+              heroImgRef.value,
+              {
+                scale: 1.24,
+                yPercent: 8,
+                ease: 'none',
+              },
+              0,
+            )
+        }
+
+        // 5. HOW IT WORKS — PINNED HORIZONTAL STORYBOOK ON DESKTOP / SMOOTH STACK ON MOBILE (Zero tilt)
+        const stepCards = gsap.utils.toArray<HTMLElement>('.js-step-card', siteRootRef.value)
+
+        gsap.from('.js-steps-head', {
+          y: 32,
+          opacity: 0,
+          stagger: 0.1,
+          duration: 0.8,
+          ease: 'power3.out',
+          scrollTrigger: {
+            trigger: stepsPinSectionRef.value,
+            start: 'top 86%',
+            toggleActions: 'play none none reverse',
+          },
+        })
+
+        if (isDesktop && stepsPinSectionRef.value && stepsTrackRef.value && stepCards.length > 0) {
+          const getScrollDistance = () => {
+            const track = stepsTrackRef.value
+            if (!track) return 1400
+            return Math.max(track.scrollWidth - track.parentElement!.clientWidth + 80, 900)
+          }
+
+          const horizontalTween = gsap.to(stepsTrackRef.value, {
+            x: () => -getScrollDistance(),
+            ease: 'none',
+            scrollTrigger: {
+              trigger: stepsPinSectionRef.value,
+              pin: true,
+              pinSpacing: true,
+              scrub: 0.9,
+              start: 'top top+=72',
+              end: () => `+=${Math.round(getScrollDistance() * 1.45)}`,
+              invalidateOnRefresh: true,
+              onUpdate: (self) => {
+                if (stepsMeterRef.value) {
+                  gsap.set(stepsMeterRef.value, { scaleX: self.progress })
+                }
+              },
+            },
+          })
+
+          // Clean level scale & lift entrance linked to horizontal track (zero rotation/tilt)
+          stepCards.forEach((card, idx) => {
+            if (idx === 0) return
+            gsap.fromTo(
+              card,
+              {
+                y: 55,
+                scale: 0.88,
+                opacity: 0.35,
+              },
+              {
+                y: 0,
+                scale: 1,
+                opacity: 1,
+                ease: 'power2.out',
+                scrollTrigger: {
+                  trigger: card,
+                  containerAnimation: horizontalTween,
+                  start: 'left 96%',
+                  end: 'left 45%',
+                  scrub: 0.6,
+                },
+              },
+            )
+          })
+        } else {
+          // Mobile/tablet smooth vertical lift-in per card (zero tilt)
+          stepCards.forEach((card) => {
+            gsap.from(card, {
+              y: 75,
+              scale: 0.92,
+              opacity: 0,
+              duration: 0.85,
+              ease: 'back.out(1.25)',
+              scrollTrigger: {
+                trigger: card,
+                start: 'top 88%',
+                toggleActions: 'play none none reverse',
+              },
+            })
+          })
+        }
+
+        // 6. FULL-BLEED DARK ESPRESSO CURTAIN BURST + OPPOSING ROW SLIDE-INS (Zero skew/tilt)
+        if (benefitsWrapRef.value && benefitsCurtainRef.value) {
+          gsap.fromTo(
+            benefitsCurtainRef.value,
+            {
+              clipPath: isDesktop
+                ? 'inset(0% 11% 0% 11% round 36px)'
+                : 'inset(0% 4% 0% 4% round 22px)',
+              scale: 0.94,
+            },
+            {
+              clipPath: 'inset(0% 0% 0% 0% round 0px)',
+              scale: 1,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: benefitsWrapRef.value,
+                start: 'top 92%',
+                end: 'top 18%',
+                scrub: 0.8,
+              },
+            },
+          )
+
+          if (benefitsGhostRef.value) {
+            gsap.fromTo(
+              benefitsGhostRef.value,
+              { y: -130, x: 70 },
+              {
+                y: 130,
+                x: -70,
+                ease: 'none',
+                scrollTrigger: {
+                  trigger: benefitsCurtainRef.value,
+                  start: 'top bottom',
+                  end: 'bottom top',
+                  scrub: 1.1,
+                },
+              },
+            )
+          }
+
+          gsap.from('.js-benefits-eyebrow', {
+            y: 32,
+            opacity: 0,
+            duration: 0.7,
+            scrollTrigger: {
+              trigger: benefitsCurtainRef.value,
+              start: 'top 76%',
+              toggleActions: 'play none none reverse',
+            },
+          })
+
+          gsap.from('.js-benefits-word', {
+            yPercent: 125,
+            opacity: 0,
+            stagger: 0.06,
+            duration: 0.95,
+            ease: 'power4.out',
+            scrollTrigger: {
+              trigger: benefitsCurtainRef.value,
+              start: 'top 74%',
+              toggleActions: 'play none none reverse',
+            },
+          })
+
+          const benefitRows = gsap.utils.toArray<HTMLElement>('.js-benefit-row', benefitsCurtainRef.value)
+          benefitRows.forEach((row) => {
+            const rule = row.querySelector('.js-benefit-rule')
+            const left = row.querySelector('.js-benefit-left')
+            const right = row.querySelector('.js-benefit-right')
+
+            const rowTl = gsap.timeline({
+              scrollTrigger: {
+                trigger: row,
+                start: 'top 92%',
+                end: 'top 42%',
+                scrub: 0.75,
+              },
+            })
+
+            if (rule) {
+              rowTl.fromTo(rule, { scaleX: 0 }, { scaleX: 1, ease: 'none' }, 0)
+            }
+            if (left) {
+              rowTl.fromTo(
+                left,
+                { x: isDesktop ? -130 : -45, opacity: 0.15 },
+                { x: 0, opacity: 1, ease: 'power2.out' },
+                0,
+              )
+            }
+            if (right) {
+              rowTl.fromTo(
+                right,
+                { x: isDesktop ? 130 : 45, opacity: 0.15 },
+                { x: 0, opacity: 1, ease: 'power2.out' },
+                0,
+              )
+            }
+          })
+        }
+
+        // 7. COMMON QUESTIONS — SMOOTH ELASTIC CASCADE (Zero 3D pitch tilt)
+        if (questionsSectionRef.value) {
+          gsap.from('.js-faq-intro', {
+            y: 75,
+            x: isDesktop ? -45 : 0,
+            opacity: 0,
+            duration: 0.95,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: questionsSectionRef.value,
+              start: 'top 82%',
+              toggleActions: 'play none none reverse',
+            },
+          })
+
+          gsap.from('.js-faq-cta', {
+            scale: 0.8,
+            y: 32,
+            opacity: 0,
+            duration: 0.85,
+            ease: 'elastic.out(1, 0.55)',
+            scrollTrigger: {
+              trigger: questionsSectionRef.value,
+              start: 'top 72%',
+              toggleActions: 'play none none reverse',
+            },
+          })
+
+          if (faqListRef.value) {
+            const faqItems = Array.from(faqListRef.value.querySelectorAll(':scope > div > div'))
+            if (faqItems.length > 0) {
+              gsap.from(faqItems, {
+                y: 75,
+                scale: 0.94,
+                opacity: 0,
+                stagger: 0.12,
+                duration: 0.9,
+                ease: 'back.out(1.35)',
+                scrollTrigger: {
+                  trigger: faqListRef.value,
+                  start: 'top 85%',
+                  toggleActions: 'play none none reverse',
+                },
+              })
+            }
+          }
+        }
+      }, siteRootRef.value!)
+
+      ScrollTrigger.refresh()
+    },
+  )
+})
+
+onUnmounted(() => {
+  gsapCtx?.revert()
+  gsapMM?.revert()
+  gsapCtx = null
+  gsapMM = null
+  if (typeof document !== 'undefined') {
+    document.documentElement.style.scrollBehavior = prevScrollBehavior
   }
 })
 </script>

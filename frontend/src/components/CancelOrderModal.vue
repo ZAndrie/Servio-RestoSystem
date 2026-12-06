@@ -16,7 +16,7 @@
             v-for="preset in presets"
             :key="preset"
             type="button"
-            class="min-h-[44px] px-3.5 py-2 rounded-[var(--radius-pill)] text-sm font-medium border transition-ui cursor-pointer"
+            class="min-h-[44px] px-3.5 py-2 rounded-[var(--radius-input)] text-sm font-medium border transition-ui cursor-pointer"
             :class="
               reason === preset
                 ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'

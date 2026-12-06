@@ -11,7 +11,7 @@
         </h2>
         <span
           v-if="tableNumber"
-          class="px-2.5 py-0.5 rounded-[var(--radius-pill)] bg-[var(--color-surface-alt)] border border-[var(--color-line)] text-xs font-bold text-[var(--color-ink)] tabular-nums shrink-0"
+          class="px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] border border-[var(--color-line)] text-sm font-semibold text-[var(--color-ink)] tabular-nums shrink-0"
         >
           {{ friendlyTableName }}
         </span>
@@ -37,7 +37,7 @@
       </span>
       <button
         type="button"
-        class="touch-extend-44 text-xs font-bold underline cursor-pointer shrink-0"
+        class="touch-extend-44 text-sm font-semibold underline cursor-pointer shrink-0"
         @click="$emit('cancel-edit')"
       >
         Back to bill
@@ -53,7 +53,7 @@
       </span>
       <button
         type="button"
-        class="touch-extend-44 text-xs font-bold underline cursor-pointer shrink-0"
+        class="touch-extend-44 text-sm font-semibold underline cursor-pointer shrink-0"
         @click="cartStore.clearCart()"
       >
         Cancel
@@ -66,7 +66,7 @@
         v-if="cartStore.items.length === 0"
         class="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-4 py-8"
       >
-        <div class="w-12 h-12 rounded-[var(--radius-pill)] bg-[var(--color-surface-alt)] border border-[var(--color-line)] flex items-center justify-center text-[var(--color-muted)] mb-3">
+        <div class="w-12 h-12 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] border border-[var(--color-line)] flex items-center justify-center text-[var(--color-muted)] mb-3">
           <BaseIcon name="cloche" :size="22" custom-class="optical-cloche" />
         </div>
         <p class="font-display text-lg font-bold text-[var(--color-ink)]">
@@ -99,7 +99,7 @@
                   </p>
                   <span
                     v-if="cartStore.isItemSoldOut(item.menu_item_id)"
-                    class="inline-flex items-center mt-0.5 px-2 py-0.5 rounded-[var(--radius-pill)] bg-[var(--color-berry-bg)] text-[var(--color-berry-ink)] label-tracked"
+                    class="inline-flex items-center mt-0.5 px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] text-[var(--color-berry-ink)] text-sm font-semibold"
                   >
                     Sold out · remove
                   </span>
@@ -107,7 +107,7 @@
 
                 <button
                   type="button"
-                  class="touch-extend-44 w-7 h-7 -mt-0.5 -mr-1 rounded-[var(--radius-pill)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)] transition-ui cursor-pointer shrink-0"
+                  class="touch-extend-44 w-7 h-7 -mt-0.5 -mr-1 rounded-[var(--radius-input)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)] transition-ui cursor-pointer shrink-0"
                   :aria-label="`Remove ${item.name}`"
                   @click="cartStore.removeItemAt(index)"
                 >
@@ -166,7 +166,7 @@
 
             <div v-else class="flex items-center gap-2">
               <div class="relative flex-1 flex items-center">
-                <span class="absolute left-3 text-xs font-bold text-[var(--color-accent)] pointer-events-none">
+                <span class="absolute left-3 text-sm font-semibold text-[var(--color-accent)] pointer-events-none">
                   Note:
                 </span>
                 <input
@@ -174,7 +174,7 @@
                   :value="item.notes"
                   placeholder="e.g. No garlic, less ice, extra rice"
                   :aria-label="`Kitchen note for ${item.name}`"
-                  class="w-full min-h-[40px] pl-14 pr-3 py-1.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)] focus:outline-none transition-ui"
+                  class="w-full min-h-[40px] pl-15 pr-3 py-1.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)] focus:outline-none transition-ui"
                   @input="onNoteInput(index, $event)"
                 />
               </div>
@@ -195,7 +195,7 @@
     <!-- Footer Totals & Send CTA -->
     <div class="px-5 pt-4 safe-pb bg-[var(--color-bg)] border-t border-[var(--color-line)] space-y-3 shrink-0">
       <div class="space-y-1.5">
-        <div class="flex items-center justify-between text-sm text-[var(--color-muted)]">
+        <div class="flex items-center justify-between text-[15px] text-[var(--color-muted)]">
           <span>Subtotal ({{ cartStore.itemCount }} {{ cartStore.itemCount === 1 ? 'item' : 'items' }})</span>
           <span class="tabular-nums font-semibold text-[var(--color-ink)] text-right">
             {{ formatCurrency(cartStore.estimatedSubtotal) }}
@@ -224,11 +224,11 @@
         <p
           v-if="cartStore.hasSoldOutItems"
           role="alert"
-          class="text-xs font-semibold text-[var(--color-berry-ink)] text-pretty"
+          class="text-sm font-semibold text-[var(--color-berry-ink)] text-pretty"
         >
           Remove sold-out dishes above before proceeding to payment.
         </p>
-        <p v-else class="text-xs text-[var(--color-muted)] text-pretty">
+        <p v-else class="text-sm text-[var(--color-muted)] text-pretty">
           Pay first, dine after — order goes to the kitchen once paid.
         </p>
       </div>

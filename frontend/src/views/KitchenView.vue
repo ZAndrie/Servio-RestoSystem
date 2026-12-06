@@ -24,13 +24,13 @@
       <!-- Ticket Counts + Staff Actions -->
       <div class="flex flex-wrap items-center gap-3">
         <div class="flex items-center gap-2 text-sm font-bold tabular-nums">
-          <span class="px-3.5 py-2 rounded-[var(--radius-pill)] bg-[var(--color-kds-honey)]/15 text-[var(--color-kds-honey)] border border-[var(--color-kds-honey)]/35">
+          <span class="px-3.5 py-2 rounded-[var(--radius-input)] bg-[var(--color-kds-honey)]/15 text-[var(--color-kds-honey)] border border-[var(--color-kds-honey)]/35">
             {{ ordersStore.kdsPendingOrders.length }} New
           </span>
-          <span class="px-3.5 py-2 rounded-[var(--radius-pill)] bg-[var(--color-kds-pot)]/15 text-[var(--color-kds-pot)] border border-[var(--color-kds-pot)]/35">
+          <span class="px-3.5 py-2 rounded-[var(--radius-input)] bg-[var(--color-kds-pot)]/15 text-[var(--color-kds-pot)] border border-[var(--color-kds-pot)]/35">
             {{ ordersStore.kdsPreparingOrders.length }} Cooking
           </span>
-          <span class="px-3.5 py-2 rounded-[var(--radius-pill)] bg-[var(--color-kds-leaf)]/15 text-[var(--color-kds-leaf)] border border-[var(--color-kds-leaf)]/35">
+          <span class="px-3.5 py-2 rounded-[var(--radius-input)] bg-[var(--color-kds-leaf)]/15 text-[var(--color-kds-leaf)] border border-[var(--color-kds-leaf)]/35">
             {{ ordersStore.kdsReadyOrders.length }} Ready
           </span>
         </div>
@@ -38,16 +38,16 @@
         <button
           v-if="authStore.isAdmin"
           type="button"
-          class="min-h-[48px] px-4 rounded-[var(--radius-pill)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border border-[var(--color-kds-line)] text-[var(--color-kds-ink)] text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
+          class="min-h-[48px] px-4 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border border-[var(--color-kds-line)] text-[var(--color-kds-ink)] text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
           @click="router.push('/admin/dashboard')"
         >
           <BaseIcon name="arrow-left" :size="18" />
-          <span>Admin</span>
+          <span>Dashboard</span>
         </button>
 
         <button
           type="button"
-          class="min-h-[48px] px-4 rounded-[var(--radius-pill)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border border-[var(--color-kds-line)] text-[var(--color-kds-ink)] text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
+          class="min-h-[48px] px-4 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border border-[var(--color-kds-line)] text-[var(--color-kds-ink)] text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
           @click="handleLogout"
         >
           <BaseIcon name="logout" :size="18" />
@@ -227,7 +227,7 @@ const lastSyncedText = computed(() =>
 )
 
 const handleLogout = async () => {
-  ordersStore.stopPolling()
+  ordersStore.clearSessionData()
   await authStore.logout()
   router.push('/login')
 }

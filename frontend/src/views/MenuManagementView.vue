@@ -110,7 +110,7 @@
                 </span>
               </div>
               <p class="text-sm text-[var(--color-muted)]">
-                {{ menuStore.getCategoryName(item.category_id) }}
+                {{ menuStore.getCategoryName(item.category_id) }}<template v-if="item.is_popular"> · Featured</template>
               </p>
             </div>
           </div>
@@ -131,7 +131,7 @@
       <div class="hidden md:block overflow-x-auto">
         <table class="w-full text-left text-base">
           <thead>
-            <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/70 text-xs uppercase text-[var(--color-muted)]">
+            <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/60 text-sm text-[var(--color-muted)]">
               <th class="py-3.5 px-5 font-semibold">Dish</th>
               <th class="py-3.5 px-4 font-semibold">Category</th>
               <th class="py-3.5 px-4 font-semibold text-right">Price</th>
@@ -156,18 +156,18 @@
                     compact
                   />
                   <div class="min-w-0">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-baseline gap-2 flex-wrap">
                       <span
-                        class="font-display text-lg font-semibold text-[var(--color-ink)]"
+                        class="font-display text-[1.1875rem] leading-snug font-semibold text-[var(--color-ink)]"
                         :class="{ 'text-[var(--color-muted)]': !item.is_available }"
                       >
                         {{ item.name }}
                       </span>
                       <span
                         v-if="item.is_popular"
-                        class="px-2 py-0.5 rounded-[var(--radius-pill)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)] label-tracked"
+                        class="text-[15px] font-medium text-[var(--color-muted)]"
                       >
-                        Popular
+                        · Featured
                       </span>
                     </div>
                     <p
@@ -180,7 +180,7 @@
                 </div>
               </td>
 
-              <td class="py-3.5 px-4 text-sm text-[var(--color-muted)] whitespace-nowrap">
+              <td class="py-3.5 px-4 text-base text-[var(--color-muted)] whitespace-nowrap">
                 {{ menuStore.getCategoryName(item.category_id) }}
               </td>
 
@@ -243,20 +243,20 @@
               />
             </div>
             <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 border-t border-[var(--color-line)]">
-              <span class="text-xs text-[var(--color-muted)] truncate">
+              <span class="text-sm text-[var(--color-muted)] truncate">
                 {{ selectedFileName || 'Current dish photo' }}
               </span>
               <div class="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  class="min-h-[44px] px-3 rounded-[var(--radius-pill)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
+                  class="min-h-[44px] px-3 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
                   @click="triggerFilePicker"
                 >
                   Change photo
                 </button>
                 <button
                   type="button"
-                  class="min-h-[44px] px-3 rounded-[var(--radius-pill)] text-sm font-semibold text-[var(--color-muted)] hover:text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)] transition-ui cursor-pointer"
+                  class="min-h-[44px] px-3 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-muted)] hover:text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)] transition-ui cursor-pointer"
                   @click="removePhoto"
                 >
                   Remove
@@ -280,13 +280,13 @@
             @dragleave.prevent="isDraggingFile = false"
             @drop.prevent="handleFileDrop"
           >
-            <span class="w-10 h-10 rounded-[var(--radius-pill)] bg-[var(--color-surface)] border border-[var(--color-line)] flex items-center justify-center text-[var(--color-accent)]">
+            <span class="w-10 h-10 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] flex items-center justify-center text-[var(--color-accent)]">
               <BaseIcon name="upload" :size="20" />
             </span>
             <span class="text-base font-semibold text-[var(--color-ink)]">
               Click to upload a photo
             </span>
-            <span class="text-xs text-[var(--color-muted)]">
+            <span class="text-sm text-[var(--color-muted)]">
               or drag and drop · JPG, PNG, or WebP (max 5 MB)
             </span>
           </button>

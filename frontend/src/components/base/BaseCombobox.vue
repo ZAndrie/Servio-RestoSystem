@@ -44,7 +44,7 @@
       <button
         v-if="allowClear && query"
         type="button"
-        class="touch-extend-44 absolute right-1 z-10 w-10 h-10 rounded-[var(--radius-pill)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+        class="touch-extend-44 absolute right-1 z-10 w-10 h-10 rounded-[var(--radius-input)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
         aria-label="Clear search"
         @click="clearSelection"
       >
@@ -54,7 +54,7 @@
         v-else
         type="button"
         tabindex="-1"
-        class="touch-extend-44 absolute right-1 z-10 w-10 h-10 rounded-[var(--radius-pill)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-ui cursor-pointer"
+        class="touch-extend-44 absolute right-1 z-10 w-10 h-10 rounded-[var(--radius-input)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-ui cursor-pointer"
         :aria-label="isOpen ? 'Close options' : 'Open options'"
         @click="toggleOpen"
       >

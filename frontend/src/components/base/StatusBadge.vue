@@ -1,9 +1,9 @@
 <template>
   <span
-    class="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] label-tracked border whitespace-nowrap select-none"
+    class="inline-flex items-center gap-1.5 rounded-[var(--radius-input)] border whitespace-nowrap select-none font-semibold"
     :class="[sizeClass, toneClass]"
   >
-    <BaseIcon :name="config.icon" :size="compact ? 12 : 14" custom-class="optical-dot shrink-0" />
+    <BaseIcon :name="config.icon" :size="compact ? 13 : 14" custom-class="optical-dot shrink-0" />
     <span>{{ config.label }}</span>
   </span>
 </template>
@@ -25,7 +25,9 @@ const props = withDefaults(
   },
 )
 
-const sizeClass = computed(() => (props.compact ? 'px-2.5 py-1' : 'px-3 py-1'))
+const sizeClass = computed(() =>
+  props.compact ? 'px-2.5 py-0.5 text-[14px]' : 'px-3 py-1 text-[15px]',
+)
 
 const config = computed(() => {
   switch (props.status) {

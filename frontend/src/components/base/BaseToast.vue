@@ -37,7 +37,7 @@
             <button
               v-if="toast.actionLabel && toast.onAction"
               type="button"
-              class="touch-extend-44 min-h-[36px] px-3 rounded-[var(--radius-pill)] bg-[var(--color-accent)] text-[var(--color-surface)] text-sm font-semibold hover:bg-[var(--color-accent-hover)] transition-ui cursor-pointer"
+              class="touch-extend-44 min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-accent)] text-[var(--color-surface)] text-sm font-semibold hover:bg-[var(--color-accent-hover)] transition-ui cursor-pointer"
               @click="toastStore.triggerAction(toast.id)"
             >
               {{ toast.actionLabel }}
@@ -45,7 +45,7 @@
 
             <button
               type="button"
-              class="touch-extend-44 w-10 h-10 rounded-[var(--radius-pill)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+              class="touch-extend-44 w-10 h-10 rounded-[var(--radius-input)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
               aria-label="Dismiss notification"
               @click="toastStore.remove(toast.id)"
             >

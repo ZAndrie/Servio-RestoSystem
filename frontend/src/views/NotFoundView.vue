@@ -10,8 +10,8 @@
         <h1 class="font-display text-2xl sm:text-3xl font-bold text-[var(--color-ink)]">
           Page not found
         </h1>
-        <p class="text-base text-[var(--color-muted)] text-pretty">
-          We couldn’t find <code class="px-1.5 py-0.5 rounded bg-[var(--color-surface-alt)] text-sm font-mono text-[var(--color-ink)]">{{ route.fullPath }}</code>. Check the address or return to a working station.
+        <p class="text-[17px] text-[var(--color-muted)] text-pretty">
+          This page does not exist. Check the web address or head back to the home page.
         </p>
       </div>
 
@@ -29,12 +29,11 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 
-const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 

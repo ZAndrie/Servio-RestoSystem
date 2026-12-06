@@ -23,7 +23,7 @@
       class="rounded-[var(--radius-card)] bg-[var(--color-leaf-bg)] border border-[var(--color-leaf)]/50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
     >
       <div class="flex items-center gap-3">
-        <span class="w-10 h-10 rounded-[var(--radius-pill)] bg-[var(--color-surface)] text-[var(--color-leaf-ink)] flex items-center justify-center shrink-0">
+        <span class="w-10 h-10 rounded-[var(--radius-input)] bg-[var(--color-surface)] text-[var(--color-leaf-ink)] flex items-center justify-center shrink-0">
           <BaseIcon name="cloche" :size="20" custom-class="optical-cloche" />
         </span>
         <div>
@@ -62,7 +62,7 @@
       >
         <span>{{ tab.label }}</span>
         <span
-          class="text-xs font-mono tabular-nums px-1.5 py-0.5 rounded-[var(--radius-input)]"
+          class="text-sm tabular-nums px-1.5 py-0.5 rounded-[var(--radius-input)]"
           :class="
             activeFilter === tab.value
               ? 'bg-[var(--color-surface)]/20 text-[var(--color-surface)]'
@@ -105,7 +105,7 @@
       v-else-if="filteredOrders.length === 0"
       class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] px-6 py-12 text-center space-y-2"
     >
-      <div class="w-12 h-12 mx-auto rounded-[var(--radius-pill)] bg-[var(--color-surface-alt)] text-[var(--color-muted)] flex items-center justify-center mb-3">
+      <div class="w-12 h-12 mx-auto rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] text-[var(--color-muted)] flex items-center justify-center mb-3">
         <BaseIcon name="cloche" :size="22" custom-class="optical-cloche" />
       </div>
       <p class="font-display text-xl font-semibold text-[var(--color-ink)]">

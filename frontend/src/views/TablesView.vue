@@ -2,40 +2,30 @@
   <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-6">
     <!-- Clean Typographic Step Rail + Greeting -->
     <header class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-      <div class="space-y-2">
-        <div class="flex flex-wrap items-center gap-1.5 text-sm">
-          <span class="px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)] font-bold">
-            1. Choose a Table
-          </span>
-          <span class="text-[var(--color-line-strong)] font-mono" aria-hidden="true">/</span>
-          <span class="px-1 text-[var(--color-muted)] font-medium">
-            2. Take Order
-          </span>
-          <span class="text-[var(--color-line-strong)] font-mono" aria-hidden="true">/</span>
-          <span class="px-1 text-[var(--color-muted)] font-medium">
-            3. Pay &amp; Send to Kitchen
-          </span>
-        </div>
+      <div class="space-y-1.5">
+        <p class="text-sm font-medium text-[var(--color-muted)]">
+          Dining Room Floor
+        </p>
 
-        <h1 class="font-display text-2xl font-bold text-[var(--color-ink)]">
+        <h1 class="font-display text-[1.65rem] sm:text-[2.125rem] font-bold text-[var(--color-ink)] leading-tight">
           {{ greeting }}
         </h1>
         <p class="text-base text-[var(--color-muted)] text-pretty prose-measure">
-          Tap an available table to take their order and collect payment, or tap an occupied table to add extra food or clear the table once guests leave.
+          Tap an open table to start an order, or select an occupied table to add dishes or clear.
         </p>
       </div>
 
-      <!-- Quiet Hairline Floor Summary (Replaces bulky colored legend boxes) -->
+      <!-- Quiet Hairline Floor Summary -->
       <div class="inline-flex items-center rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] divide-x divide-[var(--color-line)] shrink-0">
-        <div class="px-3.5 py-2 flex items-center gap-2">
+        <div class="px-4 py-2.5 flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-[var(--color-leaf)]" aria-hidden="true" />
-          <span class="text-sm font-bold tabular-nums text-[var(--color-ink)]">
-            {{ availableCount }} Available
+          <span class="text-sm sm:text-base font-semibold tabular-nums text-[var(--color-ink)]">
+            {{ availableCount }} Open
           </span>
         </div>
-        <div class="px-3.5 py-2 flex items-center gap-2">
+        <div class="px-4 py-2.5 flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-[var(--color-pot)]" aria-hidden="true" />
-          <span class="text-sm font-bold tabular-nums text-[var(--color-ink)]">
+          <span class="text-sm sm:text-base font-semibold tabular-nums text-[var(--color-ink)]">
             {{ occupiedCount }} Occupied
           </span>
         </div>
@@ -127,45 +117,46 @@
         :class="tableCardClasses(entry)"
         @click="handleTableTap(entry)"
       >
-        <!-- Top: Table Name + Status Pill -->
+        <!-- Top: Table Name + Quiet Status (Badge only shown for active/occupied tables) -->
         <div class="flex items-start justify-between gap-2 w-full">
           <div class="shrink-0">
-            <h2 class="font-display text-lg font-bold text-[var(--color-ink)] whitespace-nowrap">
+            <h2 class="font-display text-[1.1875rem] font-bold text-[var(--color-ink)] whitespace-nowrap">
               {{ friendlyTableName(entry.table.table_number) }}
             </h2>
             <p class="text-sm text-[var(--color-muted)]">
-              {{ entry.table.capacity }} seats
+              {{ entry.isOccupied ? `${entry.table.capacity} seats` : `${entry.table.capacity} seats · Open` }}
             </p>
           </div>
 
           <span
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-pill)] label-tracked border whitespace-nowrap shrink-0"
+            v-if="entry.isOccupied"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-semibold border whitespace-nowrap shrink-0"
             :class="tableBadgeClasses(entry)"
           >
-            <BaseIcon :name="tableBadgeIcon(entry)" :size="13" custom-class="optical-dot" />
+            <BaseIcon :name="tableBadgeIcon(entry)" :size="14" custom-class="optical-dot" />
             <span>{{ tableBadgeText(entry) }}</span>
           </span>
         </div>
 
-        <!-- Center: Tactile Visual Tabletop & Chairs Diagram -->
+        <!-- Center: Quiet Tabletop & Chairs Outline -->
         <div class="py-2 flex items-center justify-center" aria-hidden="true">
-          <!-- 2-Seat Round Table -->
+          <!-- 2-Seat Table -->
           <div v-if="entry.table.capacity <= 2" class="flex items-center gap-2.5">
-            <span class="w-2.5 h-8 rounded-[var(--radius-pill)]" :class="chairColor(entry)" />
+            <span class="w-2 h-8 rounded-[2px]" :class="chairColor(entry)" />
             <div
-              class="w-20 h-20 rounded-[var(--radius-pill)] border-2 flex flex-col items-center justify-center"
+              class="w-20 h-20 rounded-full border-2 flex flex-col items-center justify-center"
               :class="tabletopClasses(entry)"
             >
               <span class="text-base font-bold tabular-nums">{{ entry.table.table_number }}</span>
             </div>
-            <span class="w-2.5 h-8 rounded-[var(--radius-pill)]" :class="chairColor(entry)" />
+            <span class="w-2 h-8 rounded-[2px]" :class="chairColor(entry)" />
           </div>
 
           <!-- 4-Seat Square Table -->
           <div v-else-if="entry.table.capacity <= 4" class="flex flex-col items-center gap-1.5">
             <div class="flex items-center gap-4">
-              <span class="w-7 h-2.5 rounded-[var(--radius-pill)]" :class="chairColor(entry)" />
-              <span class="w-7 h-2.5 rounded-[var(--radius-pill)]" :class="chairColor(entry)" />
+              <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
+              <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
             </div>
             <div
               class="w-28 h-16 rounded-[var(--radius-input)] border-2 flex flex-col items-center justify-center"
@@ -174,8 +165,8 @@
               <span class="text-base font-bold tabular-nums">{{ entry.table.table_number }}</span>
             </div>
             <div class="flex items-center gap-4">
-              <span class="w-7 h-2.5 rounded-[var(--radius-pill)]" :class="chairColor(entry)" />
-              <span class="w-7 h-2.5 rounded-[var(--radius-pill)]" :class="chairColor(entry)" />
+              <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
+              <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
             </div>
           </div>
 
@@ -185,7 +176,7 @@
               <span
                 v-for="c in Math.ceil(entry.table.capacity / 2)"
                 :key="`top-${c}`"
-                class="w-6 h-2.5 rounded-[var(--radius-pill)]"
+                class="w-6 h-2 rounded-[2px]"
                 :class="chairColor(entry)"
               />
             </div>
@@ -199,7 +190,7 @@
               <span
                 v-for="c in Math.floor(entry.table.capacity / 2)"
                 :key="`bot-${c}`"
-                class="w-6 h-2.5 rounded-[var(--radius-pill)]"
+                class="w-6 h-2 rounded-[2px]"
                 :class="chairColor(entry)"
               />
             </div>
@@ -218,16 +209,13 @@
               </p>
             </div>
             <span class="text-sm font-bold text-[var(--color-accent)] shrink-0">
-              {{ entry.order.payment_status === 'unpaid' ? 'Pay Now →' : 'Manage →' }}
+              {{ entry.order.payment_status === 'unpaid' ? 'Pay now →' : 'Manage →' }}
             </span>
           </template>
 
           <template v-else>
-            <span class="text-sm font-semibold text-[var(--color-leaf-ink)]">
-              Open for guests
-            </span>
-            <span class="text-sm font-bold text-[var(--color-accent)] group-hover:translate-x-0.5 transition-ui shrink-0">
-              Seat & Order →
+            <span class="text-base font-semibold text-[var(--color-accent)] group-hover:translate-x-0.5 transition-ui">
+              Seat &amp; Order →
             </span>
           </template>
         </div>
@@ -246,14 +234,14 @@
         <div
           v-for="ord in selectedTableOrders"
           :key="ord.id"
-          class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3.5 space-y-1.5"
+          class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3.5 space-y-2"
         >
           <div class="flex items-center justify-between gap-2">
-            <p class="label-tracked text-[var(--color-muted)]">
+            <p class="text-sm font-medium text-[var(--color-muted)]">
               Order #{{ ord.order_ref.replace(/^#?ORD-?/i, '') }}
             </p>
             <span
-              class="px-2.5 py-0.5 rounded-[var(--radius-pill)] label-tracked"
+              class="px-2.5 py-0.5 rounded-[var(--radius-input)] text-sm font-semibold"
               :class="
                 ord.payment_status === 'unpaid'
                   ? 'bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)]'
@@ -267,13 +255,13 @@
             <li
               v-for="(item, idx) in ord.items"
               :key="`${item.menu_item_id}-${idx}`"
-              class="space-y-0.5"
+              class="space-y-1"
             >
               <div class="flex justify-between gap-2">
                 <span class="truncate">{{ item.quantity }}× {{ item.name }}</span>
                 <span class="tabular-nums font-semibold shrink-0">{{ formatCurrency(item.unit_price * item.quantity) }}</span>
               </div>
-              <p v-if="item.notes" class="text-xs text-[var(--color-honey-ink)] bg-[var(--color-honey-bg)] px-2 py-0.5 rounded-[6px] inline-block">
+              <p v-if="item.notes" class="text-sm text-[var(--color-honey-ink)] bg-[var(--color-honey-bg)] px-2.5 py-0.5 rounded-[6px] inline-block">
                 Note: {{ item.notes }}
               </p>
             </li>
