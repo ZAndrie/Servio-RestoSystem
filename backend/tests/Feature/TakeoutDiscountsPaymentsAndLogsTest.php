@@ -18,7 +18,7 @@ class TakeoutDiscountsPaymentsAndLogsTest extends TestCase
 
     public function test_takeout_order_bir_senior_pwd_and_promo_discounts_work_end_to_end(): void
     {
-        $waiter = User::factory()->waiter()->create(['name' => 'Ana Reyes']);
+        $cashier = User::factory()->cashier()->create(['name' => 'Paolo Mendoza']);
         $kitchen = User::factory()->kitchen()->create(['name' => 'Ramon Cruz']);
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
         $meal = MenuItem::query()->create([
@@ -28,7 +28,7 @@ class TakeoutDiscountsPaymentsAndLogsTest extends TestCase
             'is_available' => true,
         ]);
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($cashier);
 
         // Takeout order with Senior Citizen 20% VAT-exempt discount (112 -> 100 VAT-exempt -> 20 discount -> 80 total)
         $createResponse = $this->postJson('/api/orders', [
@@ -68,12 +68,12 @@ class TakeoutDiscountsPaymentsAndLogsTest extends TestCase
             ->assertJsonPath('payment_status', Order::PAYMENT_PAID)
             ->assertJsonPath('payments.0.reference_no', 'GCASH-882190');
 
-        // Kitchen advances pending -> preparing -> ready; Waiter advances served -> paid without a table
+        // Kitchen advances pending -> preparing -> ready; Cashier advances served -> paid without a table
         Sanctum::actingAs($kitchen);
         $this->patchJson("/api/orders/{$orderId}/status", ['status' => Order::STATUS_PREPARING])->assertOk();
         $this->patchJson("/api/orders/{$orderId}/status", ['status' => Order::STATUS_READY])->assertOk();
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($cashier);
         $this->patchJson("/api/orders/{$orderId}/status", ['status' => Order::STATUS_SERVED])->assertOk();
         $this->patchJson("/api/orders/{$orderId}/status", ['status' => Order::STATUS_PAID])->assertOk();
 
@@ -119,7 +119,7 @@ class TakeoutDiscountsPaymentsAndLogsTest extends TestCase
 
     public function test_split_payments_admin_refunds_cancellation_refunds_and_daily_report_breakdown(): void
     {
-        $waiter = User::factory()->waiter()->create();
+        $cashier = User::factory()->cashier()->create();
         $admin = User::factory()->admin()->create();
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
         $dish = MenuItem::query()->create([
@@ -134,7 +134,7 @@ class TakeoutDiscountsPaymentsAndLogsTest extends TestCase
             'status' => Table::STATUS_AVAILABLE,
         ]);
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($cashier);
 
         // Create 420.00 dine-in order
         $orderId = $this->postJson('/api/orders', [
@@ -173,7 +173,7 @@ class TakeoutDiscountsPaymentsAndLogsTest extends TestCase
             ->assertJsonPath('refunded_total', '0.00')
             ->assertJsonPath('net_paid', '420.00');
 
-        // Waiter cannot issue refunds (403)
+        // Cashier cannot issue refunds (403)
         $this->postJson("/api/orders/{$orderId}/refund", [
             'payment_method' => Order::PAYMENT_CASH,
             'amount' => 100.00,

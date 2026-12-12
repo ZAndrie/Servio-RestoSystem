@@ -10,6 +10,7 @@ use App\Http\Requests\Order\UpdateOrderItemsRequest;
 use App\Http\Requests\Order\UpdateOrderStatusRequest;
 use App\Http\Resources\KitchenOrderResource;
 use App\Models\MenuItem;
+use App\Models\StoreSetting;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Table;
@@ -155,6 +156,27 @@ class OrderController extends Controller
                 && ! in_array(Order::STATUS_PAID, $statuses, true)
                 && ! in_array(Order::STATUS_CANCELLED, $statuses, true));
 
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $timezone = (string) config('app.timezone', 'Asia/Manila');
+            $startDate = (string) $request->query('start_date');
+            $endDate = (string) $request->query('end_date');
+            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate)) {
+                $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $startDate, $timezone)->startOfDay();
+                $end = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $endDate, $timezone)->endOfDay();
+                $query->whereBetween('created_at', [$start, $end]);
+            }
+        }
+
+        if ($request->filled('search') && ! $isKitchen) {
+            $search = trim((string) $request->query('search'));
+            $query->where(function ($sub) use ($search): void {
+                $sub->where('order_ref', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhereHas('table', fn ($t) => $t->where('table_number', 'like', "%{$search}%"))
+                    ->orWhereHas('payments', fn ($p) => $p->where('reference_no', 'like', "%{$search}%"));
+            });
+        }
+
         if ($isActiveQueue) {
             $query->orderByRaw('COALESCE(paid_at, created_at) ASC')
                 ->orderBy('id', 'asc');
@@ -225,7 +247,7 @@ class OrderController extends Controller
                 }
 
                 [$linePayloads, $subtotalCents] = $this->prepareValidatedLines($validated['items']);
-                $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount);
+                $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $orderType);
 
                 $customerName = isset($validated['customer_name']) && trim((string) $validated['customer_name']) !== ''
                     ? trim((string) $validated['customer_name'])
@@ -239,6 +261,7 @@ class OrderController extends Controller
                     'status' => Order::STATUS_PENDING,
                     'payment_status' => Order::PAYMENT_UNPAID,
                     'subtotal' => $pricing['subtotal'],
+                    'service_charge' => $pricing['service_charge'],
                     'discount_type' => $discountType,
                     'discount_amount' => $pricing['discount_amount'],
                     'vat_amount' => $pricing['vat_amount'],
@@ -340,7 +363,7 @@ class OrderController extends Controller
                 ? ($validated['discount_amount'] !== null ? (float) $validated['discount_amount'] : null)
                 : ($discountType === Order::DISCOUNT_PROMO ? (float) $lockedOrder->discount_amount : null);
 
-            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount);
+            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $lockedOrder->order_type ?? Order::TYPE_DINE_IN);
 
             $lockedOrder->items()->delete();
             foreach ($linePayloads as $payload) {
@@ -349,6 +372,7 @@ class OrderController extends Controller
 
             $lockedOrder->update([
                 'subtotal' => $pricing['subtotal'],
+                'service_charge' => $pricing['service_charge'],
                 'discount_type' => $discountType,
                 'discount_amount' => $pricing['discount_amount'],
                 'vat_amount' => $pricing['vat_amount'],
@@ -394,7 +418,7 @@ class OrderController extends Controller
                 ? ($validated['discount_amount'] !== null ? (float) $validated['discount_amount'] : null)
                 : ($discountType === Order::DISCOUNT_PROMO ? (float) $lockedOrder->discount_amount : null);
 
-            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount);
+            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $lockedOrder->order_type ?? Order::TYPE_DINE_IN);
 
             foreach ($linePayloads as $payload) {
                 $lockedOrder->items()->create($payload);
@@ -402,6 +426,7 @@ class OrderController extends Controller
 
             $lockedOrder->update([
                 'subtotal' => $pricing['subtotal'],
+                'service_charge' => $pricing['service_charge'],
                 'discount_type' => $discountType,
                 'discount_amount' => $pricing['discount_amount'],
                 'vat_amount' => $pricing['vat_amount'],
@@ -449,8 +474,8 @@ class OrderController extends Controller
             $allowedRolesByTarget = [
                 Order::STATUS_PREPARING => [User::ROLE_KITCHEN, User::ROLE_ADMIN],
                 Order::STATUS_READY => [User::ROLE_KITCHEN, User::ROLE_ADMIN],
-                Order::STATUS_SERVED => [User::ROLE_WAITER, User::ROLE_ADMIN],
-                Order::STATUS_PAID => [User::ROLE_WAITER, User::ROLE_ADMIN],
+                Order::STATUS_SERVED => [User::ROLE_HOSTESS, User::ROLE_CASHIER, User::ROLE_ADMIN],
+                Order::STATUS_PAID => [User::ROLE_CASHIER, User::ROLE_ADMIN],
             ];
 
             $allowedRoles = $allowedRolesByTarget[$targetStatus] ?? [];
@@ -511,6 +536,44 @@ class OrderController extends Controller
                 throw ValidationException::withMessages([
                     'status' => ['This order has already been paid.'],
                 ]);
+            }
+
+            // Lock and decrement tracked daily_stock portions atomically; auto-86 dishes reaching 0.
+            $lockedOrder->loadMissing('items');
+            $qtyByMenuItem = [];
+            foreach ($lockedOrder->items as $orderItem) {
+                $mid = (int) $orderItem->menu_item_id;
+                $qtyByMenuItem[$mid] = ($qtyByMenuItem[$mid] ?? 0) + (int) $orderItem->quantity;
+            }
+            if ($qtyByMenuItem !== []) {
+                ksort($qtyByMenuItem);
+                $lockedMenuItems = MenuItem::query()
+                    ->whereIn('id', array_keys($qtyByMenuItem))
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
+
+                foreach ($qtyByMenuItem as $mid => $neededQty) {
+                    /** @var MenuItem|null $menuItem */
+                    $menuItem = $lockedMenuItems->get($mid);
+                    if (! $menuItem) {
+                        continue;
+                    }
+                    if ($menuItem->daily_stock !== null) {
+                        if ($menuItem->daily_stock < $neededQty) {
+                            throw ValidationException::withMessages([
+                                'items' => ["Only {$menuItem->daily_stock} left for {$menuItem->name}."],
+                            ]);
+                        }
+                        $menuItem->daily_stock = $menuItem->daily_stock - $neededQty;
+                        if ($menuItem->daily_stock <= 0) {
+                            $menuItem->daily_stock = 0;
+                            $menuItem->is_available = false;
+                        }
+                        $menuItem->save();
+                    }
+                }
             }
 
             $totalCents = (int) round(((float) $lockedOrder->total) * 100);
@@ -609,8 +672,8 @@ class OrderController extends Controller
             $primaryMethod = $normalizedLegs[0]['payment_method'];
 
             // Pay-First, Dine-After: mark payment_status='paid', keep status='pending' so
-            // the Kitchen Display receives the ticket, start prep timer at paid moment
-            // (retained for current frontend OrderCard.vue compatibility), and keep dine-in table occupied.
+            // the Kitchen Display receives the ticket, record paid_at for prep timing,
+            // and keep dine-in table occupied while preserving immutable created_at.
             $changeCents = max(0, $totalTenderedCents - $totalCents);
 
             $lockedOrder->update([
@@ -620,7 +683,6 @@ class OrderController extends Controller
                 'amount_paid' => number_format($totalTenderedCents / 100, 2, '.', ''),
                 'change_amount' => number_format($changeCents / 100, 2, '.', ''),
                 'paid_at' => $now,
-                'created_at' => $now,
             ]);
 
             foreach ($paymentRows as $row) {
@@ -700,8 +762,20 @@ class OrderController extends Controller
                 'cancelled_at' => $now,
             ]);
 
-            // Record automatic refund ledger entries when cancelling an already-paid order.
+            // Record automatic refund ledger entries and restore limited stock when cancelling a paid order.
             if ($lockedOrder->payment_status === Order::PAYMENT_PAID) {
+                $lockedOrder->loadMissing('items');
+                foreach ($lockedOrder->items as $item) {
+                    $menuItem = MenuItem::query()->lockForUpdate()->find($item->menu_item_id);
+                    if ($menuItem && $menuItem->daily_stock !== null) {
+                        $wasZero = $menuItem->daily_stock <= 0;
+                        $menuItem->daily_stock = $menuItem->daily_stock + (int) $item->quantity;
+                        if ($wasZero && $menuItem->daily_stock > 0) {
+                            $menuItem->is_available = true;
+                        }
+                        $menuItem->save();
+                    }
+                }
                 $this->recordCancellationRefunds($lockedOrder, $actorId, $reason, $now);
             }
 
@@ -726,7 +800,7 @@ class OrderController extends Controller
     public function payments(Order $order): JsonResponse
     {
         $payments = $order->payments()
-            ->with('processedBy:id,name,username,role')
+            ->with('processedBy:id,name,email,role')
             ->get();
 
         $chargedCents = 0;
@@ -823,7 +897,7 @@ class OrderController extends Controller
                 $now
             );
 
-            return $refund->load('processedBy:id,name,username,role');
+            return $refund->load('processedBy:id,name,email,role');
         });
 
         return response()->json($payment, Response::HTTP_CREATED);
@@ -832,7 +906,7 @@ class OrderController extends Controller
     public function logs(Order $order): JsonResponse
     {
         $logs = $order->statusLogs()
-            ->with('changedBy:id,name,username,role')
+            ->with('changedBy:id,name,email,role')
             ->get();
 
         $preparingAt = $logs->firstWhere('to_status', Order::STATUS_PREPARING)?->changed_at;
@@ -859,17 +933,29 @@ class OrderController extends Controller
     }
 
     /**
-     * Compute subtotal, statutory/promo discount, VAT breakdown, and final total in formatted decimals.
+     * Compute subtotal, statutory/promo discount, VAT breakdown, dine-in service charge, and final total.
      *
-     * @return array{subtotal: string, discount_amount: string, vat_amount: string, total: string}
+     * @return array{subtotal: string, service_charge: string, discount_amount: string, vat_amount: string, total: string}
      */
-    private function computePricing(int $subtotalCents, string $discountType, ?float $promoDiscountAmount): array
-    {
+    private function computePricing(
+        int $subtotalCents,
+        string $discountType,
+        ?float $promoDiscountAmount,
+        string $orderType = Order::TYPE_DINE_IN
+    ): array {
+        $settings = StoreSetting::current();
+        $vatEnabled = (bool) $settings->vat_enabled;
+        $serviceChargeRate = $orderType === Order::TYPE_DINE_IN
+            ? max(0.0, (float) $settings->service_charge_rate)
+            : 0.0;
+
         if (in_array($discountType, [Order::DISCOUNT_SENIOR, Order::DISCOUNT_PWD], true)) {
-            $vatExemptBaseCents = (int) round($subtotalCents / (1 + Order::VAT_RATE));
+            $vatExemptBaseCents = $vatEnabled
+                ? (int) round($subtotalCents / (1 + Order::VAT_RATE))
+                : $subtotalCents;
             $discountCents = (int) round($vatExemptBaseCents * Order::STATUTORY_DISCOUNT_RATE);
             $vatCents = 0;
-            $totalCents = max(0, $vatExemptBaseCents - $discountCents);
+            $netFoodCents = max(0, $vatExemptBaseCents - $discountCents);
         } elseif ($discountType === Order::DISCOUNT_PROMO) {
             $requestedCents = (int) round(((float) ($promoDiscountAmount ?? 0)) * 100);
             if ($requestedCents > $subtotalCents) {
@@ -879,16 +965,26 @@ class OrderController extends Controller
             }
 
             $discountCents = max(0, $requestedCents);
-            $totalCents = $subtotalCents - $discountCents;
-            $vatCents = $totalCents - (int) round($totalCents / (1 + Order::VAT_RATE));
+            $netFoodCents = $subtotalCents - $discountCents;
+            $vatCents = $vatEnabled
+                ? $netFoodCents - (int) round($netFoodCents / (1 + Order::VAT_RATE))
+                : 0;
         } else {
             $discountCents = 0;
-            $totalCents = $subtotalCents;
-            $vatCents = $totalCents - (int) round($totalCents / (1 + Order::VAT_RATE));
+            $netFoodCents = $subtotalCents;
+            $vatCents = $vatEnabled
+                ? $netFoodCents - (int) round($netFoodCents / (1 + Order::VAT_RATE))
+                : 0;
         }
+
+        $serviceChargeCents = $serviceChargeRate > 0
+            ? (int) round($netFoodCents * ($serviceChargeRate / 100))
+            : 0;
+        $totalCents = $netFoodCents + $serviceChargeCents;
 
         return [
             'subtotal' => number_format($subtotalCents / 100, 2, '.', ''),
+            'service_charge' => number_format($serviceChargeCents / 100, 2, '.', ''),
             'discount_amount' => number_format($discountCents / 100, 2, '.', ''),
             'vat_amount' => number_format($vatCents / 100, 2, '.', ''),
             'total' => number_format($totalCents / 100, 2, '.', ''),
@@ -979,12 +1075,15 @@ class OrderController extends Controller
             ->keyBy('id');
 
         $soldOutNames = [];
+        $insufficientMessages = [];
+        $requestedTotalsByMenuItem = [];
         $totalCents = 0;
         $linePayloads = [];
 
         foreach ($items as $line) {
             /** @var MenuItem $menuItem */
             $menuItem = $menuItems->get($line['menu_item_id']);
+            $quantity = (int) $line['quantity'];
 
             if (! $menuItem->is_available) {
                 $soldOutNames[] = $menuItem->name;
@@ -992,8 +1091,12 @@ class OrderController extends Controller
                 continue;
             }
 
+            $requestedTotalsByMenuItem[$menuItem->id] = ($requestedTotalsByMenuItem[$menuItem->id] ?? 0) + $quantity;
+            if ($menuItem->daily_stock !== null && $requestedTotalsByMenuItem[$menuItem->id] > $menuItem->daily_stock) {
+                $insufficientMessages[$menuItem->id] = "Only {$menuItem->daily_stock} left for {$menuItem->name}.";
+            }
+
             $unitCents = (int) round(((float) $menuItem->price) * 100);
-            $quantity = (int) $line['quantity'];
             $totalCents += $unitCents * $quantity;
 
             $linePayloads[] = [
@@ -1011,6 +1114,12 @@ class OrderController extends Controller
             ]);
         }
 
+        if ($insufficientMessages !== []) {
+            throw ValidationException::withMessages([
+                'items' => array_values($insufficientMessages),
+            ]);
+        }
+
         return [$linePayloads, $totalCents];
     }
 
@@ -1021,7 +1130,7 @@ class OrderController extends Controller
     {
         return [
             'table',
-            'user:id,name,username,role',
+            'user:id,name,email,role',
             'items.menuItem.category',
             'payments',
         ];

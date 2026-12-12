@@ -23,7 +23,7 @@ class ReportsAndMigrationsTest extends TestCase
     public function test_daily_report_and_dashboard_count_paid_non_cancelled_orders_accurately(): void
     {
         $admin = User::factory()->admin()->create();
-        $waiter = User::factory()->waiter()->create();
+        $cashier = User::factory()->cashier()->create();
 
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
         $adobo = MenuItem::query()->create([
@@ -39,7 +39,7 @@ class ReportsAndMigrationsTest extends TestCase
         $paidCash = Order::query()->create([
             'order_ref' => 'ORD-1001',
             'table_id' => $t1->id,
-            'user_id' => $waiter->id,
+            'user_id' => $cashier->id,
             'status' => Order::STATUS_PAID,
             'payment_status' => Order::PAYMENT_PAID,
             'total' => 480.00,
@@ -58,7 +58,7 @@ class ReportsAndMigrationsTest extends TestCase
         $paidCooking = Order::query()->create([
             'order_ref' => 'ORD-1002',
             'table_id' => $t2->id,
-            'user_id' => $waiter->id,
+            'user_id' => $cashier->id,
             'status' => Order::STATUS_PREPARING,
             'payment_status' => Order::PAYMENT_PAID,
             'total' => 240.00,
@@ -77,7 +77,7 @@ class ReportsAndMigrationsTest extends TestCase
         Order::query()->create([
             'order_ref' => 'ORD-1003',
             'table_id' => $t1->id,
-            'user_id' => $waiter->id,
+            'user_id' => $cashier->id,
             'status' => Order::STATUS_CANCELLED,
             'payment_status' => Order::PAYMENT_PAID,
             'total' => 500.00,
@@ -92,7 +92,7 @@ class ReportsAndMigrationsTest extends TestCase
         Order::query()->create([
             'order_ref' => 'ORD-1006',
             'table_id' => $t1->id,
-            'user_id' => $waiter->id,
+            'user_id' => $cashier->id,
             'status' => Order::STATUS_CANCELLED,
             'payment_status' => Order::PAYMENT_UNPAID,
             'total' => 120.00,
@@ -104,7 +104,7 @@ class ReportsAndMigrationsTest extends TestCase
         Order::query()->create([
             'order_ref' => 'ORD-1004',
             'table_id' => $t2->id,
-            'user_id' => $waiter->id,
+            'user_id' => $cashier->id,
             'status' => Order::STATUS_PENDING,
             'payment_status' => Order::PAYMENT_UNPAID,
             'total' => 240.00,
@@ -114,7 +114,7 @@ class ReportsAndMigrationsTest extends TestCase
         Order::query()->create([
             'order_ref' => 'ORD-1005',
             'table_id' => $t1->id,
-            'user_id' => $waiter->id,
+            'user_id' => $cashier->id,
             'status' => Order::STATUS_PAID,
             'payment_status' => Order::PAYMENT_PAID,
             'total' => 999.00,
@@ -153,16 +153,12 @@ class ReportsAndMigrationsTest extends TestCase
             ->assertJsonPath('tables.occupied', 1);
     }
 
-    public function test_seeders_create_frontend_aligned_users_tables_and_21_menu_items_idempotently(): void
+    public function test_seeders_create_tables_and_21_menu_items_idempotently_without_default_users(): void
     {
         $this->seed(DatabaseSeeder::class);
         $this->seed(DatabaseSeeder::class);
 
-        $this->assertSame(5, User::query()->count());
-        $this->assertDatabaseHas('users', ['username' => 'admin', 'role' => 'admin', 'is_active' => true]);
-        $this->assertDatabaseHas('users', ['username' => 'waiter', 'role' => 'waiter', 'is_active' => true]);
-        $this->assertDatabaseHas('users', ['username' => 'kitchen', 'role' => 'kitchen', 'is_active' => true]);
-        $this->assertDatabaseHas('users', ['username' => 'kitchen_liza', 'is_active' => false]);
+        $this->assertSame(0, User::query()->count());
 
         $this->assertSame(10, Table::query()->count());
         $this->assertDatabaseHas('tables', ['table_number' => 'T-01', 'capacity' => 2]);
@@ -206,7 +202,7 @@ class ReportsAndMigrationsTest extends TestCase
 
     public function test_tables_index_avoids_n_plus_one_queries_for_occupied_tables(): void
     {
-        $waiter = User::factory()->waiter()->create();
+        $hostess = User::factory()->hostess()->create();
 
         for ($i = 1; $i <= 5; $i++) {
             $table = Table::query()->create([
@@ -218,7 +214,7 @@ class ReportsAndMigrationsTest extends TestCase
             $order = Order::query()->create([
                 'order_ref' => 'ORD-'.(1100 + $i),
                 'table_id' => $table->id,
-                'user_id' => $waiter->id,
+                'user_id' => $hostess->id,
                 'status' => Order::STATUS_PENDING,
                 'payment_status' => Order::PAYMENT_PAID,
                 'total' => 250.00,
@@ -231,7 +227,7 @@ class ReportsAndMigrationsTest extends TestCase
             ]);
         }
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($hostess);
 
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -240,7 +236,7 @@ class ReportsAndMigrationsTest extends TestCase
             ->assertOk()
             ->assertJsonCount(5)
             ->assertJsonPath('0.active_order.table_number', 'T-01')
-            ->assertJsonPath('0.active_order.server_name', $waiter->name);
+            ->assertJsonPath('0.active_order.server_name', $hostess->name);
 
         $queryCount = count(DB::getQueryLog());
         DB::disableQueryLog();

@@ -4,9 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Table\OccupyTableRequest;
 use App\Http\Requests\Table\ReleaseTableRequest;
+use App\Http\Requests\Table\StoreTableRequest;
+use App\Http\Requests\Table\UpdateTableRequest;
 use App\Models\Order;
 use App\Models\Table;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -36,6 +39,71 @@ class TableController extends Controller
             ->get();
 
         return response()->json($tables);
+    }
+
+    public function store(StoreTableRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+
+        $table = Table::query()->create([
+            'table_number' => $data['table_number'],
+            'capacity' => (int) $data['capacity'],
+            'status' => Table::STATUS_AVAILABLE,
+            'active_order_id' => null,
+            'active_order_ref' => null,
+        ]);
+
+        return response()->json($table->fresh(), Response::HTTP_CREATED);
+    }
+
+    public function update(UpdateTableRequest $request, Table $table): JsonResponse
+    {
+        $table->update($request->validated());
+
+        return response()->json($table->fresh([
+            'activeOrder' => function ($query): void {
+                $query->select(
+                    'orders.id',
+                    'orders.order_ref',
+                    'orders.table_id',
+                    'orders.user_id',
+                    'orders.status',
+                    'orders.payment_status',
+                    'orders.total',
+                    'orders.created_at'
+                )->with([
+                    'table:id,table_number',
+                    'user:id,name',
+                ]);
+            },
+        ]));
+    }
+
+    public function destroy(Table $table): JsonResponse
+    {
+        if ($table->status === Table::STATUS_OCCUPIED || $table->activeOrder()->exists()) {
+            return response()->json([
+                'message' => 'Cannot remove an occupied table. Clear active guests first.',
+            ], Response::HTTP_CONFLICT);
+        }
+
+        if ($table->orders()->exists()) {
+            return response()->json([
+                'message' => 'Cannot delete this table because it has past order records.',
+            ], Response::HTTP_CONFLICT);
+        }
+
+        try {
+            $table->delete();
+        } catch (QueryException) {
+            return response()->json([
+                'message' => 'Cannot delete this table because it is referenced by existing orders.',
+            ], Response::HTTP_CONFLICT);
+        }
+
+        return response()->json([
+            'message' => 'Table deleted successfully.',
+        ]);
     }
 
     public function occupy(OccupyTableRequest $request, Table $table): JsonResponse
@@ -149,7 +217,7 @@ class TableController extends Controller
 
                 $archivedOrders[] = $order->fresh([
                     'table',
-                    'user:id,name,username,role',
+                    'user:id,name,email,role',
                     'items.menuItem.category',
                     'payments',
                 ]);

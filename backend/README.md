@@ -16,26 +16,26 @@ Aligned with the **Servio Technical Specification (Rev 2.0)** and the Vue 3 + Ty
 - `order_status_logs` — immutable KDS & operational status transition audit trail
 - `personal_access_tokens` — Sanctum Bearer tokens (configurable expiration via `SANCTUM_EXPIRATION`, default `720` min)
 
-## Local Setup & Offline LAN Cutover (XAMPP + MySQL on port 3308)
+## Local Setup & Offline LAN Cutover (XAMPP + MySQL)
 
-1. Start **MySQL** in the XAMPP Control Panel (configured on port `3308` in `C:\xampp\mysql\bin\my.ini`).
+1. Start **MySQL** in the XAMPP Control Panel (check your `my.ini` port — typically `3306` on standard XAMPP, or `3308` if customized; set `DB_PORT` in `backend/.env` to match).
 2. Create the `servio` database (or let `artisan migrate` prompt to create it):
    ```bat
-   C:\xampp\mysql\bin\mysql.exe -h 127.0.0.1 -P 3308 -u root -e "CREATE DATABASE IF NOT EXISTS servio;"
+   mysql -h 127.0.0.1 -P 3306 -u root -e "CREATE DATABASE IF NOT EXISTS servio;"
    ```
 3. Run migrations, seeders, and connect the public storage symlink for dish photo uploads:
    ```bat
-   C:\xampp\php\php.exe artisan migrate:fresh --seed
-   C:\xampp\php\php.exe artisan storage:link
+   php artisan migrate:fresh --seed
+   php artisan storage:link
    ```
 4. Start the API server:
    - **Localhost only:**
      ```bat
-     C:\xampp\php\php.exe artisan serve
+     php artisan serve
      ```
    - **Live Offline LAN Wi-Fi (tablets, phones & KDS on the same Wi-Fi):**
      ```bat
-     C:\xampp\php\php.exe artisan serve --host=0.0.0.0 --port=8000
+     php artisan serve --host=0.0.0.0 --port=8000
      ```
      Then point the frontend (`frontend/.env.local`) to `VITE_USE_MOCK=false` and `VITE_API_BASE_URL=http://<SERVER-LAN-IP>:8000/api`.
 
@@ -90,5 +90,5 @@ Send `Authorization: Bearer <token>` and `Accept: application/json` on all endpo
 ## Running Tests
 
 ```bat
-C:\xampp\php\php.exe artisan test
+php artisan test
 ```

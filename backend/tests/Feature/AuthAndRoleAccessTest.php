@@ -20,12 +20,12 @@ class AuthAndRoleAccessTest extends TestCase
     {
         $user = User::factory()->admin()->mustChangePassword()->create([
             'name' => 'Maria Santos',
-            'username' => 'admin',
+            'email' => 'admin@servio.local',
             'password' => 'secret123',
         ]);
 
         $loginResponse = $this->postJson('/api/login', [
-            'username' => 'admin',
+            'email' => 'admin@servio.local',
             'password' => 'secret123',
         ]);
 
@@ -33,9 +33,9 @@ class AuthAndRoleAccessTest extends TestCase
             ->assertJsonStructure([
                 'token',
                 'token_type',
-                'user' => ['id', 'name', 'username', 'role', 'is_active', 'must_change_password'],
+                'user' => ['id', 'name', 'email', 'role', 'is_active', 'must_change_password'],
             ])
-            ->assertJsonPath('user.username', 'admin')
+            ->assertJsonPath('user.email', 'admin@servio.local')
             ->assertJsonPath('user.is_active', true)
             ->assertJsonPath('user.must_change_password', true);
 
@@ -44,7 +44,7 @@ class AuthAndRoleAccessTest extends TestCase
         $this->withToken($token)
             ->getJson('/api/me')
             ->assertOk()
-            ->assertJsonPath('user.username', 'admin');
+            ->assertJsonPath('user.email', 'admin@servio.local');
 
         // First-login mandatory password change clears must_change_password
         $this->withToken($token)
@@ -69,12 +69,12 @@ class AuthAndRoleAccessTest extends TestCase
     public function test_inactive_user_login_is_rejected_with_403(): void
     {
         User::factory()->kitchen()->inactive()->create([
-            'username' => 'kitchen_liza',
+            'email' => 'liza@servio.local',
             'password' => 'kitchen123',
         ]);
 
         $this->postJson('/api/login', [
-            'username' => 'kitchen_liza',
+            'email' => 'liza@servio.local',
             'password' => 'kitchen123',
         ])->assertForbidden()
             ->assertJsonStructure(['message']);
@@ -82,15 +82,131 @@ class AuthAndRoleAccessTest extends TestCase
 
     public function test_invalid_login_credentials_are_rejected(): void
     {
-        User::factory()->waiter()->create([
-            'username' => 'waiter1',
+        User::factory()->hostess()->create([
+            'email' => 'hostess1@servio.local',
             'password' => 'correctpass',
         ]);
 
         $this->postJson('/api/login', [
-            'username' => 'waiter1',
+            'email' => 'hostess1@servio.local',
             'password' => 'wrongpass',
         ])->assertUnauthorized();
+    }
+
+    public function test_email_registration_creates_inactive_pending_account_until_manager_approves(): void
+    {
+        $admin = User::factory()->admin()->create();
+
+        // Attempting admin self-registration via public endpoint must be rejected (RBAC)
+        $this->postJson('/api/register', [
+            'name' => 'Attacker Admin',
+            'email' => 'attacker@servio.local',
+            'password' => 'staffpass123',
+            'role' => 'admin',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('role');
+
+        // Kitchen registration works cleanly while ignoring any injected is_active flag
+        $registerResponse = $this->postJson('/api/register', [
+            'name' => 'Marco Villanueva',
+            'email' => 'Marco@Servio.Local',
+            'password' => 'staffpass123',
+            'role' => 'kitchen',
+            'is_active' => true,
+        ]);
+
+        $registerResponse->assertCreated()
+            ->assertJsonPath('status', 'pending_approval')
+            ->assertJsonPath('user.email', 'marco@servio.local')
+            ->assertJsonPath('user.role', 'kitchen')
+            ->assertJsonPath('user.is_active', false)
+            ->assertJsonPath('user.must_change_password', false)
+            ->assertJsonMissingPath('token');
+
+        // Duplicate email registration returns 422
+        $this->postJson('/api/register', [
+            'name' => 'Duplicate Marco',
+            'email' => 'marco@servio.local',
+            'password' => 'staffpass123',
+            'role' => 'hostess',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+
+        // Login blocked with 403 until manager activates the account
+        $this->postJson('/api/login', [
+            'email' => 'marco@servio.local',
+            'password' => 'staffpass123',
+        ])->assertForbidden();
+
+        // Manager activates account using real Bearer token (avoids persisting Sanctum::actingAs guard across requests)
+        $registeredId = $registerResponse->json('user.id');
+        $adminToken = $admin->createToken('test-admin')->plainTextToken;
+        $this->withToken($adminToken)
+            ->patchJson("/api/users/{$registeredId}/toggle-active")
+            ->assertOk()
+            ->assertJsonPath('is_active', true);
+
+        // Now staff member can sign in and receives a token restricted to their approved Kitchen role
+        $this->app['auth']->forgetGuards();
+        $loginResponse = $this->postJson('/api/login', [
+            'email' => 'marco@servio.local',
+            'password' => 'staffpass123',
+        ])->assertOk()
+            ->assertJsonPath('user.email', 'marco@servio.local')
+            ->assertJsonPath('user.role', 'kitchen');
+
+        $token = $loginResponse->json('token');
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/orders')->assertOk();
+        $this->withToken($token)->getJson('/api/users')->assertForbidden();
+        $this->withToken($token)->getJson('/api/dashboard')->assertForbidden();
+    }
+
+    public function test_first_run_setup_creates_initial_admin_and_locks_permanently(): void
+    {
+        $this->getJson('/api/setup/status')
+            ->assertOk()
+            ->assertJson(['needs_setup' => true]);
+
+        // Invalid fields return 422 while setup is still unlocked
+        $this->postJson('/api/setup/admin', [
+            'name' => 'A',
+            'email' => 'not-an-email',
+            'password' => '123',
+        ])->assertUnprocessable();
+
+        $setupResponse = $this->postJson('/api/setup/admin', [
+            'name' => 'Elena Reyes',
+            'email' => 'Owner@BistroManila.PH',
+            'password' => 'ownerpass123',
+        ]);
+
+        $setupResponse->assertCreated()
+            ->assertJsonStructure([
+                'token',
+                'token_type',
+                'user' => ['id', 'name', 'email', 'role', 'is_active', 'must_change_password'],
+            ])
+            ->assertJsonPath('user.email', 'owner@bistromanila.ph')
+            ->assertJsonPath('user.role', 'admin')
+            ->assertJsonPath('user.is_active', true)
+            ->assertJsonPath('user.must_change_password', false);
+
+        $token = $setupResponse->json('token');
+        $this->withToken($token)->getJson('/api/users')->assertOk();
+
+        // Status immediately flips and further setup requests are permanently rejected with 403
+        $this->getJson('/api/setup/status')
+            ->assertOk()
+            ->assertJson(['needs_setup' => false]);
+
+        $this->postJson('/api/setup/admin', [
+            'name' => 'Second Admin',
+            'email' => 'second@bistromanila.ph',
+            'password' => 'anotherpass123',
+        ])->assertForbidden();
+
+        $this->assertSame(1, User::query()->where('role', User::ROLE_ADMIN)->count());
     }
 
     public function test_unauthenticated_requests_are_blocked_on_protected_endpoints(): void
@@ -108,7 +224,8 @@ class AuthAndRoleAccessTest extends TestCase
     public function test_role_access_matrix_enforces_frontend_rbac(): void
     {
         $admin = User::factory()->admin()->create();
-        $waiter = User::factory()->waiter()->create();
+        $hostess = User::factory()->hostess()->create();
+        $cashier = User::factory()->cashier()->create();
         $kitchen = User::factory()->kitchen()->create();
 
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
@@ -126,14 +243,14 @@ class AuthAndRoleAccessTest extends TestCase
         $order = Order::query()->create([
             'order_ref' => 'ORD-1001',
             'table_id' => $table->id,
-            'user_id' => $waiter->id,
+            'user_id' => $hostess->id,
             'status' => Order::STATUS_PENDING,
             'payment_status' => Order::PAYMENT_UNPAID,
             'total' => 240.00,
         ]);
 
-        // Waiter cannot access admin-only endpoints
-        Sanctum::actingAs($waiter);
+        // Hostess cannot access admin endpoints OR counter payment endpoints
+        Sanctum::actingAs($hostess);
         $this->getJson('/api/users')->assertForbidden();
         $this->postJson('/api/categories', ['name' => 'Blocked'])->assertForbidden();
         $this->postJson('/api/menu-items', [
@@ -145,10 +262,28 @@ class AuthAndRoleAccessTest extends TestCase
         $this->getJson('/api/reports/daily')->assertForbidden();
         $this->getJson('/api/reports/sales')->assertForbidden();
         $this->getJson('/api/dashboard')->assertForbidden();
-        // Waiter CAN access tables, menu, and orders
+        $this->postJson("/api/orders/{$order->id}/pay", [
+            'payment_method' => 'cash',
+            'amount_paid' => 240,
+        ])->assertForbidden();
+        // Hostess CAN access tables, menu, and orders
         $this->getJson('/api/categories')->assertOk();
         $this->getJson('/api/menu-items')->assertOk();
         $this->getJson('/api/tables')->assertOk();
+
+        // Cashier can read tables for POS switcher, take orders & collect payment, but CANNOT manage tables or admin routes
+        Sanctum::actingAs($cashier);
+        $this->getJson('/api/users')->assertForbidden();
+        $this->getJson('/api/dashboard')->assertForbidden();
+        $this->patchJson("/api/tables/{$table->id}/occupy")->assertForbidden();
+        $this->patchJson("/api/tables/{$table->id}/release")->assertForbidden();
+        $this->postJson("/api/orders/{$order->id}/refund", ['reason' => 'Not admin'])->assertForbidden();
+        $this->getJson('/api/tables')->assertOk();
+        $this->getJson('/api/orders')->assertOk();
+        $this->postJson("/api/orders/{$order->id}/pay", [
+            'payment_method' => 'cash',
+            'amount_paid' => 240,
+        ])->assertOk();
 
         // Kitchen cannot access admin, tables, POS order creation, payment, cancel, dashboard, or reports
         Sanctum::actingAs($kitchen);
@@ -184,8 +319,8 @@ class AuthAndRoleAccessTest extends TestCase
 
     public function test_must_change_password_blocks_operational_routes_and_voluntary_change_requires_current_password(): void
     {
-        $staff = User::factory()->waiter()->mustChangePassword()->create([
-            'username' => 'temp_waiter',
+        $staff = User::factory()->hostess()->mustChangePassword()->create([
+            'email' => 'temp_hostess@servio.local',
             'password' => 'temp123',
         ]);
 
@@ -239,11 +374,11 @@ class AuthAndRoleAccessTest extends TestCase
 
     public function test_inactive_user_with_existing_token_is_blocked_on_all_authenticated_routes(): void
     {
-        $waiter = User::factory()->waiter()->create();
-        $token = $waiter->createToken('existing')->plainTextToken;
+        $hostess = User::factory()->hostess()->create();
+        $token = $hostess->createToken('existing')->plainTextToken;
 
         // Simulate deactivation without token revocation
-        $waiter->update(['is_active' => false]);
+        $hostess->update(['is_active' => false]);
 
         $this->withToken($token)->getJson('/api/me')->assertForbidden();
         $this->withToken($token)->getJson('/api/categories')->assertForbidden();
@@ -252,20 +387,20 @@ class AuthAndRoleAccessTest extends TestCase
 
     public function test_login_endpoint_is_rate_limited(): void
     {
-        User::factory()->waiter()->create([
-            'username' => 'throttled_user',
+        User::factory()->hostess()->create([
+            'email' => 'throttled@servio.local',
             'password' => 'correctpass',
         ]);
 
         for ($i = 0; $i < 10; $i++) {
             $this->postJson('/api/login', [
-                'username' => 'throttled_user',
+                'email' => 'throttled@servio.local',
                 'password' => 'wrongpass',
             ])->assertUnauthorized();
         }
 
         $this->postJson('/api/login', [
-            'username' => 'throttled_user',
+            'email' => 'throttled@servio.local',
             'password' => 'wrongpass',
         ])->assertTooManyRequests();
     }

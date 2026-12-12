@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\MenuItem\StoreMenuItemRequest;
 use App\Http\Requests\MenuItem\UpdateMenuItemAvailabilityRequest;
 use App\Http\Requests\MenuItem\UpdateMenuItemRequest;
+use App\Http\Requests\MenuItem\UpdateMenuItemStockRequest;
 use App\Models\Category;
 use App\Models\MenuItem;
 use Illuminate\Database\QueryException;
@@ -46,6 +47,10 @@ class MenuItemController extends Controller
         $data['is_available'] = array_key_exists('is_available', $data)
             ? (bool) $data['is_available']
             : true;
+        if (array_key_exists('daily_stock', $data) && $data['daily_stock'] !== null && (int) $data['daily_stock'] <= 0) {
+            $data['is_available'] = false;
+        }
+        $data['low_stock_threshold'] = (int) ($data['low_stock_threshold'] ?? 5);
         $data['is_popular'] = array_key_exists('is_popular', $data)
             ? (bool) $data['is_popular']
             : false;
@@ -69,6 +74,9 @@ class MenuItemController extends Controller
     public function update(UpdateMenuItemRequest $request, MenuItem $menuItem): JsonResponse
     {
         $data = $request->validated();
+        if (array_key_exists('daily_stock', $data) && $data['daily_stock'] !== null && (int) $data['daily_stock'] <= 0) {
+            $data['is_available'] = false;
+        }
         $removeImage = (bool) ($data['remove_image'] ?? false);
         unset($data['remove_image']);
 
@@ -139,6 +147,32 @@ class MenuItemController extends Controller
         $menuItem->update([
             'is_available' => $nextAvailable,
         ]);
+
+        return response()->json($menuItem->fresh('category'));
+    }
+
+    public function updateStock(UpdateMenuItemStockRequest $request, MenuItem $menuItem): JsonResponse
+    {
+        $data = $request->validated();
+        $stock = $data['daily_stock'] !== null ? (int) $data['daily_stock'] : null;
+
+        $updates = [
+            'daily_stock' => $stock,
+        ];
+
+        if (array_key_exists('low_stock_threshold', $data)) {
+            $updates['low_stock_threshold'] = (int) $data['low_stock_threshold'];
+        }
+
+        if ($stock !== null && $stock <= 0) {
+            $updates['is_available'] = false;
+        } elseif ($request->has('is_available')) {
+            $updates['is_available'] = $request->boolean('is_available');
+        } elseif (! $menuItem->is_available && ($stock === null || $stock > 0)) {
+            $updates['is_available'] = true;
+        }
+
+        $menuItem->update($updates);
 
         return response()->json($menuItem->fresh('category'));
     }

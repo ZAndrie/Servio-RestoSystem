@@ -36,15 +36,15 @@ class MenuAndUserCrudTest extends TestCase
 
         // Creating a staff member defaults is_active=true and must_change_password=true
         $createResponse = $this->postJson('/api/users', [
-            'name' => 'New Waiter',
-            'username' => 'waiter_new',
+            'name' => 'New Hostess',
+            'email' => 'hostess_new@servio.local',
             'password' => 'temp1234',
-            'role' => 'waiter',
+            'role' => 'hostess',
         ]);
 
         $createResponse->assertCreated()
-            ->assertJsonPath('username', 'waiter_new')
-            ->assertJsonPath('role', 'waiter')
+            ->assertJsonPath('email', 'hostess_new@servio.local')
+            ->assertJsonPath('role', 'hostess')
             ->assertJsonPath('is_active', true)
             ->assertJsonPath('must_change_password', true)
             ->assertJsonMissingPath('password');
@@ -172,13 +172,13 @@ class MenuAndUserCrudTest extends TestCase
     public function test_admin_update_prevents_self_role_demotion_and_revokes_tokens_on_role_or_password_change(): void
     {
         $admin = User::factory()->admin()->create();
-        $staff = User::factory()->waiter()->create(['must_change_password' => false]);
+        $staff = User::factory()->cashier()->create(['must_change_password' => false]);
         $staff->createToken('staff-session');
 
         Sanctum::actingAs($admin);
 
         // Admin cannot demote their own role
-        $this->putJson("/api/users/{$admin->id}", ['role' => 'waiter'])
+        $this->putJson("/api/users/{$admin->id}", ['role' => 'cashier'])
             ->assertUnprocessable();
         $this->assertSame(User::ROLE_ADMIN, $admin->fresh()->role);
 
@@ -272,5 +272,81 @@ class MenuAndUserCrudTest extends TestCase
 
         $this->deleteJson("/api/menu-items/{$itemId}")->assertStatus(409);
         Storage::disk('public')->assertExists(substr($rawPath, strlen('/storage/')));
+    }
+
+    public function test_admin_can_crud_tables_while_non_admins_are_blocked_and_order_history_is_protected(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $hostess = User::factory()->hostess()->create();
+        $cashier = User::factory()->cashier()->create();
+        $kitchen = User::factory()->kitchen()->create();
+
+        // Non-admin staff cannot create, edit, or delete dining tables
+        foreach ([$hostess, $cashier, $kitchen] as $staff) {
+            Sanctum::actingAs($staff);
+            $this->postJson('/api/tables', ['table_number' => 'T-11', 'capacity' => 4])->assertForbidden();
+        }
+
+        Sanctum::actingAs($admin);
+
+        // Create new table
+        $createRes = $this->postJson('/api/tables', [
+            'table_number' => '  T-11 ',
+            'capacity' => 6,
+        ])->assertCreated()
+            ->assertJsonPath('table_number', 'T-11')
+            ->assertJsonPath('capacity', 6)
+            ->assertJsonPath('status', 'available');
+
+        $tableId = $createRes->json('id');
+
+        // Duplicate table number & out-of-range capacity return 422
+        $this->postJson('/api/tables', ['table_number' => 'T-11', 'capacity' => 4])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('table_number');
+        $this->postJson('/api/tables', ['table_number' => 'T-12', 'capacity' => 25])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('capacity');
+
+        // Update table label & seat count
+        $this->putJson("/api/tables/{$tableId}", [
+            'table_number' => 'VIP-1',
+            'capacity' => 8,
+        ])->assertOk()
+            ->assertJsonPath('table_number', 'VIP-1')
+            ->assertJsonPath('capacity', 8);
+
+        // Non-admin also blocked from updating or deleting
+        Sanctum::actingAs($hostess);
+        $this->putJson("/api/tables/{$tableId}", ['capacity' => 4])->assertForbidden();
+        $this->deleteJson("/api/tables/{$tableId}")->assertForbidden();
+
+        // Admin can delete unused available table cleanly
+        Sanctum::actingAs($admin);
+        $this->deleteJson("/api/tables/{$tableId}")->assertOk();
+        $this->assertDatabaseMissing('tables', ['id' => $tableId]);
+
+        // Occupied or historical-order tables are protected with 409
+        $occupiedTable = Table::query()->create([
+            'table_number' => 'T-50',
+            'capacity' => 4,
+            'status' => Table::STATUS_OCCUPIED,
+        ]);
+        $this->deleteJson("/api/tables/{$occupiedTable->id}")->assertStatus(409);
+
+        $usedTable = Table::query()->create([
+            'table_number' => 'T-51',
+            'capacity' => 4,
+            'status' => Table::STATUS_AVAILABLE,
+        ]);
+        Order::query()->create([
+            'order_ref' => 'ORD-5100',
+            'table_id' => $usedTable->id,
+            'user_id' => $admin->id,
+            'status' => Order::STATUS_PAID,
+            'payment_status' => Order::PAYMENT_PAID,
+            'total' => 200.00,
+        ]);
+        $this->deleteJson("/api/tables/{$usedTable->id}")->assertStatus(409);
     }
 }

@@ -20,7 +20,7 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
 
     public function test_kitchen_role_only_sees_paid_active_tickets_with_financials_stripped(): void
     {
-        $waiter = User::factory()->waiter()->create(['name' => 'Ana Reyes']);
+        $hostess = User::factory()->hostess()->create(['name' => 'Ana Reyes']);
         $kitchen = User::factory()->kitchen()->create(['name' => 'Ramon Cruz']);
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
         $dish = MenuItem::query()->create([
@@ -39,7 +39,7 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
         $unpaidOrder = Order::query()->create([
             'order_ref' => 'ORD-2001',
             'table_id' => $table->id,
-            'user_id' => $waiter->id,
+            'user_id' => $hostess->id,
             'status' => Order::STATUS_PENDING,
             'payment_status' => Order::PAYMENT_UNPAID,
             'subtotal' => 345.00,
@@ -50,7 +50,7 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
         $paidPending = Order::query()->create([
             'order_ref' => 'ORD-2002',
             'table_id' => $table->id,
-            'user_id' => $waiter->id,
+            'user_id' => $hostess->id,
             'status' => Order::STATUS_PENDING,
             'payment_status' => Order::PAYMENT_PAID,
             'subtotal' => 345.00,
@@ -72,7 +72,7 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
         Order::query()->create([
             'order_ref' => 'ORD-2003',
             'table_id' => $table->id,
-            'user_id' => $waiter->id,
+            'user_id' => $hostess->id,
             'status' => Order::STATUS_SERVED,
             'payment_status' => Order::PAYMENT_PAID,
             'subtotal' => 345.00,
@@ -119,7 +119,7 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
     public function test_date_range_sales_reporting_returns_manila_daily_breakdown_and_validates_bounds(): void
     {
         $admin = User::factory()->admin()->create();
-        $waiter = User::factory()->waiter()->create();
+        $hostess = User::factory()->hostess()->create();
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
         $dish = MenuItem::query()->create([
             'category_id' => $category->id,
@@ -136,7 +136,7 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
         $order1 = Order::query()->create([
             'order_ref' => 'ORD-2101',
             'order_type' => Order::TYPE_TAKEOUT,
-            'user_id' => $waiter->id,
+            'user_id' => $hostess->id,
             'status' => Order::STATUS_PAID,
             'payment_status' => Order::PAYMENT_PAID,
             'subtotal' => 235.00,
@@ -157,7 +157,7 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
         $order2 = Order::query()->create([
             'order_ref' => 'ORD-2102',
             'order_type' => Order::TYPE_TAKEOUT,
-            'user_id' => $waiter->id,
+            'user_id' => $hostess->id,
             'status' => Order::STATUS_PAID,
             'payment_status' => Order::PAYMENT_PAID,
             'subtotal' => 470.00,
@@ -190,7 +190,7 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
         Order::query()->create([
             'order_ref' => 'ORD-2103',
             'order_type' => Order::TYPE_TAKEOUT,
-            'user_id' => $waiter->id,
+            'user_id' => $hostess->id,
             'status' => Order::STATUS_PAID,
             'payment_status' => Order::PAYMENT_PAID,
             'subtotal' => 999.00,
@@ -232,8 +232,8 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
 
     public function test_idempotency_key_deduplicates_order_creation_and_pay_persists_change_amount(): void
     {
-        $waiter1 = User::factory()->waiter()->create();
-        $waiter2 = User::factory()->waiter()->create();
+        $cashier1 = User::factory()->cashier()->create();
+        $cashier2 = User::factory()->cashier()->create();
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
         $dish = MenuItem::query()->create([
             'category_id' => $category->id,
@@ -248,7 +248,7 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
             'items' => [['menu_item_id' => $dish->id, 'quantity' => 2]],
         ];
 
-        Sanctum::actingAs($waiter1);
+        Sanctum::actingAs($cashier1);
 
         // First call creates order (201, X-Idempotent-Replay: false)
         $first = $this->withHeader('Idempotency-Key', 'tablet-1-order-abc')
@@ -269,14 +269,14 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
         $this->assertSame($orderId, $replay->json('id'));
 
         // Different user with same key is isolated and creates their own order
-        Sanctum::actingAs($waiter2);
+        Sanctum::actingAs($cashier2);
         $this->withHeader('Idempotency-Key', 'tablet-1-order-abc')
             ->postJson('/api/orders', $payload)
             ->assertCreated();
         $this->assertSame(2, Order::query()->count());
 
         // Paying persists change_amount physically in the orders table (PDF Section 6 parity)
-        Sanctum::actingAs($waiter1);
+        Sanctum::actingAs($cashier1);
         $this->postJson("/api/orders/{$orderId}/pay", [
             'payment_method' => Order::PAYMENT_CASH,
             'amount_paid' => 500.00,

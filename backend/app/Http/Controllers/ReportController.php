@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Report\DailyReportRequest;
+use App\Services\ReportInsightsService;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Table;
@@ -41,7 +42,7 @@ class ReportController extends Controller
         $paidOrders = Order::query()
             ->with([
                 'table',
-                'user:id,name,username',
+                'user:id,name,email,role',
                 'items.menuItem',
                 'payments',
             ])
@@ -286,7 +287,7 @@ class ReportController extends Controller
         $recentOrders = Order::query()
             ->with([
                 'table',
-                'user:id,name,username,role',
+                'user:id,name,email,role',
             ])
             ->latest('created_at')
             ->limit(10)
@@ -307,5 +308,41 @@ class ReportController extends Controller
             ],
             'recent_orders' => $recentOrders,
         ]);
+    }
+
+    public function insights(DailyReportRequest $request, ReportInsightsService $insightsService): JsonResponse
+    {
+        $timezone = (string) config('app.timezone', 'Asia/Manila');
+        $validated = $request->validated();
+
+        if (! empty($validated['start_date']) && ! empty($validated['end_date'])) {
+            $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $validated['start_date'], $timezone)->startOfDay();
+            $end = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $validated['end_date'], $timezone)->endOfDay();
+        } else {
+            $date = $validated['date'] ?? \Illuminate\Support\Carbon::now($timezone)->toDateString();
+            $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $date, $timezone)->startOfDay();
+            $end = $start->copy()->endOfDay();
+        }
+
+        return response()->json($insightsService->buildInsights($start, $end, $timezone));
+    }
+
+    public function audit(DailyReportRequest $request, ReportInsightsService $insightsService): JsonResponse
+    {
+        $timezone = (string) config('app.timezone', 'Asia/Manila');
+        $validated = $request->validated();
+
+        if (! empty($validated['start_date']) && ! empty($validated['end_date'])) {
+            $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $validated['start_date'], $timezone)->startOfDay();
+            $end = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $validated['end_date'], $timezone)->endOfDay();
+        } else {
+            $date = $validated['date'] ?? \Illuminate\Support\Carbon::now($timezone)->toDateString();
+            $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $date, $timezone)->startOfDay();
+            $end = $start->copy()->endOfDay();
+        }
+
+        $type = (string) $request->query('type', 'all');
+
+        return response()->json($insightsService->buildAudit($start, $end, $type));
     }
 }

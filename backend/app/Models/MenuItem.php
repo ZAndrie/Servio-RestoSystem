@@ -23,6 +23,8 @@ class MenuItem extends Model
         'price',
         'is_available',
         'is_popular',
+        'daily_stock',
+        'low_stock_threshold',
         'image',
         'artwork',
     ];
@@ -36,6 +38,8 @@ class MenuItem extends Model
             'price' => 'decimal:2',
             'is_available' => 'boolean',
             'is_popular' => 'boolean',
+            'daily_stock' => 'integer',
+            'low_stock_threshold' => 'integer',
         ];
     }
 

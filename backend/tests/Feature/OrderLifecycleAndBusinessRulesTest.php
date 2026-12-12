@@ -17,7 +17,8 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
 
     public function test_pay_first_dine_after_lifecycle_price_snapshot_extra_food_and_table_release(): void
     {
-        $waiter = User::factory()->waiter()->create(['name' => 'Ana Reyes']);
+        $hostess = User::factory()->hostess()->create(['name' => 'Ana Reyes']);
+        $cashier = User::factory()->cashier()->create(['name' => 'Paolo Mendoza']);
         $kitchen = User::factory()->kitchen()->create(['name' => 'Ramon Cruz']);
         $admin = User::factory()->admin()->create(['name' => 'Maria Santos']);
 
@@ -40,8 +41,8 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
             'status' => Table::STATUS_AVAILABLE,
         ]);
 
-        // 1. Waiter creates unpaid order (forged frontend total=1.00 is ignored; server computes 345 + 75 = 420.00)
-        Sanctum::actingAs($waiter);
+        // 1. Hostess creates unpaid order (forged frontend total=1.00 is ignored; server computes 345 + 75 = 420.00)
+        Sanctum::actingAs($hostess);
         $createResponse = $this->postJson('/api/orders', [
             'table_id' => $table->id,
             'total' => 1.00,
@@ -84,9 +85,9 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
         $this->patchJson("/api/orders/{$orderId}/status", ['status' => 'preparing'])
             ->assertUnprocessable();
 
-        // 4. Waiter collects upfront Cash payment (500.00 -> change 5.00).
+        // 4. Cashier collects upfront Cash payment (500.00 -> change 5.00).
         // Order becomes payment_status='paid' while status stays 'pending' and table stays 'occupied'!
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($cashier);
         $payResponse = $this->postJson("/api/orders/{$orderId}/pay", [
             'payment_method' => 'cash',
             'amount_paid' => 500.00,
@@ -120,12 +121,12 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'ready');
 
-        // 6. Waiter cannot release table while paid kitchen order is still unserved (without force)
-        Sanctum::actingAs($waiter);
+        // 6. Hostess cannot release table while paid kitchen order is still unserved (without force)
+        Sanctum::actingAs($hostess);
         $this->patchJson("/api/tables/{$table->id}/release")
             ->assertUnprocessable();
 
-        // Waiter serves order to table
+        // Hostess serves order to table
         $this->patchJson("/api/orders/{$orderId}/status", ['status' => 'served'])
             ->assertOk()
             ->assertJsonPath('status', 'served');
@@ -139,7 +140,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
             ->assertJsonPath('items.0.unit_price', '345.00');
 
         // 8. Guests request Extra Food on occupied table (allow_occupied=true) -> separate unpaid add-on ticket
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($hostess);
         $addonResponse = $this->postJson('/api/orders', [
             'table_id' => $table->id,
             'allow_occupied' => true,
@@ -150,7 +151,8 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
             ->assertJsonPath('total', '75.00');
         $addonId = $addonResponse->json('id');
 
-        // Pay add-on with exact GCash amount, cook, and serve
+        // Cashier pays add-on with exact GCash amount, then kitchen cooks and hostess serves
+        Sanctum::actingAs($cashier);
         $this->postJson("/api/orders/{$addonId}/pay", [
             'payment_method' => 'gcash',
             'amount_paid' => 75.00,
@@ -161,7 +163,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
         $this->patchJson("/api/orders/{$addonId}/status", ['status' => 'preparing'])->assertOk();
         $this->patchJson("/api/orders/{$addonId}/status", ['status' => 'ready'])->assertOk();
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($hostess);
         $this->patchJson("/api/orders/{$addonId}/status", ['status' => 'served'])->assertOk();
 
         // 9. Guests finish dining -> Clear Table archives both paid orders to status='paid' & frees table
@@ -178,7 +180,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
 
     public function test_sold_out_items_and_occupied_tables_without_flag_are_rejected(): void
     {
-        $waiter = User::factory()->waiter()->create();
+        $hostess = User::factory()->hostess()->create();
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
 
         $availableItem = MenuItem::query()->create([
@@ -197,7 +199,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
         $availableTable = Table::query()->create(['table_number' => 'T-02', 'capacity' => 2, 'status' => Table::STATUS_AVAILABLE]);
         $occupiedTable = Table::query()->create(['table_number' => 'T-03', 'capacity' => 4, 'status' => Table::STATUS_OCCUPIED]);
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($hostess);
 
         // Sold out item rejected, table remains available
         $this->postJson('/api/orders', [
@@ -221,7 +223,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
 
     public function test_cancellation_releases_table_only_when_no_other_active_orders_remain(): void
     {
-        $waiter = User::factory()->waiter()->create();
+        $cashier = User::factory()->cashier()->create();
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
         $item = MenuItem::query()->create([
             'category_id' => $category->id,
@@ -231,7 +233,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
         ]);
         $table = Table::query()->create(['table_number' => 'T-05', 'capacity' => 6, 'status' => Table::STATUS_AVAILABLE]);
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($cashier);
 
         // Create and pay Order 1
         $order1Id = $this->postJson('/api/orders', [
@@ -278,20 +280,20 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
 
     public function test_invalid_status_jumps_backward_moves_wrong_roles_and_payment_validations(): void
     {
-        $waiter = User::factory()->waiter()->create();
+        $cashier = User::factory()->cashier()->create();
         $kitchen = User::factory()->kitchen()->create();
         $table = Table::query()->create(['table_number' => 'T-06', 'capacity' => 4, 'status' => Table::STATUS_OCCUPIED]);
 
         $order = Order::query()->create([
             'order_ref' => 'ORD-1050',
             'table_id' => $table->id,
-            'user_id' => $waiter->id,
+            'user_id' => $cashier->id,
             'status' => Order::STATUS_PENDING,
             'payment_status' => Order::PAYMENT_UNPAID,
             'total' => 300.00,
         ]);
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($cashier);
 
         // Underpayment rejected
         $this->postJson("/api/orders/{$order->id}/pay", [
@@ -321,7 +323,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
             'amount_paid' => 300.00,
         ])->assertUnprocessable();
 
-        // Waiter cannot move pending -> preparing (403)
+        // Cashier cannot move pending -> preparing (403)
         $this->patchJson("/api/orders/{$order->id}/status", ['status' => 'preparing'])
             ->assertForbidden();
 
@@ -331,7 +333,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
             ->assertUnprocessable();
 
         // Invalid jump: pending -> paid (422)
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($cashier);
         $this->patchJson("/api/orders/{$order->id}/status", ['status' => 'paid'])
             ->assertUnprocessable();
 
@@ -353,7 +355,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
 
     public function test_add_items_is_allowed_on_unpaid_orders_but_blocked_on_paid_orders(): void
     {
-        $waiter = User::factory()->waiter()->create();
+        $cashier = User::factory()->cashier()->create();
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
         $dish = MenuItem::query()->create([
             'category_id' => $category->id,
@@ -369,7 +371,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
         ]);
         $table = Table::query()->create(['table_number' => 'T-07', 'capacity' => 4, 'status' => Table::STATUS_AVAILABLE]);
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($cashier);
 
         $orderId = $this->postJson('/api/orders', [
             'table_id' => $table->id,
@@ -401,7 +403,8 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
 
     public function test_status_transition_to_paid_syncs_table_occupancy_and_validates_occupy_and_force_release(): void
     {
-        $waiter = User::factory()->waiter()->create();
+        $hostess = User::factory()->hostess()->create();
+        $cashier = User::factory()->cashier()->create();
         $admin = User::factory()->admin()->create();
         $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
         $dish = MenuItem::query()->create([
@@ -413,7 +416,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
         $table1 = Table::query()->create(['table_number' => 'T-08', 'capacity' => 4, 'status' => Table::STATUS_AVAILABLE]);
         $table2 = Table::query()->create(['table_number' => 'T-09', 'capacity' => 4, 'status' => Table::STATUS_AVAILABLE]);
 
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($hostess);
 
         // Quantity > 999 rejected
         $this->postJson('/api/orders', [
@@ -422,7 +425,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
         ])->assertUnprocessable()
             ->assertJsonValidationErrors('items.0.quantity');
 
-        // Create & pay Order 1 on table1
+        // Create & occupy Order 1 on table1
         $order1 = $this->postJson('/api/orders', [
             'table_id' => $table1->id,
             'items' => [['menu_item_id' => $dish->id, 'quantity' => 1]],
@@ -444,7 +447,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('active_order_ref', $order1Ref);
 
-        // Waiter cannot force-release table with unpaid order (403)
+        // Hostess cannot force-release table with unpaid order (403)
         $this->patchJson("/api/tables/{$table1->id}/release", ['force' => true])
             ->assertForbidden();
 
@@ -465,7 +468,7 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
             ->assertJsonValidationErrors('order_id');
 
         // Direct PATCH /orders/{id}/status served -> paid frees table automatically when no active orders remain
-        Sanctum::actingAs($waiter);
+        Sanctum::actingAs($cashier);
         $order2Id = $this->postJson('/api/orders', [
             'table_id' => $table1->id,
             'items' => [['menu_item_id' => $dish->id, 'quantity' => 1]],
