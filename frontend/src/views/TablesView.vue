@@ -15,20 +15,35 @@
         </p>
       </div>
 
-      <!-- Quiet Hairline Floor Summary -->
-      <div class="inline-flex items-center rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] divide-x divide-[var(--color-line)] shrink-0">
-        <div class="px-4 py-2.5 flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-[var(--color-leaf)]" aria-hidden="true" />
-          <span class="text-sm sm:text-base font-semibold tabular-nums text-[var(--color-ink)]">
-            {{ availableCount }} Open
-          </span>
+      <!-- Quiet Hairline Floor Summary + Takeout Shortcut -->
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <div class="inline-flex items-center rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] divide-x divide-[var(--color-line)]">
+          <div class="px-4 py-2.5 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[var(--color-line-strong)]" aria-hidden="true" />
+            <span class="text-sm sm:text-base font-semibold tabular-nums text-[var(--color-ink)]">
+              {{ availableCount }} Open
+            </span>
+          </div>
+          <div class="px-4 py-2.5 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
+            <span class="text-sm sm:text-base font-semibold tabular-nums text-[var(--color-ink)]">
+              {{ occupiedCount }} Occupied
+            </span>
+          </div>
         </div>
-        <div class="px-4 py-2.5 flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-[var(--color-pot)]" aria-hidden="true" />
-          <span class="text-sm sm:text-base font-semibold tabular-nums text-[var(--color-ink)]">
-            {{ occupiedCount }} Occupied
-          </span>
-        </div>
+
+        <BaseButton variant="outline" size="md" icon="cart" @click="startTakeout">
+          New Takeout
+        </BaseButton>
+        <BaseButton
+          v-if="authStore.isAdmin"
+          variant="primary"
+          size="md"
+          icon="plus"
+          @click="openTableEditor()"
+        >
+          Add Table
+        </BaseButton>
       </div>
     </header>
 
@@ -109,118 +124,276 @@
       aria-label="Dining room floor plan"
       class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
     >
-      <button
+      <article
         v-for="entry in filteredTables"
         :key="entry.table.id"
-        type="button"
-        class="group text-left rounded-[var(--radius-card)] border p-5 flex flex-col justify-between gap-4 transition-ui active:translate-y-px cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+        class="group rounded-[var(--radius-card)] border p-5 flex flex-col justify-between gap-4 transition-ui"
         :class="tableCardClasses(entry)"
-        @click="handleTableTap(entry)"
       >
-        <!-- Top: Table Name + Quiet Status (Badge only shown for active/occupied tables) -->
-        <div class="flex items-start justify-between gap-2 w-full">
-          <div class="shrink-0">
-            <h2 class="font-display text-[1.1875rem] font-bold text-[var(--color-ink)] whitespace-nowrap">
-              {{ friendlyTableName(entry.table.table_number) }}
-            </h2>
-            <p class="text-sm text-[var(--color-muted)]">
-              {{ entry.isOccupied ? `${entry.table.capacity} seats` : `${entry.table.capacity} seats · Open` }}
-            </p>
-          </div>
+        <button
+          type="button"
+          class="flex-1 flex flex-col justify-between gap-4 text-left w-full cursor-pointer active:translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)] rounded-[6px]"
+          @click="handleTableTap(entry)"
+        >
+          <!-- Top: Table Name + Consistent Status Pill -->
+          <div class="flex items-start justify-between gap-2 w-full">
+            <div class="shrink-0">
+              <h2 class="font-display text-[1.1875rem] font-bold text-[var(--color-ink)] whitespace-nowrap">
+                {{ friendlyTableName(entry.table.table_number) }}
+              </h2>
+              <p class="text-sm text-[var(--color-muted)]">
+                {{ entry.table.capacity }} seats
+              </p>
+            </div>
 
-          <span
-            v-if="entry.isOccupied"
-            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-semibold border whitespace-nowrap shrink-0"
-            :class="tableBadgeClasses(entry)"
-          >
-            <BaseIcon :name="tableBadgeIcon(entry)" :size="14" custom-class="optical-dot" />
-            <span>{{ tableBadgeText(entry) }}</span>
-          </span>
-        </div>
-
-        <!-- Center: Quiet Tabletop & Chairs Outline -->
-        <div class="py-2 flex items-center justify-center" aria-hidden="true">
-          <!-- 2-Seat Table -->
-          <div v-if="entry.table.capacity <= 2" class="flex items-center gap-2.5">
-            <span class="w-2 h-8 rounded-[2px]" :class="chairColor(entry)" />
-            <div
-              class="w-20 h-20 rounded-full border-2 flex flex-col items-center justify-center"
-              :class="tabletopClasses(entry)"
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-semibold border whitespace-nowrap shrink-0"
+              :class="tableBadgeClasses(entry)"
             >
-              <span class="text-base font-bold tabular-nums">{{ entry.table.table_number }}</span>
-            </div>
-            <span class="w-2 h-8 rounded-[2px]" :class="chairColor(entry)" />
+              <BaseIcon :name="tableBadgeIcon(entry)" :size="14" custom-class="optical-dot" />
+              <span>{{ tableBadgeText(entry) }}</span>
+            </span>
           </div>
 
-          <!-- 4-Seat Square Table -->
-          <div v-else-if="entry.table.capacity <= 4" class="flex flex-col items-center gap-1.5">
-            <div class="flex items-center gap-4">
-              <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
-              <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
+          <!-- Center: Quiet Tabletop & Chairs Outline -->
+          <div class="py-2 flex items-center justify-center w-full" aria-hidden="true">
+            <!-- 2-Seat Table -->
+            <div v-if="entry.table.capacity <= 2" class="flex items-center gap-2.5">
+              <span class="w-2 h-8 rounded-[2px]" :class="chairColor(entry)" />
+              <div
+                class="w-20 h-20 rounded-full border-2 flex flex-col items-center justify-center"
+                :class="tabletopClasses(entry)"
+              >
+                <span class="text-base font-bold tabular-nums">{{ entry.table.table_number }}</span>
+              </div>
+              <span class="w-2 h-8 rounded-[2px]" :class="chairColor(entry)" />
             </div>
-            <div
-              class="w-28 h-16 rounded-[var(--radius-input)] border-2 flex flex-col items-center justify-center"
-              :class="tabletopClasses(entry)"
-            >
-              <span class="text-base font-bold tabular-nums">{{ entry.table.table_number }}</span>
+
+            <!-- 4-Seat Square Table -->
+            <div v-else-if="entry.table.capacity <= 4" class="flex flex-col items-center gap-1.5">
+              <div class="flex items-center gap-4">
+                <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
+                <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
+              </div>
+              <div
+                class="w-28 h-16 rounded-[var(--radius-input)] border-2 flex flex-col items-center justify-center"
+                :class="tabletopClasses(entry)"
+              >
+                <span class="text-base font-bold tabular-nums">{{ entry.table.table_number }}</span>
+              </div>
+              <div class="flex items-center gap-4">
+                <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
+                <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
+              </div>
             </div>
-            <div class="flex items-center gap-4">
-              <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
-              <span class="w-7 h-2 rounded-[2px]" :class="chairColor(entry)" />
+
+            <!-- 6- or 8-Seat Family Table -->
+            <div v-else class="flex flex-col items-center gap-1.5">
+              <div class="flex items-center gap-2.5">
+                <span
+                  v-for="c in Math.ceil(entry.table.capacity / 2)"
+                  :key="`top-${c}`"
+                  class="w-6 h-2 rounded-[2px]"
+                  :class="chairColor(entry)"
+                />
+              </div>
+              <div
+                class="w-36 h-16 rounded-[var(--radius-input)] border-2 flex flex-col items-center justify-center"
+                :class="tabletopClasses(entry)"
+              >
+                <span class="text-base font-bold tabular-nums">{{ entry.table.table_number }}</span>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <span
+                  v-for="c in Math.floor(entry.table.capacity / 2)"
+                  :key="`bot-${c}`"
+                  class="w-6 h-2 rounded-[2px]"
+                  :class="chairColor(entry)"
+                />
+              </div>
             </div>
           </div>
+        </button>
 
-          <!-- 6- or 8-Seat Family Table -->
-          <div v-else class="flex flex-col items-center gap-1.5">
-            <div class="flex items-center gap-2.5">
-              <span
-                v-for="c in Math.ceil(entry.table.capacity / 2)"
-                :key="`top-${c}`"
-                class="w-6 h-2 rounded-[2px]"
-                :class="chairColor(entry)"
-              />
-            </div>
-            <div
-              class="w-36 h-16 rounded-[var(--radius-input)] border-2 flex flex-col items-center justify-center"
-              :class="tabletopClasses(entry)"
-            >
-              <span class="text-base font-bold tabular-nums">{{ entry.table.table_number }}</span>
-            </div>
-            <div class="flex items-center gap-2.5">
-              <span
-                v-for="c in Math.floor(entry.table.capacity / 2)"
-                :key="`bot-${c}`"
-                class="w-6 h-2 rounded-[2px]"
-                :class="chairColor(entry)"
-              />
-            </div>
-          </div>
-        </div>
-
-        <!-- Bottom: Clear Action Prompt or Live Bill Info -->
+        <!-- Bottom: Clear Action Prompt / Live Bill Info + Admin Edit Control -->
         <div class="pt-3 border-t border-[var(--color-line)]/80 w-full flex items-center justify-between gap-2">
-          <template v-if="entry.order">
-            <div class="min-w-0">
-              <p class="text-sm font-semibold text-[var(--color-ink)] truncate">
-                {{ friendlyOrderStatus(entry.order) }}
-              </p>
-              <p class="text-sm text-[var(--color-muted)] tabular-nums">
-                {{ entry.order.items.reduce((s, i) => s + i.quantity, 0) }} items · {{ formatCurrency(entry.order.total) }}
-              </p>
-            </div>
-            <span class="text-sm font-bold text-[var(--color-accent)] shrink-0">
-              {{ entry.order.payment_status === 'unpaid' ? 'Pay now →' : 'Manage →' }}
-            </span>
-          </template>
+          <button
+            type="button"
+            class="flex-1 min-w-0 flex items-center justify-between gap-2 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--color-accent)] rounded-[6px]"
+            @click="handleTableTap(entry)"
+          >
+            <template v-if="entry.order">
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-[var(--color-ink)] truncate">
+                  {{ friendlyOrderStatus(entry.order) }}
+                </p>
+                <p class="text-sm text-[var(--color-muted)] tabular-nums truncate">
+                  {{ entry.order.items.reduce((s, i) => s + i.quantity, 0) }} items · {{ formatCurrency(entry.order.total) }} · {{ formatElapsedClock(entry.order.paid_at || entry.order.created_at, now) }}
+                </p>
+              </div>
+              <span class="text-sm font-bold text-[var(--color-accent)] shrink-0">
+                {{
+                  entry.order.payment_status === 'unpaid'
+                    ? (authStore.canCollectPayment ? 'Pay now →' : 'View bill →')
+                    : 'Manage →'
+                }}
+              </span>
+            </template>
 
-          <template v-else>
-            <span class="text-base font-semibold text-[var(--color-accent)] group-hover:translate-x-0.5 transition-ui">
-              Seat &amp; Order →
-            </span>
-          </template>
+            <template v-else>
+              <span class="text-base font-semibold text-[var(--color-accent)] group-hover:translate-x-0.5 transition-ui">
+                Seat &amp; Order →
+              </span>
+            </template>
+          </button>
+
+          <button
+            v-if="authStore.isAdmin"
+            type="button"
+            class="min-h-[32px] px-2.5 rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-bg)] hover:border-[var(--color-line-strong)] hover:bg-[var(--color-surface-alt)] text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-ui cursor-pointer shrink-0"
+            :aria-label="`Edit ${friendlyTableName(entry.table.table_number)}`"
+            @click="openTableEditor(entry.table)"
+          >
+            Edit
+          </button>
         </div>
-      </button>
+      </article>
     </section>
+
+    <!-- Admin Add / Edit Table Modal -->
+    <BaseDialog
+      v-model="isTableModalOpen"
+      :title="tableForm.id ? `Edit ${friendlyTableName(tableForm.originalNumber)}` : 'Add new table'"
+      subtitle="Configure the table label and seat count shown on the floor plan."
+      max-width="sm"
+    >
+      <form id="table-editor-form" novalidate class="space-y-4" @submit.prevent="saveTable">
+        <div
+          v-if="tableErrors.server"
+          role="alert"
+          class="px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/45 text-sm font-semibold text-[var(--color-berry-ink)]"
+        >
+          {{ tableErrors.server }}
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="table-number-input" class="block text-sm font-semibold text-[var(--color-ink)]">
+            Table label
+          </label>
+          <input
+            id="table-number-input"
+            v-model="tableForm.table_number"
+            type="text"
+            maxlength="10"
+            required
+            placeholder="e.g. T-11 or VIP-1"
+            :aria-invalid="Boolean(tableErrors.table_number)"
+            :aria-describedby="tableErrors.table_number ? 'table-number-error' : undefined"
+            class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            :class="tableErrors.table_number ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+            @input="tableErrors.table_number = ''; tableErrors.server = ''"
+          />
+          <p class="text-xs text-[var(--color-muted)]">
+            Short label shown inside the floor circle/table (max 10 characters).
+          </p>
+          <p
+            v-if="tableErrors.table_number"
+            id="table-number-error"
+            role="alert"
+            class="text-sm font-semibold text-[var(--color-berry-ink)]"
+          >
+            {{ tableErrors.table_number }}
+          </p>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="table-capacity-input" class="block text-sm font-semibold text-[var(--color-ink)]">
+              Seats
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button
+                v-for="preset in [2, 4, 6, 8]"
+                :key="preset"
+                type="button"
+                class="min-h-[30px] px-2.5 rounded-[6px] border text-xs font-semibold tabular-nums transition-ui cursor-pointer"
+                :class="
+                  tableForm.capacity === preset
+                    ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
+                    : 'bg-[var(--color-bg)] text-[var(--color-muted)] border-[var(--color-line)] hover:text-[var(--color-ink)]'
+                "
+                @click="tableForm.capacity = preset; tableErrors.capacity = ''"
+              >
+                {{ preset }}
+              </button>
+            </div>
+          </div>
+
+          <input
+            id="table-capacity-input"
+            v-model.number="tableForm.capacity"
+            type="number"
+            min="1"
+            max="20"
+            required
+            :aria-invalid="Boolean(tableErrors.capacity)"
+            :aria-describedby="tableErrors.capacity ? 'table-capacity-error' : undefined"
+            class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            :class="tableErrors.capacity ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+            @input="tableErrors.capacity = ''; tableErrors.server = ''"
+          />
+          <p
+            v-if="tableErrors.capacity"
+            id="table-capacity-error"
+            role="alert"
+            class="text-sm font-semibold text-[var(--color-berry-ink)]"
+          >
+            {{ tableErrors.capacity }}
+          </p>
+        </div>
+      </form>
+
+      <template #footer>
+        <div class="flex flex-wrap items-center justify-between gap-2 w-full">
+          <div v-if="tableForm.id">
+            <BaseButton
+              v-if="!confirmDeleteTable"
+              variant="ghost"
+              size="md"
+              icon="trash"
+              @click="confirmDeleteTable = true"
+            >
+              Delete table
+            </BaseButton>
+            <BaseButton
+              v-else
+              variant="danger"
+              size="md"
+              :loading="isSavingTable"
+              @click="handleDeleteTable"
+            >
+              Confirm delete
+            </BaseButton>
+          </div>
+          <span v-else />
+
+          <div class="flex items-center gap-2">
+            <BaseButton variant="ghost" size="md" @click="isTableModalOpen = false">
+              Cancel
+            </BaseButton>
+            <BaseButton
+              type="submit"
+              form="table-editor-form"
+              variant="primary"
+              size="md"
+              :loading="isSavingTable"
+            >
+              {{ tableForm.id ? 'Save table' : 'Create table' }}
+            </BaseButton>
+          </div>
+        </div>
+      </template>
+    </BaseDialog>
 
     <!-- Occupied Table Quick Action Modal (Pay-First, Dine-After choices) -->
     <BaseDialog
@@ -269,17 +442,25 @@
         </div>
 
         <div class="space-y-2.5">
-          <!-- If unpaid, primary CTA is Collect Payment -->
-          <BaseButton
-            v-if="selectedOccupied.order.payment_status === 'unpaid'"
-            variant="primary"
-            size="lg"
-            icon="receipt"
-            custom-class="w-full"
-            @click="payOccupiedBill"
-          >
-            Collect Payment & Send to Kitchen
-          </BaseButton>
+          <!-- If unpaid, cashiers/admins collect payment while hostesses view waiting notice -->
+          <template v-if="selectedOccupied.order.payment_status === 'unpaid'">
+            <BaseButton
+              v-if="authStore.canCollectPayment"
+              variant="primary"
+              size="lg"
+              icon="receipt"
+              custom-class="w-full"
+              @click="payOccupiedBill"
+            >
+              Collect Payment &amp; Send to Kitchen
+            </BaseButton>
+            <div
+              v-else
+              class="rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 p-3.5 text-sm font-semibold text-[var(--color-honey-ink)]"
+            >
+              Waiting at Cashier counter for payment before cooking begins.
+            </div>
+          </template>
 
           <!-- If already paid, guests are dining: can order extra food or clear table when done -->
           <template v-else>
@@ -293,10 +474,22 @@
               Order Extra Food (Pay First)
             </BaseButton>
 
-            <!-- Guard: Prevent accidentally clearing a table while food is still cooking or waiting at counter -->
+            <!-- Guard: Prevent clearing a table while food is still cooking or waiting at counter; force-clear is Admin-only -->
             <template v-if="selectedHasUnservedFood">
               <div
-                v-if="!confirmForceClear"
+                v-if="!authStore.isAdmin"
+                class="rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 p-3.5 space-y-1"
+              >
+                <p class="text-sm font-semibold text-[var(--color-honey-ink)]">
+                  Food is still active in the kitchen or at the pickup counter.
+                </p>
+                <p class="text-sm text-[var(--color-honey-ink)]/90">
+                  Mark dishes as served in Orders before clearing, or ask an Admin to clear early.
+                </p>
+              </div>
+
+              <div
+                v-else-if="!confirmForceClear"
                 class="rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 p-3 space-y-2"
               >
                 <p class="text-sm font-semibold text-[var(--color-honey-ink)]">
@@ -308,7 +501,7 @@
                   custom-class="w-full"
                   @click="confirmForceClear = true"
                 >
-                  Guests already left? Clear table anyway...
+                  Guests already left? Force-clear table...
                 </BaseButton>
               </div>
 
@@ -370,14 +563,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import type { DiningTable, Order } from '@/types'
+import { extractApiErrorMessage } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import { useTablesStore } from '@/stores/tables'
 import { useOrdersStore } from '@/stores/orders'
 import { useCartStore } from '@/stores/cart'
-import { formatCurrency, formatTableLabel, getManilaGreeting } from '@/utils/format'
+import { useToastStore } from '@/stores/toast'
+import { formatCurrency, formatElapsedClock, formatOrderTarget, formatTableLabel, getManilaGreeting } from '@/utils/format'
+import { useTicker } from '@/composables/useTicker'
 import { executeViewTransition } from '@/utils/transition'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
@@ -394,10 +590,118 @@ const authStore = useAuthStore()
 const tablesStore = useTablesStore()
 const ordersStore = useOrdersStore()
 const cartStore = useCartStore()
+const toastStore = useToastStore()
 
 const statusFilter = ref<'all' | 'available' | 'occupied'>('all')
 const selectedOccupied = ref<TableEntry | null>(null)
 const confirmForceClear = ref(false)
+const { now, start: startTicker, stop: stopTicker } = useTicker()
+
+const isTableModalOpen = ref(false)
+const isSavingTable = ref(false)
+const confirmDeleteTable = ref(false)
+const tableForm = reactive({
+  id: undefined as number | undefined,
+  originalNumber: '',
+  table_number: '',
+  capacity: 4,
+})
+const tableErrors = reactive({
+  table_number: '',
+  capacity: '',
+  server: '',
+})
+
+const suggestNextTableNumber = (): string => {
+  const existingNumbers = tablesStore.tables.map((t) => {
+    const m = /^T-(\d+)$/i.exec(t.table_number.trim())
+    return m ? Number(m[1]) : 0
+  })
+  const next = Math.max(0, ...existingNumbers) + 1
+  return `T-${String(next).padStart(2, '0')}`
+}
+
+const openTableEditor = (table?: DiningTable) => {
+  tableErrors.table_number = ''
+  tableErrors.capacity = ''
+  tableErrors.server = ''
+  confirmDeleteTable.value = false
+  if (table) {
+    tableForm.id = table.id
+    tableForm.originalNumber = table.table_number
+    tableForm.table_number = table.table_number
+    tableForm.capacity = table.capacity
+  } else {
+    tableForm.id = undefined
+    tableForm.originalNumber = ''
+    tableForm.table_number = suggestNextTableNumber()
+    tableForm.capacity = 4
+  }
+  isTableModalOpen.value = true
+}
+
+const saveTable = async () => {
+  const cleanNumber = tableForm.table_number.replace(/\s+/g, ' ').trim()
+  const cleanCapacity = Number(tableForm.capacity)
+
+  tableErrors.table_number = cleanNumber
+    ? cleanNumber.length > 10
+      ? 'Table label must be 10 characters or fewer.'
+      : ''
+    : 'Please enter a table label.'
+  tableErrors.capacity =
+    Number.isInteger(cleanCapacity) && cleanCapacity >= 1 && cleanCapacity <= 20
+      ? ''
+      : 'Seats must be a whole number from 1 to 20.'
+  tableErrors.server = ''
+
+  if (tableErrors.table_number || tableErrors.capacity) return
+
+  isSavingTable.value = true
+  try {
+    if (tableForm.id) {
+      const updated = await tablesStore.updateTable(tableForm.id, {
+        table_number: cleanNumber,
+        capacity: cleanCapacity,
+      })
+      toastStore.success('Table updated', `${friendlyTableName(updated.table_number)} (${updated.capacity} seats) saved.`)
+    } else {
+      const created = await tablesStore.createTable({
+        table_number: cleanNumber,
+        capacity: cleanCapacity,
+      })
+      toastStore.success('Table added', `${friendlyTableName(created.table_number)} added to floor plan.`)
+    }
+    isTableModalOpen.value = false
+  } catch (err: unknown) {
+    tableErrors.server = extractApiErrorMessage(err, 'Could not save table. Please try again.')
+  } finally {
+    isSavingTable.value = false
+  }
+}
+
+const handleDeleteTable = async () => {
+  if (!tableForm.id) return
+  isSavingTable.value = true
+  tableErrors.server = ''
+  try {
+    await tablesStore.deleteTable(tableForm.id)
+    toastStore.info('Table removed', `${friendlyTableName(tableForm.originalNumber)} removed from floor plan.`)
+    isTableModalOpen.value = false
+  } catch (err: unknown) {
+    confirmDeleteTable.value = false
+    tableErrors.server = extractApiErrorMessage(err, 'Could not delete this table.')
+  } finally {
+    isSavingTable.value = false
+  }
+}
+
+const startTakeout = () => {
+  cartStore.setTakeout('')
+  executeViewTransition(() => {
+    router.push('/pos')
+  })
+}
 
 const selectedTableOrders = computed(() =>
   selectedOccupied.value ? ordersStore.getActiveOrdersForTable(selectedOccupied.value.table.id) : [],
@@ -415,11 +719,13 @@ const closeOccupiedModal = () => {
 }
 
 onMounted(async () => {
+  startTicker()
   await tablesStore.fetchTables()
-  ordersStore.startPolling(3500)
+  ordersStore.startPolling(3500, 'active')
 })
 
 onUnmounted(() => {
+  stopTicker()
   ordersStore.stopPolling()
 })
 
@@ -457,9 +763,9 @@ const friendlyTableName = formatTableLabel
 
 const readyBannerText = computed(() => {
   if (readyOrders.value.length === 1) {
-    return `${friendlyTableName(readyOrders.value[0].table_number)} food is ready!`
+    return `${formatOrderTarget(readyOrders.value[0])} food is ready!`
   }
-  return `${readyOrders.value.length} tables have food ready!`
+  return `${readyOrders.value.length} orders have food ready!`
 })
 
 const friendlyOrderStatus = (order: Order) => {
@@ -480,15 +786,15 @@ const friendlyOrderStatus = (order: Order) => {
 
 const tableCardClasses = (entry: TableEntry) => {
   if (entry.order?.payment_status === 'unpaid') {
-    return 'bg-[var(--color-surface)] border-[var(--color-honey)] hover:border-[var(--color-accent)]'
+    return 'bg-[var(--color-surface)] border-[var(--color-honey)] shadow-[var(--shadow-card)] hover:border-[var(--color-accent)]'
   }
   if (entry.order?.status === 'ready') {
-    return 'bg-[var(--color-surface)] border-[var(--color-leaf)] hover:bg-[var(--color-leaf-bg)]/35'
+    return 'bg-[var(--color-surface)] border-[var(--color-leaf)] shadow-[var(--shadow-card)] hover:bg-[var(--color-leaf-bg)]/35'
   }
   if (entry.isOccupied) {
-    return 'bg-[var(--color-surface)] border-[var(--color-pot)]/55 hover:border-[var(--color-pot)]'
+    return 'bg-[var(--color-surface)] border-[var(--color-pot)]/55 shadow-[var(--shadow-card)] hover:border-[var(--color-pot)]'
   }
-  return 'bg-[var(--color-surface)] border-[var(--color-line)] hover:border-[var(--color-leaf)] hover:bg-[var(--color-leaf-bg)]/20'
+  return 'bg-[var(--color-surface)] border-[var(--color-line)] shadow-[var(--shadow-card)] hover:border-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)]/25'
 }
 
 const tableBadgeClasses = (entry: TableEntry) => {
@@ -501,7 +807,7 @@ const tableBadgeClasses = (entry: TableEntry) => {
   if (entry.isOccupied) {
     return 'bg-[var(--color-pot-bg)] text-[var(--color-pot-ink)] border-[var(--color-pot)]/45'
   }
-  return 'bg-[var(--color-leaf-bg)] text-[var(--color-leaf-ink)] border-[var(--color-leaf)]/40'
+  return 'bg-[var(--color-surface-alt)] text-[var(--color-ink)] border-[var(--color-line)]'
 }
 
 const tableBadgeIcon = (entry: TableEntry) => {
@@ -525,16 +831,16 @@ const tabletopClasses = (entry: TableEntry) => {
   if (entry.isOccupied) {
     return 'bg-[var(--color-pot-bg)] border-[var(--color-pot)]/60 text-[var(--color-pot-ink)]'
   }
-  return 'bg-[var(--color-bg)] border-[var(--color-leaf)]/50 text-[var(--color-ink)] group-hover:bg-[var(--color-leaf-bg)]/60'
+  return 'bg-[var(--color-bg)] border-[var(--color-line-strong)] text-[var(--color-ink)] group-hover:border-[var(--color-accent)] group-hover:bg-[var(--color-accent-subtle)]/60'
 }
 
 const chairColor = (entry: TableEntry) => {
   if (entry.order?.status === 'ready') return 'bg-[var(--color-leaf)]/60'
   if (entry.isOccupied) return 'bg-[var(--color-pot)]/55'
-  return 'bg-[var(--color-line-strong)] group-hover:bg-[var(--color-leaf)]/60'
+  return 'bg-[var(--color-line-strong)] group-hover:bg-[var(--color-accent)]/60'
 }
 
-// Step 1 -> Step 2 flow: Available table jumps straight to Take Order; Unpaid jumps to Pay; Paid Occupied opens management
+// Step 1 -> Step 2 flow: Available table jumps straight to Take Order; Unpaid opens checkout for cashiers or modal for hostesses
 const handleTableTap = (entry: TableEntry) => {
   if (!entry.isOccupied) {
     cartStore.clearCart()
@@ -542,7 +848,7 @@ const handleTableTap = (entry: TableEntry) => {
     executeViewTransition(() => {
       router.push('/pos')
     })
-  } else if (entry.order?.payment_status === 'unpaid') {
+  } else if (entry.order?.payment_status === 'unpaid' && authStore.canCollectPayment) {
     executeViewTransition(() => {
       router.push(`/payment/${entry.order!.id}`)
     })

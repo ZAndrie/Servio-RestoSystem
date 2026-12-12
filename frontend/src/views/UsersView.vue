@@ -1,20 +1,102 @@
 <template>
   <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-6">
-    <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-      <div class="space-y-1">
-        <h1 class="font-display text-2xl font-bold text-[var(--color-ink)]">
-          Staff
+    <!-- Compact Architectural Header -->
+    <header class="border-b border-[var(--color-line)] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--color-ink)]">
+          Staff &amp; Access
         </h1>
-        <p class="text-base text-[var(--color-muted)] text-pretty prose-measure">
-          Add team members and turn off old accounts while keeping all past order records safe.
+        <p class="text-sm text-[var(--color-muted)]">
+          Approve pending sign-ups, manage roles, or disable inactive team accounts.
         </p>
       </div>
 
-      <BaseButton variant="primary" size="md" icon="plus" @click="openAddModal">
+      <BaseButton variant="primary" size="sm" icon="plus" @click="openAddModal">
         Add Staff
       </BaseButton>
     </header>
+
+    <!-- Waiting for Approval Queue Banner -->
+    <section
+      v-if="!isLoading && pendingStaffList.length > 0"
+      aria-label="Staff waiting for approval"
+      class="rounded-[var(--radius-card)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/45 p-4 sm:p-5 space-y-3"
+    >
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-[8px] bg-[var(--color-surface)] border border-[var(--color-honey)]/45 text-[var(--color-honey-ink)] inline-flex items-center justify-center shrink-0">
+            <BaseIcon name="users" :size="16" />
+          </span>
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-[var(--color-ink)]">
+              Waiting for approval ({{ pendingStaffList.length }})
+            </h2>
+            <p class="text-xs sm:text-sm text-[var(--color-muted)]">
+              Verify each person below before turning on shift access.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div
+          v-for="applicant in pendingStaffList"
+          :key="`pend-${applicant.id}`"
+          class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] px-3.5 py-2.5 flex items-center justify-between gap-3"
+        >
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-[var(--color-ink)] truncate">
+              {{ applicant.name }}
+            </p>
+            <p class="text-xs text-[var(--color-muted)] truncate">
+              {{ formatRoleLabel(applicant.role) }} · {{ maskEmail(applicant.email) }}
+            </p>
+          </div>
+          <BaseButton
+            variant="primary"
+            size="sm"
+            icon="check"
+            @click="handleToggleActive(applicant)"
+          >
+            Approve
+          </BaseButton>
+        </div>
+      </div>
+    </section>
+
+    <!-- Role & Status Filter Strip -->
+    <div
+      v-if="!isLoading && !loadError"
+      class="flex items-center gap-1.5 overflow-x-auto pb-1"
+      role="group"
+      aria-label="Filter staff accounts"
+    >
+      <button
+        v-for="tab in filterTabs"
+        :key="tab.value"
+        type="button"
+        :aria-pressed="staffFilter === tab.value"
+        class="min-h-[40px] px-3.5 rounded-[var(--radius-input)] text-xs sm:text-sm font-semibold transition-ui inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shrink-0 border"
+        :class="
+          staffFilter === tab.value
+            ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
+            : 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-line)] hover:border-[var(--color-line-strong)]'
+        "
+        @click="staffFilter = tab.value"
+      >
+        <span>{{ tab.label }}</span>
+        <span
+          class="text-xs tabular-nums px-1.5 py-0.5 rounded-[6px]"
+          :class="
+            staffFilter === tab.value
+              ? 'bg-[var(--color-surface)]/20 text-[var(--color-surface)]'
+              : 'bg-[var(--color-surface-alt)] text-[var(--color-muted)]'
+          "
+        >
+          {{ tab.count }}
+        </span>
+      </button>
+    </div>
 
     <!-- Loading State -->
     <div
@@ -39,12 +121,12 @@
     <!-- Staff Directory (Stacked list on phones, Table on tablet/desktop) -->
     <section
       v-else
-      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden"
+      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] shadow-[var(--shadow-card)] overflow-hidden"
     >
       <!-- Mobile (< 768px) stacked cards — zero horizontal table scrolling -->
       <ul class="md:hidden divide-y divide-[var(--color-line)]">
         <li
-          v-for="staff in staffList"
+          v-for="staff in filteredStaffList"
           :key="`mob-${staff.id}`"
           class="p-4 space-y-3"
           :class="!staff.is_active ? 'bg-[var(--color-surface-alt)]/50 opacity-75' : ''"
@@ -53,17 +135,17 @@
             <div class="min-w-0">
               <p class="font-semibold text-base text-[var(--color-ink)]">{{ staff.name }}</p>
               <div class="flex items-center gap-2 mt-0.5 flex-wrap">
-                <span class="font-mono text-sm text-[var(--color-muted)]">
-                  @{{ revealedUserIds[staff.id] ? staff.username : maskUsername(staff.username) }}
+                <span class="text-sm text-[var(--color-muted)] break-all">
+                  {{ revealedUserIds[staff.id] ? staff.email : maskEmail(staff.email) }}
                 </span>
                 <button
                   type="button"
                   class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
                   :aria-pressed="Boolean(revealedUserIds[staff.id])"
-                  :aria-label="revealedUserIds[staff.id] ? `Hide username for ${staff.name}` : `Show username for ${staff.name}`"
-                  @click="toggleRevealUsername(staff.id)"
+                  :aria-label="revealedUserIds[staff.id] ? `Hide email for ${staff.name}` : `Show email for ${staff.name}`"
+                  @click="toggleRevealEmail(staff.id)"
                 >
-                  {{ revealedUserIds[staff.id] ? 'Hide' : 'Show handle' }}
+                  {{ revealedUserIds[staff.id] ? 'Hide' : 'Show email' }}
                 </button>
               </div>
             </div>
@@ -73,16 +155,30 @@
               {{ formatRoleLabel(staff.role) }}
             </span>
           </div>
-          <div class="flex items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <BaseSwitch
               :model-value="staff.is_active"
-              :label="staff.is_active ? 'Active' : 'Inactive'"
+              :label="staff.is_active ? 'Approved' : 'Needs approval / Off'"
               :disabled="staff.id === authStore.user?.id"
               @update:model-value="handleToggleActive(staff)"
             />
-            <BaseButton variant="outline" size="sm" @click="openResetModal(staff)">
-              Reset password
-            </BaseButton>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <BaseButton variant="ghost" size="sm" @click="openEditModal(staff)">
+                Edit
+              </BaseButton>
+              <BaseButton variant="outline" size="sm" @click="openResetModal(staff)">
+                Reset password
+              </BaseButton>
+              <BaseButton
+                v-if="staff.id !== authStore.user?.id"
+                variant="ghost"
+                size="sm"
+                icon="trash"
+                @click="deleteTarget = staff"
+              >
+                Delete
+              </BaseButton>
+            </div>
           </div>
         </li>
       </ul>
@@ -93,15 +189,15 @@
           <thead>
             <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/60 text-sm text-[var(--color-muted)]">
               <th class="py-3.5 px-5 font-semibold">Staff member</th>
-              <th class="py-3.5 px-4 font-semibold">Sign-in handle</th>
+              <th class="py-3.5 px-4 font-semibold">Sign-in email</th>
               <th class="py-3.5 px-4 font-semibold">Role</th>
-              <th class="py-3.5 px-4 font-semibold">Access</th>
-              <th class="py-3.5 px-5 font-semibold text-right">Credentials</th>
+              <th class="py-3.5 px-4 font-semibold">Status</th>
+              <th class="py-3.5 px-5 font-semibold text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--color-line)]">
             <tr
-              v-for="staff in staffList"
+              v-for="staff in filteredStaffList"
               :key="staff.id"
               class="transition-ui"
               :class="!staff.is_active ? 'bg-[var(--color-surface-alt)]/50 opacity-75' : 'hover:bg-[var(--color-bg)]/50'"
@@ -111,17 +207,17 @@
               </td>
               <td class="py-4 px-4">
                 <div class="flex items-center gap-2">
-                  <span class="font-mono text-sm sm:text-base text-[var(--color-muted)]">
-                    @{{ revealedUserIds[staff.id] ? staff.username : maskUsername(staff.username) }}
+                  <span class="text-sm sm:text-base text-[var(--color-muted)]">
+                    {{ revealedUserIds[staff.id] ? staff.email : maskEmail(staff.email) }}
                   </span>
                   <button
                     type="button"
                     class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
                     :aria-pressed="Boolean(revealedUserIds[staff.id])"
-                    :aria-label="revealedUserIds[staff.id] ? `Hide username for ${staff.name}` : `Show username for ${staff.name}`"
-                    @click="toggleRevealUsername(staff.id)"
+                    :aria-label="revealedUserIds[staff.id] ? `Hide email for ${staff.name}` : `Show email for ${staff.name}`"
+                    @click="toggleRevealEmail(staff.id)"
                   >
-                    {{ revealedUserIds[staff.id] ? 'Hide' : 'Show handle' }}
+                    {{ revealedUserIds[staff.id] ? 'Hide' : 'Show email' }}
                   </button>
                 </div>
               </td>
@@ -135,23 +231,46 @@
               <td class="py-4 px-4">
                 <BaseSwitch
                   :model-value="staff.is_active"
-                  :label="staff.is_active ? 'Active' : 'Inactive'"
+                  :label="staff.is_active ? 'Approved' : 'Needs approval / Off'"
                   :disabled="staff.id === authStore.user?.id"
                   @update:model-value="handleToggleActive(staff)"
                 />
               </td>
               <td class="py-4 px-5 text-right">
-                <BaseButton
-                  variant="outline"
-                  size="sm"
-                  @click="openResetModal(staff)"
-                >
-                  Reset password
-                </BaseButton>
+                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  <BaseButton variant="ghost" size="sm" @click="openEditModal(staff)">
+                    Edit
+                  </BaseButton>
+                  <BaseButton
+                    variant="outline"
+                    size="sm"
+                    @click="openResetModal(staff)"
+                  >
+                    Reset password
+                  </BaseButton>
+                  <BaseButton
+                    v-if="staff.id !== authStore.user?.id"
+                    variant="ghost"
+                    size="sm"
+                    icon="trash"
+                    @click="deleteTarget = staff"
+                  >
+                    Delete
+                  </BaseButton>
+                </div>
+              </td>
+            </tr>
+            <tr v-if="filteredStaffList.length === 0">
+              <td colspan="5" class="py-10 px-5 text-center text-sm text-[var(--color-muted)]">
+                No staff accounts match this filter yet.
               </td>
             </tr>
           </tbody>
         </table>
+      </div>
+
+      <div v-if="filteredStaffList.length === 0" class="md:hidden py-10 px-4 text-center text-sm text-[var(--color-muted)]">
+        No staff accounts match this filter yet.
       </div>
     </section>
 
@@ -198,29 +317,29 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div class="space-y-1.5">
-            <label for="staff-username" class="block text-sm font-medium text-[var(--color-ink)]">
-              Username
+            <label for="staff-email" class="block text-sm font-medium text-[var(--color-ink)]">
+              Email address
             </label>
             <input
-              id="staff-username"
-              v-model="newStaff.username"
-              type="text"
+              id="staff-email"
+              v-model="newStaff.email"
+              type="email"
               required
               autocomplete="off"
-              placeholder="e.g. waiter_marco"
-              :aria-invalid="createErrors.username ? 'true' : undefined"
-              :aria-describedby="createErrors.username ? 'staff-username-error' : undefined"
-              class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base font-mono text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-              :class="createErrors.username ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
-              @input="createErrors.username = ''; createErrors.server = ''"
+              placeholder="e.g. marco@yourrestaurant.com"
+              :aria-invalid="createErrors.email ? 'true' : undefined"
+              :aria-describedby="createErrors.email ? 'staff-email-error' : undefined"
+              class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              :class="createErrors.email ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+              @input="createErrors.email = ''; createErrors.server = ''"
             />
             <p
-              v-if="createErrors.username"
-              id="staff-username-error"
+              v-if="createErrors.email"
+              id="staff-email-error"
               role="alert"
               class="text-sm font-semibold text-[var(--color-berry-ink)]"
             >
-              {{ createErrors.username }}
+              {{ createErrors.email }}
             </p>
           </div>
 
@@ -228,15 +347,12 @@
             <label for="staff-role" class="block text-sm font-medium text-[var(--color-ink)]">
               Role
             </label>
-            <select
+            <BaseSelect
               id="staff-role"
               v-model="newStaff.role"
-              class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-            >
-              <option value="waiter">Waiter / Cashier</option>
-              <option value="kitchen">Kitchen</option>
-              <option value="admin">Admin</option>
-            </select>
+              :options="roleOptions"
+              aria-label="Role"
+            />
           </div>
         </div>
 
@@ -384,24 +500,166 @@
         </BaseButton>
       </template>
     </BaseDialog>
+
+    <!-- Edit Staff Dialog -->
+    <BaseDialog
+      :model-value="Boolean(editTarget)"
+      title="Edit staff member"
+      :subtitle="editTarget ? `Update profile or role for ${editTarget.name}` : ''"
+      max-width="sm"
+      @update:model-value="(open) => { if (!open) editTarget = null }"
+    >
+      <form id="staff-edit-form" novalidate class="space-y-4" @submit.prevent="handleUpdateUser">
+        <div
+          v-if="editErrors.server"
+          role="alert"
+          class="px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/45 text-sm font-semibold text-[var(--color-berry-ink)]"
+        >
+          {{ editErrors.server }}
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="edit-staff-name" class="block text-sm font-medium text-[var(--color-ink)]">
+            Full name
+          </label>
+          <input
+            id="edit-staff-name"
+            v-model="editForm.name"
+            type="text"
+            required
+            class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            @input="editErrors.name = ''; editErrors.server = ''"
+          />
+          <p v-if="editErrors.name" role="alert" class="text-sm font-semibold text-[var(--color-berry-ink)]">
+            {{ editErrors.name }}
+          </p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="edit-staff-email" class="block text-sm font-medium text-[var(--color-ink)]">
+            Email address
+          </label>
+          <input
+            id="edit-staff-email"
+            v-model="editForm.email"
+            type="email"
+            required
+            autocomplete="off"
+            class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            @input="editErrors.email = ''; editErrors.server = ''"
+          />
+          <p v-if="editErrors.email" role="alert" class="text-sm font-semibold text-[var(--color-berry-ink)]">
+            {{ editErrors.email }}
+          </p>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="edit-staff-role" class="block text-sm font-medium text-[var(--color-ink)]">
+            Role
+          </label>
+          <BaseSelect
+            id="edit-staff-role"
+            v-model="editForm.role"
+            :options="roleOptions"
+            :disabled="editTarget?.id === authStore.user?.id"
+            aria-label="Staff role"
+          />
+          <p v-if="editTarget?.id === authStore.user?.id" class="text-xs text-[var(--color-muted)]">
+            You cannot change your own admin role while signed in.
+          </p>
+        </div>
+      </form>
+
+      <template #footer>
+        <BaseButton variant="ghost" size="md" @click="editTarget = null">
+          Cancel
+        </BaseButton>
+        <BaseButton
+          type="submit"
+          form="staff-edit-form"
+          variant="primary"
+          size="md"
+          :loading="isSubmitting"
+        >
+          Save changes
+        </BaseButton>
+      </template>
+    </BaseDialog>
+
+    <!-- Delete Staff Confirmation Dialog -->
+    <BaseDialog
+      :model-value="Boolean(deleteTarget)"
+      title="Delete staff account"
+      :subtitle="deleteTarget ? `Remove ${deleteTarget.name} (${deleteTarget.email})?` : ''"
+      max-width="sm"
+      @update:model-value="(open) => { if (!open) deleteTarget = null }"
+    >
+      <p class="text-sm text-[var(--color-muted)] text-pretty">
+        Only unused staff accounts with no recorded orders can be permanently deleted. If they have handled orders, turn their access switch off instead so sales records stay intact.
+      </p>
+
+      <template #footer>
+        <BaseButton variant="ghost" size="md" @click="deleteTarget = null">
+          Cancel
+        </BaseButton>
+        <BaseButton
+          variant="danger"
+          size="md"
+          :loading="isSubmitting"
+          @click="confirmDeleteUser"
+        >
+          Delete permanently
+        </BaseButton>
+      </template>
+    </BaseDialog>
   </main>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import type { Role, User } from '@/types'
-import { userService } from '@/services/userService'
+import { extractApiErrorMessage } from '@/services/api'
+import { updatePendingCount, userService } from '@/services/userService'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
-import { maskUsername } from '@/utils/format'
+import { maskEmail } from '@/utils/format'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
+import BaseIcon from '@/components/icons/BaseIcon.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
+import type { SelectOption } from '@/components/base/BaseSelect.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
 
 const authStore = useAuthStore()
 const toastStore = useToastStore()
 
+const roleOptions: SelectOption<Role>[] = [
+  { label: 'Hostess', value: 'hostess' },
+  { label: 'Cashier', value: 'cashier' },
+  { label: 'Kitchen', value: 'kitchen' },
+  { label: 'Admin', value: 'admin' },
+]
+
+type StaffFilter = 'all' | 'pending' | 'active' | Role
+const staffFilter = ref<StaffFilter>('all')
+
 const staffList = ref<User[]>([])
+const pendingStaffList = computed(() => staffList.value.filter((u) => !u.is_active))
+const filterTabs = computed<{ label: string; value: StaffFilter; count: number }[]>(() => [
+  { label: 'All Staff', value: 'all', count: staffList.value.length },
+  { label: 'Pending Approval', value: 'pending', count: pendingStaffList.value.length },
+  { label: 'Active', value: 'active', count: staffList.value.filter((u) => u.is_active).length },
+  { label: 'Hostess', value: 'hostess', count: staffList.value.filter((u) => u.role === 'hostess').length },
+  { label: 'Cashier', value: 'cashier', count: staffList.value.filter((u) => u.role === 'cashier').length },
+  { label: 'Kitchen', value: 'kitchen', count: staffList.value.filter((u) => u.role === 'kitchen').length },
+  { label: 'Admin', value: 'admin', count: staffList.value.filter((u) => u.role === 'admin').length },
+])
+const filteredStaffList = computed(() => {
+  if (staffFilter.value === 'all') return staffList.value
+  if (staffFilter.value === 'pending') return pendingStaffList.value
+  if (staffFilter.value === 'active') return staffList.value.filter((u) => u.is_active)
+  return staffList.value.filter((u) => u.role === staffFilter.value)
+})
 const revealedUserIds = reactive<Record<number, boolean>>({})
 const isLoading = ref(false)
 const loadError = ref<string | null>(null)
@@ -411,16 +669,30 @@ const isAddModalOpen = ref(false)
 const showCreatePassword = ref(false)
 const newStaff = reactive({
   name: '',
-  username: '',
-  role: 'waiter' as Role,
+  email: '',
+  role: 'hostess' as Role,
   password: '',
 })
 const createErrors = reactive({
   name: '',
-  username: '',
+  email: '',
   password: '',
   server: '',
 })
+
+const editTarget = ref<User | null>(null)
+const editForm = reactive({
+  name: '',
+  email: '',
+  role: 'hostess' as Role,
+})
+const editErrors = reactive({
+  name: '',
+  email: '',
+  server: '',
+})
+
+const deleteTarget = ref<User | null>(null)
 
 const resetTarget = ref<User | null>(null)
 const resetPasswordValue = ref('')
@@ -445,12 +717,12 @@ const generateTempPassword = (length = 12): string => {
 
 const openAddModal = () => {
   newStaff.name = ''
-  newStaff.username = ''
-  newStaff.role = 'waiter'
+  newStaff.email = ''
+  newStaff.role = 'hostess'
   newStaff.password = ''
   showCreatePassword.value = false
   createErrors.name = ''
-  createErrors.username = ''
+  createErrors.email = ''
   createErrors.password = ''
   createErrors.server = ''
   isAddModalOpen.value = true
@@ -476,7 +748,7 @@ const fetchStaff = async () => {
   try {
     staffList.value = await userService.getUsers()
   } catch (err: unknown) {
-    loadError.value = (err as Error)?.message || 'Unable to load staff accounts.'
+    loadError.value = extractApiErrorMessage(err, 'Unable to load staff accounts.')
   } finally {
     isLoading.value = false
   }
@@ -484,70 +756,74 @@ const fetchStaff = async () => {
 
 onMounted(fetchStaff)
 
-const toggleRevealUsername = (id: number) => {
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const toggleRevealEmail = (id: number) => {
   revealedUserIds[id] = !revealedUserIds[id]
 }
 
 const formatRoleLabel = (role: Role): string => {
-  if (role === 'admin') return 'Owner / Admin'
+  if (role === 'admin') return 'Admin'
   if (role === 'kitchen') return 'Kitchen'
-  return 'Waiter / Cashier'
+  if (role === 'cashier') return 'Cashier'
+  return 'Hostess'
 }
 
 const handleToggleActive = async (staff: User) => {
   const prev = staff.is_active
   staff.is_active = !prev
+  updatePendingCount(staffList.value)
   try {
     await userService.toggleActive(staff.id)
+    updatePendingCount(staffList.value)
     toastStore.success(
       staff.name,
-      staff.is_active ? 'Account reactivated.' : 'Account deactivated. Past order records remain intact.',
+      staff.is_active ? 'Account approved and active.' : 'Account turned off. Past order records remain intact.',
     )
   } catch (err: unknown) {
     staff.is_active = prev
-    toastStore.error('Update failed', (err as Error)?.message || 'Restored previous account state.')
+    updatePendingCount(staffList.value)
+    toastStore.error('Update failed', extractApiErrorMessage(err, 'Restored previous account state.'))
   }
 }
 
 const handleCreateUser = async () => {
   const cleanName = newStaff.name.trim()
-  const cleanUsername = newStaff.username.trim()
+  const cleanEmail = newStaff.email.trim().toLowerCase()
   const cleanPassword = newStaff.password.trim()
 
   createErrors.name = cleanName ? '' : 'Please enter the staff member’s full name.'
-  if (!cleanUsername) {
-    createErrors.username = 'Please enter a username.'
-  } else if (cleanUsername.length < 3) {
-    createErrors.username = 'Username must be at least 3 characters.'
-  } else if (!/^[a-zA-Z0-9._-]+$/.test(cleanUsername)) {
-    createErrors.username = 'Use only letters, numbers, dots, underscores, or hyphens.'
+  if (!cleanEmail) {
+    createErrors.email = 'Please enter an email address.'
+  } else if (!EMAIL_PATTERN.test(cleanEmail)) {
+    createErrors.email = 'Please enter a valid email address.'
   } else {
-    createErrors.username = ''
+    createErrors.email = ''
   }
   createErrors.password =
     cleanPassword.length >= 6 ? '' : 'Temporary password must be at least 6 characters.'
   createErrors.server = ''
 
-  if (createErrors.name || createErrors.username || createErrors.password) return
+  if (createErrors.name || createErrors.email || createErrors.password) return
 
   isSubmitting.value = true
   try {
     const created = await userService.createUser({
       name: cleanName,
-      username: cleanUsername,
+      email: cleanEmail,
       role: newStaff.role,
       password: cleanPassword,
     })
     staffList.value.unshift(created)
-    toastStore.success('Staff registered', `${created.name} can now sign in.`)
+    toastStore.success('Staff added', `${created.name} can now sign in.`)
     newStaff.name = ''
-    newStaff.username = ''
-    newStaff.role = 'waiter'
+    newStaff.email = ''
+    newStaff.role = 'hostess'
     newStaff.password = ''
     showCreatePassword.value = false
     isAddModalOpen.value = false
   } catch (err: unknown) {
-    createErrors.server = (err as Error)?.message || 'Could not create account. Please try again.'
+    createErrors.server = extractApiErrorMessage(err, 'Could not create account. Please try again.')
   } finally {
     isSubmitting.value = false
   }
@@ -559,6 +835,75 @@ const openResetModal = (staff: User) => {
   showResetPassword.value = false
   resetErrors.password = ''
   resetErrors.server = ''
+}
+
+const openEditModal = (staff: User) => {
+  editTarget.value = staff
+  editForm.name = staff.name
+  editForm.email = staff.email
+  editForm.role = staff.role
+  editErrors.name = ''
+  editErrors.email = ''
+  editErrors.server = ''
+}
+
+const handleUpdateUser = async () => {
+  if (!editTarget.value) return
+  const cleanName = editForm.name.trim()
+  const cleanEmail = editForm.email.trim().toLowerCase()
+  editErrors.name = cleanName ? '' : 'Please enter the staff member’s full name.'
+  if (!cleanEmail) {
+    editErrors.email = 'Please enter an email address.'
+  } else if (!EMAIL_PATTERN.test(cleanEmail)) {
+    editErrors.email = 'Please enter a valid email address.'
+  } else {
+    editErrors.email = ''
+  }
+  editErrors.server = ''
+  if (editErrors.name || editErrors.email) return
+
+  isSubmitting.value = true
+  try {
+    const updated = await userService.updateUser(editTarget.value.id, {
+      name: cleanName,
+      email: cleanEmail,
+      role: editForm.role,
+    })
+    const idx = staffList.value.findIndex((u) => u.id === updated.id)
+    if (idx !== -1) {
+      staffList.value[idx] = updated
+    }
+    if (authStore.user?.id === updated.id) {
+      authStore.user = updated
+    }
+    toastStore.success('Staff updated', `${updated.name} profile saved.`)
+    editTarget.value = null
+  } catch (err: unknown) {
+    editErrors.server = extractApiErrorMessage(err, 'Could not update staff account.')
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+const confirmDeleteUser = async () => {
+  if (!deleteTarget.value) return
+  const target = deleteTarget.value
+  isSubmitting.value = true
+  try {
+    await userService.deleteUser(target.id)
+    staffList.value = staffList.value.filter((u) => u.id !== target.id)
+    updatePendingCount(staffList.value)
+    toastStore.info('Staff account removed', `${target.name} was deleted.`)
+    deleteTarget.value = null
+  } catch (err: unknown) {
+    toastStore.error(
+      'Cannot delete staff account',
+      extractApiErrorMessage(err, 'Deactivate this account instead to preserve past order records.'),
+    )
+    deleteTarget.value = null
+  } finally {
+    isSubmitting.value = false
+  }
 }
 
 const confirmResetPassword = async () => {
@@ -577,7 +922,7 @@ const confirmResetPassword = async () => {
     resetTarget.value = null
     resetPasswordValue.value = ''
   } catch (err: unknown) {
-    resetErrors.server = (err as Error)?.message || 'Could not reset password. Please try again.'
+    resetErrors.server = extractApiErrorMessage(err, 'Could not reset password. Please try again.')
   } finally {
     isSubmitting.value = false
   }

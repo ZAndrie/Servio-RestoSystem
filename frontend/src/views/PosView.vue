@@ -12,19 +12,34 @@
               @click="backToTables"
             >
               <BaseIcon name="arrow-left" :size="14" />
-              <span>1. Tables</span>
+              <span>{{ authStore.canManageTables ? '1. Tables' : 'Orders' }}</span>
             </button>
 
             <span class="text-[var(--color-line-strong)] font-mono" aria-hidden="true">/</span>
 
-            <span class="px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)] font-bold">
-              2. Take Order · {{ friendlyTableName(selectedTable?.table_number || 'T-01') }}
+            <span
+              v-if="cartStore.isTakeout"
+              class="px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)] font-bold"
+            >
+              Takeout{{ cartStore.customerName ? ` · ${cartStore.customerName}` : '' }}
+            </span>
+            <span
+              v-else-if="selectedTable"
+              class="px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)] font-bold"
+            >
+              {{ authStore.canManageTables ? '2. Take Order' : 'Order' }} · {{ friendlyTableName(selectedTable.table_number) }}
+            </span>
+            <span
+              v-else
+              class="px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] font-bold"
+            >
+              Choose Table or Takeout
             </span>
 
             <span class="text-[var(--color-line-strong)] font-mono" aria-hidden="true">/</span>
 
             <span class="px-1 text-[var(--color-muted)] font-medium">
-              3. Pay &amp; Send to Kitchen
+              {{ authStore.canCollectPayment ? '3. Pay & Send to Kitchen' : '3. Send to Cashier' }}
             </span>
           </div>
 
@@ -32,19 +47,62 @@
             {{ greeting }}
           </h1>
           <p class="text-base text-[var(--color-muted)] text-pretty">
-            Tap any dish below to add it straight to {{ friendlyTableName(selectedTable?.table_number || 'T-01') }}.
+            <template v-if="cartStore.isTakeout">
+              Tap any dish below to build a takeout order.
+            </template>
+            <template v-else-if="selectedTable">
+              Tap any dish below to add it straight to {{ friendlyTableName(selectedTable.table_number) }}.
+            </template>
+            <template v-else>
+              Select a dining table or switch to Takeout, then tap dishes below.
+            </template>
           </p>
         </div>
 
-        <div class="shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <!-- Order Type Switcher: Dine-in vs Takeout -->
+          <div
+            role="group"
+            aria-label="Order service type"
+            class="inline-flex items-center p-1 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] border border-[var(--color-line)]"
+          >
+            <button
+              type="button"
+              :aria-pressed="!cartStore.isTakeout"
+              class="min-h-[38px] px-3 rounded-[calc(var(--radius-input)-2px)] text-sm font-semibold transition-ui cursor-pointer"
+              :class="
+                !cartStore.isTakeout
+                  ? 'bg-[var(--color-surface)] text-[var(--color-ink)] shadow-xs'
+                  : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+              "
+              @click="switchToDineIn"
+            >
+              Dine-in
+            </button>
+            <button
+              type="button"
+              :aria-pressed="cartStore.isTakeout"
+              class="min-h-[38px] px-3 rounded-[calc(var(--radius-input)-2px)] text-sm font-semibold transition-ui cursor-pointer"
+              :class="
+                cartStore.isTakeout
+                  ? 'bg-[var(--color-accent)] text-[var(--color-surface)] shadow-xs'
+                  : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+              "
+              @click="switchToTakeout"
+            >
+              Takeout
+            </button>
+          </div>
+
           <!-- Quick Table Switcher Combobox (also supports typing "07" -> T-07) -->
           <BaseCombobox
+            v-if="!cartStore.isTakeout"
             :model-value="cartStore.selectedTableId"
             :options="tableOptions"
             variant="pill"
             icon="table"
             :allow-clear="false"
-            placeholder="Switch table..."
+            placeholder="Choose table..."
             aria-label="Select dining table"
             view-transition-name="table-selector-pill"
             input-class="tabular-nums font-semibold"
@@ -106,7 +164,7 @@
       </section>
 
       <!-- Menu Catalog Grid (One-tap add — zero popups) -->
-      <section aria-labelledby="pos-menu-heading" class="flex-1 min-h-[680px]">
+      <section aria-labelledby="pos-menu-heading" class="flex-1 min-w-0">
         <div class="flex items-baseline justify-between gap-2 mb-3">
           <h2 id="pos-menu-heading" class="label-tracked text-[var(--color-muted)]">
             Menu dishes
@@ -171,24 +229,22 @@
 
         <div
           v-else
-          :key="menuStore.staggerKey"
           class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
         >
           <MenuCard
-            v-for="(item, idx) in displayedItems"
+            v-for="item in displayedItems"
             :key="item.id"
             :item="item"
-            :index="idx"
             :cart-qty="getCartQty(item.id)"
             @add="handleQuickAdd"
           />
         </div>
       </section>
 
-      <!-- Bottom Live Status Strip for Selected Table (Only when an active order exists) -->
+      <!-- Bottom Live Status Strip for Selected Table (Only when an active dine-in order exists) -->
       <TableStatusStrip
-        v-if="selectedTableActiveOrder"
-        :table-number="selectedTable?.table_number || 'T-01'"
+        v-if="!cartStore.isTakeout && selectedTable && selectedTableActiveOrder"
+        :table-number="selectedTable.table_number"
         :active-order="selectedTableActiveOrder"
       />
     </main>
@@ -197,7 +253,7 @@
     <aside
       ref="orderPanelRef"
       aria-label="Current order draft"
-      class="hidden lg:flex flex-col w-[320px] xl:w-[348px] shrink-0 bg-[var(--color-surface)] border-l border-[var(--color-line)] sticky top-0 h-[100dvh]"
+      class="hidden lg:flex flex-col w-[320px] xl:w-[356px] shrink-0 bg-[var(--color-surface)] border-l border-[var(--color-line)] shadow-[var(--shadow-card)] sticky top-0 h-[100dvh]"
     >
       <OrderPanel
         :table-number="selectedTable?.table_number"
@@ -209,7 +265,7 @@
 
     <!-- Phone & Compact Tablet Sticky Order Bar -->
     <div
-      class="lg:hidden fixed inset-x-0 md:left-[76px] bottom-[66px] md:bottom-0 z-30 px-4 pb-3 md:pb-4 safe-pb-bar pointer-events-none"
+      class="lg:hidden fixed inset-x-0 md:left-[76px] bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 z-30 px-4 pb-3 md:pb-4 safe-pb-bar pointer-events-none"
     >
       <button
         type="button"
@@ -222,7 +278,7 @@
           </span>
           <span class="truncate">
             {{ cartStore.itemCount === 1 ? '1 item' : `${cartStore.itemCount} items` }}
-            · <strong class="tabular-nums">{{ formatCurrency(cartStore.estimatedSubtotal) }}</strong>
+            · <strong class="tabular-nums">{{ formatCurrency(cartStore.pricing.total) }}</strong>
           </span>
         </span>
         <span class="text-sm font-bold text-[var(--color-accent-soft)] shrink-0">
@@ -235,7 +291,11 @@
     <BaseSheet
       v-model="isMobileSheetOpen"
       title="Your Order"
-      :subtitle="selectedTable ? friendlyTableName(selectedTable.table_number) : ''"
+      :subtitle="
+        cartStore.isTakeout
+          ? (cartStore.customerName ? `Takeout · ${cartStore.customerName}` : 'Takeout')
+          : (selectedTable ? friendlyTableName(selectedTable.table_number) : 'Select a table')
+      "
       side="bottom"
     >
       <template #header-action>
@@ -294,14 +354,8 @@ const isMobileSheetOpen = ref(false)
 const orderPanelRef = ref<HTMLElement | null>(null)
 
 onMounted(async () => {
-  // Enforce Step 1 (Choose a Table) before taking an order — never silently default to Table 1
-  if (!cartStore.selectedTableId) {
-    toastStore.info('Choose a table first', 'Tap an available table to start taking an order.')
-    router.replace('/tables')
-    return
-  }
   await Promise.all([menuStore.fetchMenu(), tablesStore.fetchTables()])
-  ordersStore.startPolling(3500)
+  ordersStore.startPolling(3500, 'active')
 })
 
 onUnmounted(() => {
@@ -313,7 +367,7 @@ const greeting = computed(() => getManilaGreeting(authStore.user?.name))
 const selectedTable = computed(() => cartStore.selectedTable)
 
 const selectedTableActiveOrder = computed(() => {
-  if (!cartStore.selectedTableId) return null
+  if (cartStore.isTakeout || !cartStore.selectedTableId) return null
   return ordersStore.getOrderByTableId(cartStore.selectedTableId) ?? null
 })
 
@@ -366,28 +420,44 @@ const getCartQty = (menuItemId: number) =>
 
 const backToTables = () => {
   executeViewTransition(() => {
-    router.push('/tables')
+    router.push(authStore.canManageTables ? '/tables' : '/orders')
   })
+}
+
+const switchToDineIn = () => {
+  if (!cartStore.isTakeout) return
+  cartStore.setTable(null, null, null)
+}
+
+const switchToTakeout = () => {
+  if (cartStore.isTakeout) return
+  if (cartStore.items.length > 0 && (cartStore.isAddonMode || cartStore.isEditingUnpaid)) {
+    cartStore.clearCart()
+    toastStore.info('Order tray reset', 'Started a fresh tray for Takeout.')
+  }
+  cartStore.setTakeout(cartStore.customerName)
 }
 
 const onSelectTable = (opt: ComboboxOption) => {
   const tableId = Number(opt.value)
-  if (tableId === cartStore.selectedTableId) return
+  if (!cartStore.isTakeout && tableId === cartStore.selectedTableId) return
 
-  const hadItems = cartStore.items.length > 0
+  const hadTableSpecificDraft =
+    cartStore.items.length > 0 &&
+    (cartStore.selectedTableId !== null || cartStore.isAddonMode || cartStore.isEditingUnpaid)
   const existing = ordersStore.getOrderByTableId(tableId)
 
   // Prevent dishes drafted for one table from accidentally leaking onto another table
-  if (hadItems) {
+  if (hadTableSpecificDraft) {
     cartStore.clearCart()
     toastStore.info('Order tray reset', 'Started a fresh tray for the selected table.')
   }
 
-  // If the chosen table already has an unpaid bill, take the waiter straight to payment
+  // If the chosen table already has an unpaid bill, take cashiers/admins to payment or hostess to orders
   if (existing && existing.payment_status === 'unpaid') {
     cartStore.setTable(tableId, existing.id, existing.order_ref)
     executeViewTransition(() => {
-      router.push(`/payment/${existing.id}`)
+      router.push(authStore.canCollectPayment ? `/payment/${existing.id}` : '/orders')
     })
     return
   }
@@ -414,8 +484,8 @@ const resetFilters = () => {
   menuStore.setCategory(null)
 }
 
-const handleQuickAdd = (payload: { item: MenuItem; originX: number; originY: number }) => {
-  cartStore.addItem(payload.item)
+const handleQuickAdd = (item: MenuItem) => {
+  cartStore.addItem(item)
 }
 
 const handleCancelEdit = () => {
@@ -423,15 +493,19 @@ const handleCancelEdit = () => {
   cartStore.clearCart()
   isMobileSheetOpen.value = false
   executeViewTransition(() => {
-    router.push(editId ? `/payment/${editId}` : '/payment')
+    router.push(authStore.canCollectPayment ? (editId ? `/payment/${editId}` : '/payment') : '/orders')
   })
 }
 
-// Pay-First, Dine-After: handles (1) editing an unpaid order, (2) Extra Food pay-first add-on, (3) new table order
+// Pay-First, Dine-After: handles (1) editing an unpaid order, (2) Extra Food pay-first add-on, (3) new Dine-in or Takeout order
 const handlePlaceOrder = async () => {
-  if (!cartStore.selectedTableId || cartStore.items.length === 0 || cartStore.hasSoldOutItems) return
-  const table = selectedTable.value
-  if (!table) return
+  if (!cartStore.hasValidTarget || cartStore.items.length === 0 || cartStore.hasSoldOutItems) {
+    if (!cartStore.hasValidTarget) {
+      toastStore.info('Select Table or Takeout', 'Choose a table or switch to Takeout first.')
+    }
+    return
+  }
+
   const currentUser = authStore.user
   if (!currentUser) {
     toastStore.error('Session expired', 'Please sign in again before placing an order.')
@@ -446,28 +520,52 @@ const handlePlaceOrder = async () => {
       const updated = await ordersStore.updateUnpaidOrderItems(
         cartStore.editingOrderId,
         cartStore.items,
+        cartStore.discountType,
+        cartStore.promoDiscount,
       )
       targetOrderId = updated.id
       cartStore.clearCart()
-      cartStore.setTable(table.id, updated.id, updated.order_ref)
+      if (updated.order_type === 'takeout') {
+        cartStore.setTakeout(updated.customer_name ?? '')
+      } else if (updated.table_id != null) {
+        cartStore.setTable(updated.table_id, updated.id, updated.order_ref)
+      }
     } else {
-      const isAddon = cartStore.isAddonMode
-      const created = await ordersStore.createOrderForPayment(
-        table.id,
-        table.table_number,
-        cartStore.items,
-        currentUser.name,
-        currentUser.id,
-        isAddon,
-      )
+      const isTakeout = cartStore.isTakeout
+      const table = selectedTable.value
+      if (!isTakeout && !table) {
+        toastStore.info('Choose a table first', 'Select a table from the switcher above.')
+        return
+      }
+
+      const created = await ordersStore.createOrderForPayment({
+        orderType: isTakeout ? 'takeout' : 'dine_in',
+        tableId: isTakeout ? null : table!.id,
+        tableNumber: isTakeout ? 'Takeout' : table!.table_number,
+        customerName: isTakeout ? cartStore.customerName : null,
+        items: cartStore.items,
+        serverName: currentUser.name,
+        userId: currentUser.id,
+        allowOccupied: !isTakeout && cartStore.isAddonMode,
+        discountType: cartStore.discountType,
+        discountAmount: cartStore.promoDiscount,
+        idempotencyKey: cartStore.draftIdempotencyKey,
+      })
       targetOrderId = created.id
       cartStore.clearCart()
-      cartStore.setTable(table.id, created.id, created.order_ref)
+      if (isTakeout) {
+        cartStore.setTakeout('')
+      } else if (table) {
+        cartStore.setTable(table.id, created.id, created.order_ref)
+      }
     }
 
     isMobileSheetOpen.value = false
+    if (!authStore.canCollectPayment) {
+      toastStore.success('Order sent to Cashier', 'Collect counter payment to send dishes to the kitchen.')
+    }
     executeViewTransition(() => {
-      router.push(`/payment/${targetOrderId}`)
+      router.push(authStore.canCollectPayment ? `/payment/${targetOrderId}` : '/orders')
     })
   } catch {
     // Error toast already shown by store

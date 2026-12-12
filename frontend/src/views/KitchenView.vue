@@ -3,14 +3,8 @@
   <div class="min-h-[100dvh] bg-[var(--color-kds-bg)] text-[var(--color-kds-ink)] flex flex-col">
     <!-- Top Kitchen Status Bar -->
     <header class="px-5 sm:px-6 py-4 border-b border-[var(--color-kds-line)] flex flex-wrap items-center justify-between gap-4 safe-pt">
-      <div class="flex items-center gap-3.5">
-        <img
-          src="/servio-logo-icon.jpg"
-          alt="Servio"
-          width="38"
-          height="38"
-          class="w-[38px] h-[38px] rounded-[var(--radius-input)] object-cover border border-[var(--color-kds-line)]"
-        />
+      <div class="flex items-center gap-3">
+        <ServioLogo dark variant="icon" size="md" alt="Servio" />
         <div>
           <h1 class="font-display text-xl font-bold text-[var(--color-kds-ink)]">
             Kitchen Board
@@ -188,10 +182,19 @@
             class="px-4 py-3 rounded-[var(--radius-card)] bg-[var(--color-kds-surface)] border border-[var(--color-kds-leaf)]/50 flex items-center gap-3"
           >
             <span class="font-display text-lg font-bold text-[var(--color-kds-leaf)] tabular-nums">
-              Table {{ Number(order.table_number.replace(/\D/g, '')) || order.table_number }}
+              {{ formatOrderTarget(order) }}
+            </span>
+            <span
+              v-if="order.order_type === 'takeout'"
+              class="px-2 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-accent)]/20 text-[var(--color-kds-ink)] text-xs font-semibold"
+            >
+              Takeout
             </span>
             <span class="text-base text-[var(--color-kds-ink)]">
               {{ order.items.reduce((s, i) => s + i.quantity, 0) }} items
+            </span>
+            <span class="text-sm font-mono tabular-nums text-[var(--color-kds-muted)]">
+              · {{ formatElapsedClock(order.paid_at || order.created_at, now) }}
             </span>
           </div>
         </div>
@@ -205,20 +208,25 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrdersStore } from '@/stores/orders'
 import { useAuthStore } from '@/stores/auth'
-import { formatTimePH } from '@/utils/format'
+import { useTicker } from '@/composables/useTicker'
+import { formatElapsedClock, formatOrderTarget, formatTimePH } from '@/utils/format'
 import OrderCard from '@/components/OrderCard.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
+import ServioLogo from '@/components/icons/ServioLogo.vue'
 
 const router = useRouter()
 const ordersStore = useOrdersStore()
 const authStore = useAuthStore()
+const { now, start: startTicker, stop: stopTicker } = useTicker()
 
 onMounted(() => {
-  ordersStore.startPolling(3500)
+  startTicker()
+  ordersStore.startPolling(3500, 'active')
 })
 
 onUnmounted(() => {
+  stopTicker()
   ordersStore.stopPolling()
 })
 

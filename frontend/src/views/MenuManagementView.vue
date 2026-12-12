@@ -1,206 +1,388 @@
 <template>
-  <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-6">
-    <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-      <div class="space-y-1">
-        <h1 class="font-display text-2xl font-bold text-[var(--color-ink)]">
-          Menu
-        </h1>
-        <p class="text-base text-[var(--color-muted)] text-pretty prose-measure">
-          Update dishes, change prices, or mark items sold out so waiters see it right away.
-        </p>
+  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+    <!-- Unified Header & Underline Navigation -->
+    <header class="border-b border-[var(--color-line)]">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
+        <div>
+          <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--color-ink)]">
+            Menu &amp; Promos
+          </h1>
+          <p class="text-sm text-[var(--color-muted)]">
+            {{ menuStore.items.length }} dishes · {{ availableCount }} available<template v-if="lowStockCount > 0"> · {{ lowStockCount }} low stock</template>
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <template v-if="activeTab === 'menu'">
+            <BaseButton variant="outline" size="sm" @click="openCategoriesModal">
+              Categories ({{ menuStore.categories.length }})
+            </BaseButton>
+            <BaseButton variant="primary" size="sm" icon="plus" @click="openEditor()">
+              Add Dish
+            </BaseButton>
+          </template>
+          <template v-else>
+            <BaseButton variant="primary" size="sm" icon="plus" @click="openPromoModal()">
+              Add Promo
+            </BaseButton>
+          </template>
+        </div>
       </div>
 
-      <BaseButton variant="primary" size="md" icon="plus" @click="openEditor()">
-        Add New Dish
-      </BaseButton>
+      <!-- Underline Workspace Tabs -->
+      <nav aria-label="Menu workspace sections" class="-mb-px flex items-center gap-6" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'menu'"
+          class="py-2.5 text-sm font-semibold border-b-2 transition-ui cursor-pointer inline-flex items-center gap-2"
+          :class="
+            activeTab === 'menu'
+              ? 'border-[var(--color-accent)] text-[var(--color-ink)]'
+              : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+          "
+          @click="activeTab = 'menu'"
+        >
+          <span>Dishes &amp; Stock</span>
+          <span class="text-xs tabular-nums px-1.5 py-0.5 rounded bg-[var(--color-surface-alt)] text-[var(--color-muted)]">
+            {{ menuStore.items.length }}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'promos'"
+          class="py-2.5 text-sm font-semibold border-b-2 transition-ui cursor-pointer inline-flex items-center gap-2"
+          :class="
+            activeTab === 'promos'
+              ? 'border-[var(--color-accent)] text-[var(--color-ink)]'
+              : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+          "
+          @click="switchToPromosTab"
+        >
+          <span>Preset Promos</span>
+          <span class="text-xs tabular-nums px-1.5 py-0.5 rounded bg-[var(--color-surface-alt)] text-[var(--color-muted)]">
+            {{ promos.length }}
+          </span>
+        </button>
+      </nav>
     </header>
 
-    <!-- Search + Category Chips -->
-    <section class="flex flex-col sm:flex-row sm:items-center gap-3">
-      <div class="flex-1">
-        <BaseCombobox
-          v-model="searchQuery"
-          :options="searchOptions"
-          filter-only
-          placeholder="Search menu catalog..."
-          aria-label="Search menu catalog"
-          empty-text="No matching dishes."
-        />
+    <!-- TAB 1: DISHES & DAILY STOCK -->
+    <template v-if="activeTab === 'menu'">
+      <!-- Compact Inline Filter Toolbar (No bulky KPI boxes pushing table down) -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+          <div class="w-full sm:w-64">
+            <BaseCombobox
+              v-model="searchQuery"
+              :options="searchOptions"
+              filter-only
+              placeholder="Search dishes..."
+              aria-label="Search menu catalog"
+              empty-text="No matching dishes."
+            />
+          </div>
+
+          <!-- Status Filter Segmented Strip -->
+          <div
+            role="group"
+            aria-label="Filter dishes by status"
+            class="inline-flex flex-wrap items-center rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] p-0.5"
+          >
+            <button
+              v-for="tab in statusFilterOptions"
+              :key="tab.value"
+              type="button"
+              :aria-pressed="stockFilter === tab.value"
+              class="min-h-[34px] px-2.5 rounded-[4px] text-xs font-semibold transition-ui cursor-pointer inline-flex items-center gap-1"
+              :class="
+                stockFilter === tab.value
+                  ? 'bg-[#111827] text-white'
+                  : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+              "
+              @click="stockFilter = tab.value"
+            >
+              <span>{{ tab.label }}</span>
+              <span
+                class="tabular-nums text-[11px]"
+                :class="stockFilter === tab.value ? 'text-white/75' : 'text-[var(--color-muted)]'"
+              >
+                {{ tab.count }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Category Filter Chips -->
+        <div
+          role="group"
+          aria-label="Filter menu by category"
+          class="flex items-center gap-1 overflow-x-auto pb-0.5 lg:pb-0 shrink-0"
+        >
+          <button
+            type="button"
+            :aria-pressed="categoryFilter === null"
+            class="min-h-[34px] px-3 rounded-[var(--radius-input)] text-xs font-semibold transition-ui cursor-pointer shrink-0 border"
+            :class="
+              categoryFilter === null
+                ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/40'
+                : 'bg-[var(--color-surface)] text-[var(--color-muted)] border-[var(--color-line)] hover:text-[var(--color-ink)]'
+            "
+            @click="categoryFilter = null"
+          >
+            All Categories
+          </button>
+          <button
+            v-for="cat in menuStore.categories"
+            :key="cat.id"
+            type="button"
+            :aria-pressed="categoryFilter === cat.id"
+            class="min-h-[34px] px-3 rounded-[var(--radius-input)] text-xs font-semibold transition-ui cursor-pointer shrink-0 border"
+            :class="
+              categoryFilter === cat.id
+                ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/40'
+                : 'bg-[var(--color-surface)] text-[var(--color-muted)] border-[var(--color-line)] hover:text-[var(--color-ink)]'
+            "
+            @click="categoryFilter = cat.id"
+          >
+            {{ cat.name }}
+          </button>
+        </div>
       </div>
 
+      <!-- Loading State -->
       <div
-        role="group"
-        aria-label="Filter menu by category"
-        class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0"
+        v-if="menuStore.isLoading && menuStore.items.length === 0"
+        class="h-64 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)]"
+      />
+
+      <!-- Error State -->
+      <div
+        v-else-if="menuStore.error"
+        role="alert"
+        class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-berry)]/40 p-6 text-center space-y-3"
       >
-        <button
-          type="button"
-          :aria-pressed="categoryFilter === null"
-          class="min-h-[44px] px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui cursor-pointer shrink-0 border"
-          :class="
-            categoryFilter === null
-              ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
-              : 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-line)] hover:border-[var(--color-line-strong)]'
-          "
-          @click="categoryFilter = null"
-        >
-          All ({{ menuStore.items.length }})
-        </button>
-        <button
-          v-for="cat in menuStore.categories"
-          :key="cat.id"
-          type="button"
-          :aria-pressed="categoryFilter === cat.id"
-          class="min-h-[44px] px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui cursor-pointer shrink-0 border"
-          :class="
-            categoryFilter === cat.id
-              ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
-              : 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-line)] hover:border-[var(--color-line-strong)]'
-          "
-          @click="categoryFilter = cat.id"
-        >
-          {{ cat.name }}
-        </button>
+        <p class="text-sm font-semibold text-[var(--color-berry-ink)]">{{ menuStore.error }}</p>
+        <BaseButton variant="primary" size="sm" @click="menuStore.fetchMenu()">Reload catalog</BaseButton>
       </div>
-    </section>
 
-    <!-- Error State -->
-    <div
-      v-if="menuStore.error"
-      role="alert"
-      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-berry)]/40 p-6 text-center space-y-3"
-    >
-      <p class="text-base text-[var(--color-berry-ink)] font-semibold">
-        {{ menuStore.error }}
-      </p>
-      <BaseButton variant="primary" size="md" @click="menuStore.fetchMenu()">
-        Reload catalog
-      </BaseButton>
-    </div>
+      <!-- Empty Filter Result -->
+      <div
+        v-else-if="filteredItems.length === 0"
+        class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] px-6 py-10 text-center space-y-2"
+      >
+        <p class="text-sm font-semibold text-[var(--color-ink)]">No matching dishes</p>
+        <p class="text-xs text-[var(--color-muted)]">Try clearing your search or switching category filters.</p>
+      </div>
 
-    <!-- Menu Catalog (Stacked list on phones, Table on tablet/desktop) -->
+      <!-- Clean Architectural Catalog Table -->
+      <section
+        v-else
+        class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden"
+      >
+        <!-- Mobile (< 768px) list -->
+        <ul class="md:hidden divide-y divide-[var(--color-line)]">
+          <li
+            v-for="item in filteredItems"
+            :key="`mob-${item.id}`"
+            class="p-3.5 space-y-2.5"
+            :class="!item.is_available ? 'bg-[var(--color-surface-alt)]/45' : ''"
+          >
+            <div class="flex items-start gap-3">
+              <DishArtwork
+                :name="item.name"
+                :image="item.image"
+                :artwork="item.artwork"
+                :desaturated="!item.is_available"
+                compact
+              />
+              <div class="min-w-0 flex-1">
+                <div class="flex items-baseline justify-between gap-2">
+                  <p class="text-sm font-semibold text-[var(--color-ink)] truncate">{{ item.name }}</p>
+                  <span class="font-semibold tabular-nums text-sm text-[var(--color-ink)] shrink-0">
+                    {{ formatCurrency(item.price) }}
+                  </span>
+                </div>
+                <p class="text-xs text-[var(--color-muted)]">
+                  {{ menuStore.getCategoryName(item.category_id) }}<template v-if="item.is_popular"> · Popular</template>
+                </p>
+                <button
+                  type="button"
+                  class="mt-1 inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border transition-ui cursor-pointer tabular-nums"
+                  :class="stockBadgeClass(item)"
+                  @click="openStockModal(item)"
+                >
+                  {{ stockBadgeLabel(item) }}
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              <BaseSwitch
+                :model-value="item.is_available"
+                :label="item.is_available ? 'Available' : 'Sold out'"
+                @update:model-value="menuStore.toggleAvailability(item.id)"
+              />
+              <BaseButton variant="outline" size="sm" @click="openEditor(item)">Edit</BaseButton>
+            </div>
+          </li>
+        </ul>
+
+        <!-- Desktop Table -->
+        <div class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/70 text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                <th class="py-2.5 pl-4 pr-3">Dish</th>
+                <th class="py-2.5 px-3">Category</th>
+                <th class="py-2.5 px-3 text-right">Price</th>
+                <th class="py-2.5 px-3">Daily Stock</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 pl-3 pr-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--color-line)]">
+              <tr
+                v-for="item in filteredItems"
+                :key="item.id"
+                class="transition-ui"
+                :class="!item.is_available ? 'bg-[var(--color-surface-alt)]/40' : 'hover:bg-[var(--color-bg)]/50'"
+              >
+                <td class="py-2.5 pl-4 pr-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <DishArtwork
+                      :name="item.name"
+                      :image="item.image"
+                      :artwork="item.artwork"
+                      :desaturated="!item.is_available"
+                      compact
+                    />
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2">
+                        <span
+                          class="font-semibold text-[var(--color-ink)] truncate"
+                          :class="{ 'text-[var(--color-muted)]': !item.is_available }"
+                        >
+                          {{ item.name }}
+                        </span>
+                        <span
+                          v-if="item.is_popular"
+                          class="px-1.5 py-0.5 rounded bg-[var(--color-surface-alt)] text-[11px] font-medium text-[var(--color-muted)] shrink-0"
+                        >
+                          Popular
+                        </span>
+                      </div>
+                      <p
+                        v-if="item.description"
+                        class="text-xs text-[var(--color-muted)] truncate max-w-[28ch] xl:max-w-[38ch]"
+                      >
+                        {{ item.description }}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+
+                <td class="py-2.5 px-3 text-xs font-medium text-[var(--color-muted)] whitespace-nowrap">
+                  {{ menuStore.getCategoryName(item.category_id) }}
+                </td>
+
+                <td class="py-2.5 px-3 text-right font-semibold tabular-nums text-[var(--color-ink)] whitespace-nowrap">
+                  {{ formatCurrency(item.price) }}
+                </td>
+
+                <td class="py-2.5 px-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border transition-ui cursor-pointer tabular-nums"
+                    :class="stockBadgeClass(item)"
+                    title="Set daily portion stock"
+                    @click="openStockModal(item)"
+                  >
+                    {{ stockBadgeLabel(item) }}
+                  </button>
+                </td>
+
+                <td class="py-2.5 px-3 whitespace-nowrap">
+                  <BaseSwitch
+                    :model-value="item.is_available"
+                    :label="item.is_available ? 'Available' : 'Sold out'"
+                    @update:model-value="menuStore.toggleAvailability(item.id)"
+                  />
+                </td>
+
+                <td class="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                  <BaseButton variant="ghost" size="sm" @click="openEditor(item)">
+                    Edit
+                  </BaseButton>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </template>
+
+    <!-- TAB 2: PRESET STORE PROMOS -->
     <section
       v-else
-      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden"
+      aria-label="Store promos"
+      class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden"
     >
-      <!-- Mobile (< 768px) stacked list -->
-      <ul class="md:hidden divide-y divide-[var(--color-line)]">
-        <li
-          v-for="item in filteredItems"
-          :key="`mob-${item.id}`"
-          class="p-4 space-y-3"
-          :class="!item.is_available ? 'bg-[var(--color-surface-alt)]/45' : ''"
-        >
-          <div class="flex items-start gap-3">
-            <DishArtwork
-              :name="item.name"
-              :image="item.image"
-              :artwork="item.artwork"
-              :desaturated="!item.is_available"
-              compact
-            />
-            <div class="min-w-0 flex-1">
-              <div class="flex items-baseline justify-between gap-2">
-                <p class="font-display text-lg font-semibold text-[var(--color-ink)] truncate">
-                  {{ item.name }}
-                </p>
-                <span class="font-semibold tabular-nums text-base text-[var(--color-ink)] shrink-0">
-                  {{ formatCurrency(item.price) }}
-                </span>
-              </div>
-              <p class="text-sm text-[var(--color-muted)]">
-                {{ menuStore.getCategoryName(item.category_id) }}<template v-if="item.is_popular"> · Featured</template>
-              </p>
-            </div>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <BaseSwitch
-              :model-value="item.is_available"
-              :label="item.is_available ? 'Available' : 'Sold out'"
-              @update:model-value="menuStore.toggleAvailability(item.id)"
-            />
-            <BaseButton variant="outline" size="sm" @click="openEditor(item)">
-              Edit
-            </BaseButton>
-          </div>
-        </li>
-      </ul>
+      <div class="px-4 py-3 border-b border-[var(--color-line)] flex flex-wrap items-center justify-between gap-2 bg-[var(--color-bg)]/50">
+        <p class="text-sm text-[var(--color-muted)]">
+          Reusable checkout discounts shown on Cashier payment screens.
+        </p>
+        <BaseButton variant="ghost" size="sm" icon="refresh" :loading="isLoadingPromos" @click="loadPromos(false)">
+          Refresh
+        </BaseButton>
+      </div>
 
-      <!-- Tablet / Desktop Table -->
-      <div class="hidden md:block overflow-x-auto">
-        <table class="w-full text-left text-base">
+      <div v-if="promoError && promos.length === 0" class="px-6 py-10 text-center space-y-2">
+        <p class="text-sm font-semibold text-[var(--color-berry-ink)]">{{ promoError }}</p>
+        <BaseButton variant="outline" size="sm" @click="loadPromos(false)">Try again</BaseButton>
+      </div>
+
+      <div v-else-if="promos.length === 0" class="px-6 py-12 text-center space-y-3">
+        <p class="text-base font-semibold text-[var(--color-ink)]">No preset promos yet</p>
+        <p class="text-sm text-[var(--color-muted)] max-w-[40ch] mx-auto">
+          Add storewide promos like Senior/Barkada deals or weekday lunch discounts for one-click cashier checkout.
+        </p>
+        <BaseButton variant="primary" size="sm" icon="plus" @click="openPromoModal()">
+          Add First Promo
+        </BaseButton>
+      </div>
+
+      <div v-else class="overflow-x-auto">
+        <table class="w-full text-left text-sm">
           <thead>
-            <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/60 text-sm text-[var(--color-muted)]">
-              <th class="py-3.5 px-5 font-semibold">Dish</th>
-              <th class="py-3.5 px-4 font-semibold">Category</th>
-              <th class="py-3.5 px-4 font-semibold text-right">Price</th>
-              <th class="py-3.5 px-4 font-semibold">Availability</th>
-              <th class="py-3.5 px-5 font-semibold text-right">Action</th>
+            <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/70 text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+              <th class="py-2.5 px-4">Promo Name</th>
+              <th class="py-2.5 px-3">Discount</th>
+              <th class="py-2.5 px-3 text-right">Min. Spend</th>
+              <th class="py-2.5 px-3">Status</th>
+              <th class="py-2.5 px-4 text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--color-line)]">
-            <tr
-              v-for="item in filteredItems"
-              :key="item.id"
-              class="transition-ui"
-              :class="!item.is_available ? 'bg-[var(--color-surface-alt)]/45' : 'hover:bg-[var(--color-bg)]/50'"
-            >
-              <td class="py-3.5 px-5">
-                <div class="flex items-center gap-3.5">
-                  <DishArtwork
-                    :name="item.name"
-                    :image="item.image"
-                    :artwork="item.artwork"
-                    :desaturated="!item.is_available"
-                    compact
-                  />
-                  <div class="min-w-0">
-                    <div class="flex items-baseline gap-2 flex-wrap">
-                      <span
-                        class="font-display text-[1.1875rem] leading-snug font-semibold text-[var(--color-ink)]"
-                        :class="{ 'text-[var(--color-muted)]': !item.is_available }"
-                      >
-                        {{ item.name }}
-                      </span>
-                      <span
-                        v-if="item.is_popular"
-                        class="text-[15px] font-medium text-[var(--color-muted)]"
-                      >
-                        · Featured
-                      </span>
-                    </div>
-                    <p
-                      v-if="item.description"
-                      class="text-sm text-[var(--color-muted)] truncate max-w-[44ch]"
-                    >
-                      {{ item.description }}
-                    </p>
-                  </div>
-                </div>
+            <tr v-for="promo in promos" :key="promo.id" class="hover:bg-[var(--color-bg)]/40 transition-ui">
+              <td class="py-3 px-4 font-semibold text-[var(--color-ink)]">{{ promo.name }}</td>
+              <td class="py-3 px-3 tabular-nums font-medium text-[var(--color-accent)]">
+                {{ promo.discount_type === 'percent' ? `${promo.value}% off` : `${formatCurrency(promo.value)} off` }}
               </td>
-
-              <td class="py-3.5 px-4 text-base text-[var(--color-muted)] whitespace-nowrap">
-                {{ menuStore.getCategoryName(item.category_id) }}
+              <td class="py-3 px-3 text-right tabular-nums text-[var(--color-muted)]">
+                {{ promo.min_order_amount > 0 ? formatCurrency(promo.min_order_amount) : '—' }}
               </td>
-
-              <td class="py-3.5 px-4 text-right font-semibold tabular-nums text-[var(--color-ink)] whitespace-nowrap">
-                {{ formatCurrency(item.price) }}
-              </td>
-
-              <!-- Term 6: Optimistic Sold-Out Switch wrapping @vuetify/v0 Switch.Root -->
-              <td class="py-3.5 px-4 whitespace-nowrap">
+              <td class="py-3 px-3">
                 <BaseSwitch
-                  :model-value="item.is_available"
-                  :label="item.is_available ? 'Available' : 'Sold out'"
-                  @update:model-value="menuStore.toggleAvailability(item.id)"
+                  :model-value="promo.is_active"
+                  :label="promo.is_active ? 'Active' : 'Paused'"
+                  @update:model-value="handleTogglePromo(promo)"
                 />
               </td>
-
-              <td class="py-3.5 px-5 text-right whitespace-nowrap">
-                <BaseButton variant="outline" size="sm" @click="openEditor(item)">
-                  Edit
-                </BaseButton>
+              <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
+                <BaseButton variant="ghost" size="sm" @click="openPromoModal(promo)">Edit</BaseButton>
+                <BaseButton variant="ghost" size="sm" icon="trash" @click="handleDeletePromo(promo)">Remove</BaseButton>
               </td>
             </tr>
           </tbody>
@@ -208,55 +390,46 @@
       </div>
     </section>
 
-    <!-- Add / Edit Dish Modal (wrapping @vuetify/v0 Dialog) -->
+    <!-- Add / Edit Dish Modal -->
     <BaseDialog
       v-model="isEditorOpen"
       :title="form.id ? 'Edit dish' : 'Add new dish'"
       subtitle="Price changes only apply to new orders — past receipts stay untouched."
+      max-width="md"
     >
-      <form id="dish-editor-form" novalidate class="space-y-4" @submit.prevent="saveDish">
-        <!-- Dish Photo Upload (Click or Drag & Drop with 4:3 live preview) -->
-        <div class="space-y-1.5">
-          <label for="dish-photo-input" class="block text-sm font-semibold text-[var(--color-ink)]">
-            Dish photo
+      <form id="dish-editor-form" class="space-y-4" @submit.prevent="saveDish">
+        <div class="space-y-2">
+          <label class="block text-sm font-semibold text-[var(--color-ink)]">
+            Dish photo (optional)
           </label>
-
           <input
             ref="fileInputRef"
-            id="dish-photo-input"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             class="sr-only"
             @change="handleFileSelect"
           />
 
-          <!-- Preview State when an image is uploaded or already set -->
           <div
             v-if="imagePreviewUrl"
             class="rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-bg)] overflow-hidden"
           >
-            <div class="aspect-[4/3] w-full max-h-48 overflow-hidden bg-[var(--color-surface-alt)]">
-              <img
-                :src="imagePreviewUrl"
-                :alt="form.name || 'Dish preview'"
-                class="w-full h-full object-cover"
-              />
+            <div class="aspect-[4/3] w-full max-h-44 overflow-hidden bg-[var(--color-surface-alt)]">
+              <img :src="imagePreviewUrl" :alt="form.name || 'Dish preview'" class="w-full h-full object-cover" />
             </div>
-            <div class="px-3.5 py-2.5 flex items-center justify-between gap-2 border-t border-[var(--color-line)]">
-              <span class="text-sm text-[var(--color-muted)] truncate">
-                {{ selectedFileName || 'Current dish photo' }}
-              </span>
+            <div class="px-3.5 py-2 flex items-center justify-between gap-2 border-t border-[var(--color-line)]">
+              <span class="text-xs text-[var(--color-muted)] truncate">{{ selectedFileName || 'Current dish photo' }}</span>
               <div class="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  class="min-h-[44px] px-3 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
+                  class="min-h-[36px] px-2.5 rounded text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] cursor-pointer"
                   @click="triggerFilePicker"
                 >
                   Change photo
                 </button>
                 <button
                   type="button"
-                  class="min-h-[44px] px-3 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-muted)] hover:text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)] transition-ui cursor-pointer"
+                  class="min-h-[36px] px-2.5 rounded text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)] cursor-pointer"
                   @click="removePhoto"
                 >
                   Remove
@@ -265,45 +438,32 @@
             </div>
           </div>
 
-          <!-- Empty Upload Dropzone -->
           <button
             v-else
             type="button"
-            class="w-full min-h-[128px] px-4 py-5 rounded-[var(--radius-input)] border-2 border-dashed flex flex-col items-center justify-center gap-2 text-center transition-ui cursor-pointer"
+            class="w-full min-h-[112px] px-4 py-4 rounded-[var(--radius-input)] border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-center transition-ui cursor-pointer"
             :class="
               isDraggingFile
                 ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)]'
-                : 'border-[var(--color-line-strong)] bg-[var(--color-bg)] hover:border-[var(--color-accent)] hover:bg-[var(--color-surface-alt)]/60'
+                : 'border-[var(--color-line-strong)] bg-[var(--color-bg)] hover:border-[var(--color-accent)]'
             "
             @click="triggerFilePicker"
             @dragover.prevent="isDraggingFile = true"
             @dragleave.prevent="isDraggingFile = false"
             @drop.prevent="handleFileDrop"
           >
-            <span class="w-10 h-10 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] flex items-center justify-center text-[var(--color-accent)]">
-              <BaseIcon name="upload" :size="20" />
-            </span>
-            <span class="text-base font-semibold text-[var(--color-ink)]">
-              Click to upload a photo
-            </span>
-            <span class="text-sm text-[var(--color-muted)]">
-              or drag and drop · JPG, PNG, or WebP (max 5 MB)
-            </span>
+            <BaseIcon name="upload" :size="18" custom-class="text-[var(--color-accent)]" />
+            <span class="text-sm font-semibold text-[var(--color-ink)]">Upload dish photo</span>
+            <span class="text-xs text-[var(--color-muted)]">JPG, PNG, or WebP (max 5 MB)</span>
           </button>
 
-          <p
-            v-if="uploadError"
-            role="alert"
-            class="text-sm font-semibold text-[var(--color-berry-ink)]"
-          >
+          <p v-if="uploadError" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
             {{ uploadError }}
           </p>
         </div>
 
         <div class="space-y-1.5">
-          <label for="dish-name" class="block text-sm font-semibold text-[var(--color-ink)]">
-            Dish name
-          </label>
+          <label for="dish-name" class="block text-sm font-semibold text-[var(--color-ink)]">Dish name</label>
           <input
             id="dish-name"
             v-model="form.name"
@@ -311,41 +471,23 @@
             required
             placeholder="e.g. Sinigang na Baboy"
             :aria-invalid="formErrors.name ? 'true' : undefined"
-            :aria-describedby="formErrors.name ? 'dish-name-error' : undefined"
-            class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
             :class="formErrors.name ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
             @input="formErrors.name = ''"
           />
-          <p
-            v-if="formErrors.name"
-            id="dish-name-error"
-            role="alert"
-            class="text-sm font-semibold text-[var(--color-berry-ink)]"
-          >
+          <p v-if="formErrors.name" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
             {{ formErrors.name }}
           </p>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div class="space-y-1.5">
-            <label for="dish-category" class="block text-sm font-semibold text-[var(--color-ink)]">
-              Category
-            </label>
-            <select
-              id="dish-category"
-              v-model.number="form.category_id"
-              class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-            >
-              <option v-for="cat in menuStore.categories" :key="cat.id" :value="cat.id">
-                {{ cat.name }}
-              </option>
-            </select>
+            <label for="dish-category" class="block text-sm font-semibold text-[var(--color-ink)]">Category</label>
+            <BaseSelect id="dish-category" v-model="form.category_id" :options="categorySelectOptions" aria-label="Category" />
           </div>
 
           <div class="space-y-1.5">
-            <label for="dish-price" class="block text-sm font-semibold text-[var(--color-ink)]">
-              Price (PHP)
-            </label>
+            <label for="dish-price" class="block text-sm font-semibold text-[var(--color-ink)]">Price (PHP)</label>
             <input
               id="dish-price"
               v-model.number="form.price"
@@ -354,55 +496,270 @@
               step="0.01"
               required
               :aria-invalid="formErrors.price ? 'true' : undefined"
-              :aria-describedby="formErrors.price ? 'dish-price-error' : undefined"
-              class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
               :class="formErrors.price ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
               @input="formErrors.price = ''"
             />
-            <p
-              v-if="formErrors.price"
-              id="dish-price-error"
-              role="alert"
-              class="text-sm font-semibold text-[var(--color-berry-ink)]"
-            >
+            <p v-if="formErrors.price" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
               {{ formErrors.price }}
             </p>
           </div>
         </div>
 
         <div class="space-y-1.5">
-          <label for="dish-desc" class="block text-sm font-semibold text-[var(--color-ink)]">
-            Short note (optional)
-          </label>
+          <label for="dish-desc" class="block text-sm font-semibold text-[var(--color-ink)]">Description</label>
           <textarea
             id="dish-desc"
             v-model="form.description"
             rows="2"
-            placeholder="Brief ingredient note if needed"
-            class="w-full px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            placeholder="Brief ingredient note if helpful"
+            class="w-full px-3 py-2 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
           />
         </div>
 
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="space-y-1.5">
+            <label for="dish-daily-stock" class="block text-sm font-semibold text-[var(--color-ink)]">Daily portion limit</label>
+            <input
+              id="dish-daily-stock"
+              v-model="form.daily_stock"
+              type="number"
+              min="0"
+              max="9999"
+              step="1"
+              placeholder="Unlimited"
+              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="dish-low-threshold" class="block text-sm font-semibold text-[var(--color-ink)]">Low-stock alert at</label>
+            <input
+              id="dish-low-threshold"
+              v-model.number="form.low_stock_threshold"
+              type="number"
+              min="1"
+              max="100"
+              step="1"
+              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+        </div>
+
         <div class="flex items-center justify-between pt-1">
-          <span id="dish-popular-label" class="text-sm font-semibold text-[var(--color-ink)]">
-            Highlight as Popular dish
-          </span>
+          <span id="dish-popular-label" class="text-sm font-semibold text-[var(--color-ink)]">Mark as Popular dish</span>
           <BaseSwitch v-model="form.is_popular" aria-labelledby="dish-popular-label" />
         </div>
       </form>
 
       <template #footer>
-        <BaseButton variant="ghost" size="md" @click="isEditorOpen = false">
-          Cancel
-        </BaseButton>
-        <BaseButton
-          type="submit"
-          form="dish-editor-form"
-          variant="primary"
-          size="md"
-          :loading="isSaving"
-        >
-          {{ form.id ? 'Save changes' : 'Add to menu' }}
+        <div class="flex flex-wrap items-center justify-between gap-2 w-full">
+          <div v-if="form.id">
+            <BaseButton v-if="!confirmDeleteDish" variant="ghost" size="md" icon="trash" @click="confirmDeleteDish = true">
+              Delete dish
+            </BaseButton>
+            <BaseButton v-else variant="danger" size="md" :loading="isDeletingDish" @click="handleDeleteDish">
+              Confirm delete
+            </BaseButton>
+          </div>
+          <span v-else />
+
+          <div class="flex items-center gap-2">
+            <BaseButton variant="outline" size="md" @click="isEditorOpen = false">Cancel</BaseButton>
+            <BaseButton type="submit" form="dish-editor-form" variant="primary" size="md" :loading="isSaving">
+              {{ isSaving ? 'Saving...' : 'Save Dish' }}
+            </BaseButton>
+          </div>
+        </div>
+      </template>
+    </BaseDialog>
+
+    <!-- Menu Categories Modal -->
+    <BaseDialog
+      v-model="isCategoriesOpen"
+      title="Menu categories"
+      subtitle="Add, rename, or remove empty categories across your catalog."
+      max-width="md"
+    >
+      <div class="space-y-4">
+        <form class="flex items-center gap-2" @submit.prevent="handleCreateCategory">
+          <input
+            v-model="newCategoryName"
+            type="text"
+            maxlength="60"
+            placeholder="New category name (e.g. Breakfast)"
+            class="flex-1 min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+          />
+          <BaseButton type="submit" variant="primary" size="md" :loading="isSavingCategory" :disabled="!newCategoryName.trim()">
+            Add
+          </BaseButton>
+        </form>
+
+        <ul class="divide-y divide-[var(--color-line)] border-t border-[var(--color-line)]">
+          <li v-for="cat in menuStore.categories" :key="cat.id" class="py-2.5 flex items-center justify-between gap-2">
+            <template v-if="editingCategoryId === cat.id">
+              <input
+                v-model="editingCategoryName"
+                type="text"
+                maxlength="60"
+                class="flex-1 min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              />
+              <BaseButton variant="primary" size="sm" :loading="isSavingCategory" @click="handleUpdateCategory(cat.id)">Save</BaseButton>
+              <BaseButton variant="ghost" size="sm" @click="editingCategoryId = null">Cancel</BaseButton>
+            </template>
+            <template v-else>
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-[var(--color-ink)] truncate">{{ cat.name }}</p>
+                <p class="text-xs text-[var(--color-muted)] tabular-nums">{{ categoryItemCount(cat.id) }} dishes</p>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <BaseButton variant="ghost" size="sm" @click="startEditCategory(cat.id, cat.name)">Rename</BaseButton>
+                <BaseButton variant="ghost" size="sm" icon="trash" :disabled="categoryItemCount(cat.id) > 0 || isSavingCategory" @click="handleDeleteCategory(cat.id)">
+                  Delete
+                </BaseButton>
+              </div>
+            </template>
+          </li>
+        </ul>
+      </div>
+      <template #footer>
+        <BaseButton variant="primary" size="md" @click="isCategoriesOpen = false">Done</BaseButton>
+      </template>
+    </BaseDialog>
+
+    <!-- Quick Stock Modal -->
+    <BaseDialog
+      v-model="isStockModalOpen"
+      title="Daily portion stock"
+      :subtitle="stockTarget ? `Remaining portions for ${stockTarget.name}.` : ''"
+      max-width="sm"
+    >
+      <form id="stock-update-form" class="space-y-4" @submit.prevent="saveStockModal">
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            class="px-2.5 py-1 rounded text-xs font-semibold border border-[var(--color-line)] bg-[var(--color-bg)] hover:border-[var(--color-line-strong)] cursor-pointer"
+            @click="stockModalValue = ''"
+          >
+            Unlimited
+          </button>
+          <button
+            v-for="presetQty in [10, 20, 30, 50]"
+            :key="presetQty"
+            type="button"
+            class="px-2.5 py-1 rounded text-xs font-semibold border border-[var(--color-line)] bg-[var(--color-bg)] hover:border-[var(--color-line-strong)] cursor-pointer tabular-nums"
+            @click="stockModalValue = String(presetQty)"
+          >
+            {{ presetQty }} portions
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="quick-stock-qty" class="block text-sm font-semibold text-[var(--color-ink)]">Remaining today</label>
+            <input
+              id="quick-stock-qty"
+              v-model="stockModalValue"
+              type="number"
+              min="0"
+              max="9999"
+              step="1"
+              placeholder="Unlimited"
+              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="quick-stock-warn" class="block text-sm font-semibold text-[var(--color-ink)]">Low-stock alert at</label>
+            <input
+              id="quick-stock-warn"
+              v-model.number="stockModalThreshold"
+              type="number"
+              min="1"
+              max="100"
+              step="1"
+              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+        </div>
+      </form>
+      <template #footer>
+        <BaseButton variant="outline" size="md" @click="isStockModalOpen = false">Cancel</BaseButton>
+        <BaseButton type="submit" form="stock-update-form" variant="primary" size="md" :loading="isSavingStock">Save Stock</BaseButton>
+      </template>
+    </BaseDialog>
+
+    <!-- Add / Edit Promo Modal -->
+    <BaseDialog
+      v-model="isPromoModalOpen"
+      :title="promoForm.id ? 'Edit store promo' : 'Add store promo'"
+      subtitle="Active promos appear in one click during Cashier checkout."
+      max-width="sm"
+    >
+      <form id="promo-editor-form" class="space-y-4" @submit.prevent="savePromoModal">
+        <div class="space-y-1">
+          <label for="promo-name" class="block text-sm font-semibold text-[var(--color-ink)]">Promo name</label>
+          <input
+            id="promo-name"
+            v-model="promoForm.name"
+            type="text"
+            required
+            maxlength="100"
+            placeholder="e.g. Barkada 10% Off"
+            class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="promo-type" class="block text-sm font-semibold text-[var(--color-ink)]">Discount type</label>
+            <BaseSelect
+              id="promo-type"
+              v-model="promoForm.discount_type"
+              :options="[
+                { label: 'Percent (%)', value: 'percent' },
+                { label: 'Fixed (₱)', value: 'fixed' },
+              ]"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label for="promo-value" class="block text-sm font-semibold text-[var(--color-ink)]">
+              {{ promoForm.discount_type === 'percent' ? 'Percent off (%)' : 'Amount off (₱)' }}
+            </label>
+            <input
+              id="promo-value"
+              v-model.number="promoForm.value"
+              type="number"
+              min="0.01"
+              :max="promoForm.discount_type === 'percent' ? 100 : 99999"
+              step="0.01"
+              required
+              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label for="promo-min" class="block text-sm font-semibold text-[var(--color-ink)]">Minimum order spend (₱)</label>
+          <input
+            id="promo-min"
+            v-model.number="promoForm.min_order_amount"
+            type="number"
+            min="0"
+            step="1"
+            class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+          />
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <span id="promo-active-label" class="text-sm font-semibold text-[var(--color-ink)]">Active on POS &amp; Cashier</span>
+          <BaseSwitch v-model="promoForm.is_active" aria-labelledby="promo-active-label" />
+        </div>
+      </form>
+      <template #footer>
+        <BaseButton variant="outline" size="md" @click="isPromoModalOpen = false">Cancel</BaseButton>
+        <BaseButton type="submit" form="promo-editor-form" variant="primary" size="md" :loading="isSavingPromo">
+          {{ promoForm.id ? 'Save Promo' : 'Create Promo' }}
         </BaseButton>
       </template>
     </BaseDialog>
@@ -411,26 +768,73 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
-import type { MenuItem } from '@/types'
+import { useRoute } from 'vue-router'
+import type { MenuItem, Promo, PromoType } from '@/types'
+import { extractApiErrorMessage } from '@/services/api'
+import {
+  getPromos,
+  createPromo,
+  updatePromo,
+  togglePromoActive,
+  deletePromo,
+} from '@/services/promoService'
 import { useMenuStore } from '@/stores/menu'
+import { useToastStore } from '@/stores/toast'
 import { formatCurrency } from '@/utils/format'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseCombobox from '@/components/base/BaseCombobox.vue'
 import type { ComboboxOption } from '@/components/base/BaseCombobox.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
+import type { SelectOption } from '@/components/base/BaseSelect.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 import DishArtwork from '@/components/base/DishArtwork.vue'
 
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024 // 5 MB
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
+const route = useRoute()
 const menuStore = useMenuStore()
+const toastStore = useToastStore()
 
+type StockFilterKey = 'all' | 'available' | 'low_stock' | 'sold_out' | 'popular'
+
+const activeTab = ref<'menu' | 'promos'>('menu')
 const searchQuery = ref<string | number | null>('')
 const categoryFilter = ref<number | null>(null)
+const stockFilter = ref<StockFilterKey>('all')
 const isEditorOpen = ref(false)
 const isSaving = ref(false)
+const confirmDeleteDish = ref(false)
+const isDeletingDish = ref(false)
+
+const promos = ref<Promo[]>([])
+const promosLoaded = ref(false)
+const isLoadingPromos = ref(false)
+const promoError = ref<string | null>(null)
+const isPromoModalOpen = ref(false)
+const isSavingPromo = ref(false)
+const promoForm = reactive({
+  id: undefined as number | undefined,
+  name: '',
+  discount_type: 'percent' as PromoType,
+  value: 10,
+  min_order_amount: 0,
+  is_active: true,
+})
+
+const isStockModalOpen = ref(false)
+const isSavingStock = ref(false)
+const stockTarget = ref<MenuItem | null>(null)
+const stockModalValue = ref('')
+const stockModalThreshold = ref(5)
+
+const isCategoriesOpen = ref(false)
+const newCategoryName = ref('')
+const editingCategoryId = ref<number | null>(null)
+const editingCategoryName = ref('')
+const isSavingCategory = ref(false)
 
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const selectedImageFile = ref<File | null>(null)
@@ -440,10 +844,7 @@ const uploadError = ref<string | null>(null)
 const isDraggingFile = ref(false)
 let activeObjectUrl: string | null = null
 
-const formErrors = reactive({
-  name: '',
-  price: '',
-})
+const formErrors = reactive({ name: '', price: '' })
 
 const form = reactive({
   id: undefined as number | undefined,
@@ -452,6 +853,8 @@ const form = reactive({
   price: 150,
   description: '',
   is_popular: false,
+  daily_stock: '' as string | number,
+  low_stock_threshold: 5,
   image: undefined as string | undefined,
 })
 
@@ -464,9 +867,45 @@ const revokePreviewObjectUrl = () => {
 
 onUnmounted(revokePreviewObjectUrl)
 
-onMounted(() => {
+const loadPromos = async (silent = false) => {
+  isLoadingPromos.value = true
+  promoError.value = null
+  try {
+    promos.value = await getPromos()
+    promosLoaded.value = true
+  } catch (err: unknown) {
+    const msg = extractApiErrorMessage(err, 'Could not load promos.')
+    if (!silent) {
+      promoError.value = msg
+      toastStore.error('Promos', msg)
+    }
+  } finally {
+    isLoadingPromos.value = false
+  }
+}
+
+const switchToPromosTab = () => {
+  activeTab.value = 'promos'
+  if (!promosLoaded.value) {
+    void loadPromos(false)
+  }
+}
+
+onMounted(async () => {
   if (menuStore.items.length === 0) {
-    menuStore.fetchMenu()
+    await menuStore.fetchMenu()
+  }
+  if (route.query.tab === 'promos') {
+    activeTab.value = 'promos'
+    await loadPromos(false)
+  } else {
+    void loadPromos(true)
+  }
+
+  if (route.query.add === 'dish') {
+    openEditor()
+  } else if (route.query.add === 'category') {
+    openCategoriesModal()
   }
 })
 
@@ -479,10 +918,30 @@ const searchOptions = computed<ComboboxOption[]>(() =>
   })),
 )
 
+const availableCount = computed(() => menuStore.items.filter((i) => i.is_available).length)
+const lowStockCount = computed(() => menuStore.lowStockItems.length)
+const soldOutCount = computed(() => menuStore.items.filter((i) => !i.is_available).length)
+const popularCount = computed(() => menuStore.items.filter((i) => i.is_popular).length)
+
+const statusFilterOptions = computed<{ label: string; value: StockFilterKey; count: number }[]>(() => [
+  { label: 'All', value: 'all', count: menuStore.items.length },
+  { label: 'Available', value: 'available', count: availableCount.value },
+  { label: 'Sold out', value: 'sold_out', count: soldOutCount.value },
+  { label: 'Low stock', value: 'low_stock', count: lowStockCount.value },
+  { label: 'Popular', value: 'popular', count: popularCount.value },
+])
+
+const isItemLowStock = (item: MenuItem): boolean =>
+  item.daily_stock != null && item.daily_stock <= (item.low_stock_threshold ?? 5)
+
 const filteredItems = computed(() => {
   const q = String(searchQuery.value ?? '').trim().toLowerCase()
   return menuStore.items.filter((item) => {
     if (categoryFilter.value !== null && item.category_id !== categoryFilter.value) return false
+    if (stockFilter.value === 'available' && !item.is_available) return false
+    if (stockFilter.value === 'low_stock' && !isItemLowStock(item)) return false
+    if (stockFilter.value === 'sold_out' && item.is_available) return false
+    if (stockFilter.value === 'popular' && !item.is_popular) return false
     if (!q) return true
     return (
       item.name.toLowerCase().includes(q) ||
@@ -491,6 +950,118 @@ const filteredItems = computed(() => {
   })
 })
 
+const stockBadgeLabel = (item: MenuItem): string => {
+  if (item.daily_stock == null) return 'Unlimited'
+  if (item.daily_stock <= 0) return '0 left (86)'
+  if (item.daily_stock <= (item.low_stock_threshold ?? 5)) return `Low · ${item.daily_stock} left`
+  return `${item.daily_stock} left`
+}
+
+const stockBadgeClass = (item: MenuItem): string => {
+  if (item.daily_stock == null) {
+    return 'bg-transparent text-[var(--color-muted)] border-[var(--color-line)] hover:border-[var(--color-line-strong)] hover:text-[var(--color-ink)]'
+  }
+  if (item.daily_stock <= 0) {
+    return 'bg-[var(--color-berry-bg)] text-[var(--color-berry-ink)] border-[var(--color-berry)]/40'
+  }
+  if (item.daily_stock <= (item.low_stock_threshold ?? 5)) {
+    return 'bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] border-[var(--color-honey)]/45'
+  }
+  return 'bg-[var(--color-leaf-bg)] text-[var(--color-leaf-ink)] border-[var(--color-leaf)]/40'
+}
+
+const openStockModal = (item: MenuItem) => {
+  stockTarget.value = item
+  stockModalValue.value = item.daily_stock != null ? String(item.daily_stock) : ''
+  stockModalThreshold.value = item.low_stock_threshold ?? 5
+  isStockModalOpen.value = true
+}
+
+const saveStockModal = async () => {
+  if (!stockTarget.value) return
+  isSavingStock.value = true
+  try {
+    const trimmed = String(stockModalValue.value ?? '').trim()
+    const parsed = trimmed === '' ? null : Math.max(0, Math.floor(Number(trimmed)))
+    const ok = await menuStore.updateStock(
+      stockTarget.value.id,
+      parsed,
+      Math.max(1, Math.floor(Number(stockModalThreshold.value) || 5)),
+    )
+    if (ok) isStockModalOpen.value = false
+  } finally {
+    isSavingStock.value = false
+  }
+}
+
+const openPromoModal = (promo?: Promo) => {
+  if (promo) {
+    promoForm.id = promo.id
+    promoForm.name = promo.name
+    promoForm.discount_type = promo.discount_type
+    promoForm.value = promo.value
+    promoForm.min_order_amount = promo.min_order_amount
+    promoForm.is_active = promo.is_active
+  } else {
+    promoForm.id = undefined
+    promoForm.name = ''
+    promoForm.discount_type = 'percent'
+    promoForm.value = 10
+    promoForm.min_order_amount = 0
+    promoForm.is_active = true
+  }
+  isPromoModalOpen.value = true
+}
+
+const savePromoModal = async () => {
+  const cleanName = promoForm.name.trim()
+  if (!cleanName) return
+  isSavingPromo.value = true
+  try {
+    const payload = {
+      name: cleanName,
+      discount_type: promoForm.discount_type,
+      value: Number(promoForm.value),
+      min_order_amount: Number(promoForm.min_order_amount || 0),
+      is_active: promoForm.is_active,
+    }
+    if (promoForm.id) {
+      const updated = await updatePromo(promoForm.id, payload)
+      promos.value = promos.value.map((p) => (p.id === updated.id ? updated : p))
+      toastStore.success('Promo updated', `${updated.name} saved.`)
+    } else {
+      const created = await createPromo(payload)
+      promos.value.unshift(created)
+      promosLoaded.value = true
+      toastStore.success('Promo created', `${created.name} is ready for cashiers.`)
+    }
+    isPromoModalOpen.value = false
+  } catch (err: unknown) {
+    toastStore.error('Save failed', extractApiErrorMessage(err, 'Could not save promo.'))
+  } finally {
+    isSavingPromo.value = false
+  }
+}
+
+const handleTogglePromo = async (promo: Promo) => {
+  try {
+    const updated = await togglePromoActive(promo.id)
+    promos.value = promos.value.map((p) => (p.id === updated.id ? updated : p))
+  } catch (err: unknown) {
+    toastStore.error('Failed', extractApiErrorMessage(err, 'Could not update promo status.'))
+  }
+}
+
+const handleDeletePromo = async (promo: Promo) => {
+  try {
+    await deletePromo(promo.id)
+    promos.value = promos.value.filter((p) => p.id !== promo.id)
+    toastStore.info('Promo removed', `${promo.name} deleted.`)
+  } catch (err: unknown) {
+    toastStore.error('Failed', extractApiErrorMessage(err, 'Could not remove promo.'))
+  }
+}
+
 const triggerFilePicker = () => {
   fileInputRef.value?.click()
 }
@@ -498,14 +1069,13 @@ const triggerFilePicker = () => {
 const applySelectedFile = (file: File) => {
   uploadError.value = null
   if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-    uploadError.value = 'Unsupported file type. Please choose a JPG, PNG, or WebP image.'
+    uploadError.value = 'Unsupported file type. Please choose JPG, PNG, or WebP.'
     return
   }
   if (file.size > MAX_IMAGE_BYTES) {
-    uploadError.value = 'That photo is larger than 5 MB. Please choose a smaller image.'
+    uploadError.value = 'That photo is larger than 5 MB. Choose a smaller image.'
     return
   }
-
   revokePreviewObjectUrl()
   activeObjectUrl = URL.createObjectURL(file)
   selectedImageFile.value = file
@@ -542,6 +1112,7 @@ const openEditor = (item?: MenuItem) => {
   uploadError.value = null
   formErrors.name = ''
   formErrors.price = ''
+  confirmDeleteDish.value = false
   isDraggingFile.value = false
 
   if (item) {
@@ -551,6 +1122,8 @@ const openEditor = (item?: MenuItem) => {
     form.price = item.price
     form.description = item.description ?? ''
     form.is_popular = Boolean(item.is_popular)
+    form.daily_stock = item.daily_stock != null ? item.daily_stock : ''
+    form.low_stock_threshold = item.low_stock_threshold ?? 5
     form.image = item.image
     imagePreviewUrl.value = item.image ?? null
   } else {
@@ -560,10 +1133,81 @@ const openEditor = (item?: MenuItem) => {
     form.price = 180
     form.description = ''
     form.is_popular = false
+    form.daily_stock = ''
+    form.low_stock_threshold = 5
     form.image = undefined
     imagePreviewUrl.value = null
   }
   isEditorOpen.value = true
+}
+
+const categorySelectOptions = computed<SelectOption<number>[]>(() =>
+  menuStore.categories.map((cat) => ({ label: cat.name, value: cat.id })),
+)
+
+const categoryItemCount = (categoryId: number) =>
+  menuStore.items.filter((i) => i.category_id === categoryId).length
+
+const openCategoriesModal = () => {
+  newCategoryName.value = ''
+  editingCategoryId.value = null
+  editingCategoryName.value = ''
+  isCategoriesOpen.value = true
+}
+
+const handleCreateCategory = async () => {
+  const clean = newCategoryName.value.trim()
+  if (!clean) return
+  isSavingCategory.value = true
+  try {
+    const ok = await menuStore.saveCategory(clean)
+    if (ok) newCategoryName.value = ''
+  } finally {
+    isSavingCategory.value = false
+  }
+}
+
+const startEditCategory = (id: number, name: string) => {
+  editingCategoryId.value = id
+  editingCategoryName.value = name
+}
+
+const handleUpdateCategory = async (categoryId: number) => {
+  const clean = editingCategoryName.value.trim()
+  if (!clean) return
+  isSavingCategory.value = true
+  try {
+    const ok = await menuStore.saveCategory(clean, categoryId)
+    if (ok) editingCategoryId.value = null
+  } finally {
+    isSavingCategory.value = false
+  }
+}
+
+const handleDeleteCategory = async (categoryId: number) => {
+  isSavingCategory.value = true
+  try {
+    const ok = await menuStore.deleteCategory(categoryId)
+    if (ok && categoryFilter.value === categoryId) {
+      categoryFilter.value = null
+    }
+  } finally {
+    isSavingCategory.value = false
+  }
+}
+
+const handleDeleteDish = async () => {
+  if (!form.id) return
+  isDeletingDish.value = true
+  try {
+    const ok = await menuStore.deleteItem(form.id)
+    if (ok) {
+      revokePreviewObjectUrl()
+      isEditorOpen.value = false
+    }
+  } finally {
+    isDeletingDish.value = false
+  }
 }
 
 const saveDish = async () => {
@@ -579,6 +1223,8 @@ const saveDish = async () => {
 
   isSaving.value = true
   try {
+    const rawStock = String(form.daily_stock ?? '').trim()
+    const parsedStock = rawStock === '' ? null : Math.max(0, Math.floor(Number(rawStock)))
     const ok = await menuStore.saveItem(
       {
         id: form.id,
@@ -587,6 +1233,8 @@ const saveDish = async () => {
         price: numericPrice,
         description: form.description,
         is_popular: form.is_popular,
+        daily_stock: parsedStock,
+        low_stock_threshold: Math.max(1, Math.floor(Number(form.low_stock_threshold) || 5)),
         image: form.image,
       },
       selectedImageFile.value,

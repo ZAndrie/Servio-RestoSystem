@@ -5,13 +5,14 @@
       <div class="space-y-2">
         <div class="flex flex-wrap items-center gap-1.5 text-sm">
           <button
+            v-if="authStore.canManageTables"
             type="button"
             class="min-h-[44px] -ml-2 px-2.5 rounded-[var(--radius-input)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] font-semibold inline-flex items-center transition-ui cursor-pointer"
             @click="router.push('/tables')"
           >
             <span>1. Tables</span>
           </button>
-          <span class="text-[var(--color-line-strong)] font-mono" aria-hidden="true">/</span>
+          <span v-if="authStore.canManageTables" class="text-[var(--color-line-strong)] font-mono" aria-hidden="true">/</span>
           <button
             type="button"
             class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] font-semibold inline-flex items-center transition-ui cursor-pointer"
@@ -25,23 +26,28 @@
           </span>
         </div>
 
-        <h1 class="font-display text-2xl font-bold text-[var(--color-ink)]">
-          Pay Bill & Receipts
+        <h1 class="font-display text-[1.65rem] sm:text-[2.125rem] leading-tight font-bold text-[var(--color-ink)]">
+          Pay Bill &amp; Receipts
         </h1>
         <p class="text-base text-[var(--color-muted)] text-pretty">
           Pay first, dine after — once payment is confirmed, the order goes straight to the kitchen.
         </p>
       </div>
 
-      <BaseButton variant="outline" size="md" icon="table" @click="router.push('/tables')">
-        Back to Tables
+      <BaseButton
+        variant="outline"
+        size="md"
+        :icon="authStore.canManageTables ? 'table' : 'clock'"
+        @click="router.push(authStore.canManageTables ? '/tables' : '/orders')"
+      >
+        {{ authStore.canManageTables ? 'Back to Tables' : 'View Orders' }}
       </BaseButton>
     </header>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <!-- Left Column: Unpaid Orders Awaiting Payment + Recent Paid Receipts -->
       <section aria-label="Orders waiting for payment" class="lg:col-span-5 space-y-5">
-        <div class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden">
+        <div class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] shadow-[var(--shadow-card)] overflow-hidden">
           <div class="px-5 py-4 border-b border-[var(--color-line)] flex items-center justify-between">
             <h2 class="font-display text-lg font-bold text-[var(--color-ink)]">
               Waiting for Payment
@@ -65,8 +71,13 @@
               Every active order has been paid and sent to the kitchen. Pick a table to start a new order.
             </p>
             <div class="pt-2">
-              <BaseButton variant="primary" size="sm" icon="table" @click="router.push('/tables')">
-                Choose a Table
+              <BaseButton
+                variant="primary"
+                size="sm"
+                :icon="authStore.canManageTables ? 'table' : 'dish'"
+                @click="router.push(authStore.canManageTables ? '/tables' : '/pos')"
+              >
+                {{ authStore.canManageTables ? 'Choose a Table' : 'New Take Order' }}
               </BaseButton>
             </div>
           </div>
@@ -84,18 +95,32 @@
                 @click="selectOrder(order.id)"
               >
                 <div class="min-w-0 space-y-1">
-                  <div class="flex items-center gap-2">
-                    <span class="font-display font-bold text-base text-[var(--color-ink)]">
-                      {{ friendlyTableName(order.table_number) }}
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-display font-bold text-base text-[var(--color-ink)] truncate">
+                      {{ formatOrderTarget(order) }}
+                    </span>
+                    <span
+                      v-if="order.order_type === 'takeout'"
+                      class="px-2 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)] text-xs font-bold"
+                    >
+                      Takeout
                     </span>
                     <span class="text-sm text-[var(--color-muted)] tabular-nums">
                       #{{ order.order_ref.replace(/^#?ORD-?/i, '') }}
                     </span>
                   </div>
-                  <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] text-sm font-semibold">
-                    <BaseIcon name="clock" :size="13" />
-                    <span>Unpaid</span>
-                  </span>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)] text-sm font-semibold">
+                      <BaseIcon name="clock" :size="13" />
+                      <span>Unpaid</span>
+                    </span>
+                    <span
+                      v-if="order.discount_amount > 0"
+                      class="px-2 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-leaf-bg)] text-[var(--color-leaf-ink)] text-xs font-semibold"
+                    >
+                      {{ order.discount_type === 'senior' ? 'SC 20%' : order.discount_type === 'pwd' ? 'PWD 20%' : 'Promo' }}
+                    </span>
+                  </div>
                 </div>
 
                 <div class="text-right shrink-0">
@@ -138,11 +163,11 @@
               class="px-5 py-3 flex items-center justify-between gap-3"
             >
               <div class="min-w-0">
-                <p class="text-sm font-bold text-[var(--color-ink)] tabular-nums">
-                  {{ friendlyTableName(paid.table_number) }} · #{{ paid.order_ref.replace(/^#?ORD-?/i, '') }}
+                <p class="text-sm font-bold text-[var(--color-ink)] tabular-nums truncate">
+                  {{ formatOrderTarget(paid) }} · #{{ paid.order_ref.replace(/^#?ORD-?/i, '') }}
                 </p>
                 <p class="text-sm text-[var(--color-muted)] tabular-nums">
-                  {{ paid.payment_method === 'gcash' ? 'GCash' : paid.payment_method === 'card' ? 'Card' : paid.payment_method === 'cash' ? 'Cash' : 'Paid' }} · {{ formatCurrency(paid.total) }}
+                  {{ formatPaidSummary(paid) }} · {{ formatCurrency(paid.total) }}
                 </p>
               </div>
               <BaseButton
@@ -177,23 +202,31 @@
 
         <div
           v-else
-          class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden"
+          class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] shadow-[var(--shadow-card)] overflow-hidden"
         >
           <!-- Dominant Amount Due Header -->
           <div class="px-6 py-5 bg-[var(--color-bg)] border-b border-[var(--color-line)] flex flex-wrap items-center justify-between gap-3">
             <div>
               <span class="label-tracked text-[var(--color-muted)]">
-                Amount to pay · {{ friendlyTableName(selectedOrder.table_number) }}
+                Amount to pay · {{ formatOrderTarget(selectedOrder) }}
               </span>
               <p class="mt-1 servio-total-numeral text-2xl font-bold text-[var(--color-accent)]">
                 {{ formatCurrency(selectedOrder.total) }}
               </p>
             </div>
 
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 text-[var(--color-honey-ink)] text-sm font-semibold">
-              <BaseIcon name="clock" :size="14" />
-              <span>Pay before cooking</span>
-            </span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span
+                v-if="selectedOrder.order_type === 'takeout'"
+                class="px-3 py-1 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)] text-sm font-bold"
+              >
+                Takeout
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 text-[var(--color-honey-ink)] text-sm font-semibold">
+                <BaseIcon name="clock" :size="14" />
+                <span>Pay before cooking</span>
+              </span>
+            </div>
           </div>
 
           <!-- Itemized Order Review -->
@@ -234,24 +267,163 @@
               </li>
             </ul>
 
-            <div
-              v-if="selectedOrder.service_charge && selectedOrder.service_charge > 0"
-              class="pt-2.5 mt-2 border-t border-[var(--color-line)] flex justify-between text-sm text-[var(--color-muted)]"
-            >
-              <span>Service charge</span>
-              <span class="tabular-nums font-semibold text-[var(--color-ink)]">
-                {{ formatCurrency(selectedOrder.service_charge) }}
-              </span>
+            <!-- Subtotal, Discount & VAT Breakdown + Pre-payment BIR Discount Adjuster -->
+            <div class="pt-3 mt-2 border-t border-[var(--color-line)] space-y-1.5 text-sm">
+              <div class="flex justify-between text-[var(--color-muted)]">
+                <span>Subtotal</span>
+                <span class="tabular-nums font-semibold text-[var(--color-ink)]">
+                  {{ formatCurrency(selectedOrder.subtotal) }}
+                </span>
+              </div>
+              <div
+                v-if="selectedOrder.discount_amount > 0"
+                class="flex justify-between text-[var(--color-leaf-ink)] font-semibold"
+              >
+                <span>{{ formatDiscountLabel(selectedOrder.discount_type) }}</span>
+                <span class="tabular-nums">-{{ formatCurrency(selectedOrder.discount_amount) }}</span>
+              </div>
+              <div v-if="settingsStore.vatEnabled || selectedOrder.vat_amount > 0" class="flex justify-between text-[var(--color-muted)]">
+                <span>
+                  {{
+                    selectedOrder.discount_type === 'senior' || selectedOrder.discount_type === 'pwd'
+                      ? 'VAT (Exempt)'
+                      : 'VAT (12% included)'
+                  }}
+                </span>
+                <span class="tabular-nums">{{ formatCurrency(selectedOrder.vat_amount) }}</span>
+              </div>
+              <div v-else class="flex justify-between text-[var(--color-muted)]">
+                <span>Tax Status</span>
+                <span>Non-VAT</span>
+              </div>
+              <div
+                v-if="selectedOrder.service_charge && selectedOrder.service_charge > 0"
+                class="flex justify-between text-[var(--color-muted)]"
+              >
+                <span>Service charge</span>
+                <span class="tabular-nums font-semibold text-[var(--color-ink)]">
+                  {{ formatCurrency(selectedOrder.service_charge) }}
+                </span>
+              </div>
+
+              <div class="pt-2">
+                <button
+                  type="button"
+                  class="text-sm font-semibold text-[var(--color-accent)] hover:underline cursor-pointer"
+                  :aria-expanded="showDiscountPanel"
+                  @click="toggleDiscountPanel"
+                >
+                  {{
+                    showDiscountPanel
+                      ? 'Hide discount options'
+                      : selectedOrder.discount_type !== 'none'
+                        ? `Change discount (${formatDiscountLabel(selectedOrder.discount_type)})`
+                        : '+ Apply Senior / PWD / Promo discount'
+                  }}
+                </button>
+
+                <div
+                  v-if="showDiscountPanel"
+                  class="mt-2.5 p-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] space-y-2.5"
+                >
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    <button
+                      v-for="opt in discountOptions"
+                      :key="opt.value"
+                      type="button"
+                      :aria-pressed="draftDiscountType === opt.value"
+                      class="min-h-[38px] px-2.5 rounded-[var(--radius-input)] border text-sm font-semibold transition-ui cursor-pointer"
+                      :class="
+                        draftDiscountType === opt.value
+                          ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
+                          : 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-line)] hover:border-[var(--color-line-strong)]'
+                      "
+                      @click="draftDiscountType = opt.value"
+                    >
+                      {{ opt.label }}
+                    </button>
+                  </div>
+
+                  <div v-if="draftDiscountType === 'promo'" class="space-y-2">
+                    <div v-if="activePromos.length > 0" class="flex flex-wrap gap-1.5">
+                      <button
+                        v-for="promo in activePromos"
+                        :key="promo.id"
+                        type="button"
+                        :disabled="promo.min_order_amount > 0 && selectedOrder.subtotal < promo.min_order_amount"
+                        class="px-2.5 py-1.5 rounded-[var(--radius-input)] text-xs font-semibold border transition-ui cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                        :class="
+                          selectedPromoId === promo.id
+                            ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]'
+                            : 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-line)] hover:border-[var(--color-line-strong)]'
+                        "
+                        @click="applyPresetPromo(promo)"
+                      >
+                        {{ promo.name }}
+                        ({{ promo.discount_type === 'percent' ? `${promo.value}%` : formatCurrency(promo.value) }})
+                      </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <label for="checkout-promo-amt" class="text-sm font-semibold text-[var(--color-muted)] shrink-0">
+                        Amount (₱)
+                      </label>
+                      <input
+                        id="checkout-promo-amt"
+                        v-model.number="draftPromoAmount"
+                        type="number"
+                        min="0"
+                        :max="selectedOrder.subtotal"
+                        step="1"
+                        class="flex-1 min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-sm font-bold tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 text-sm">
+                    <span class="text-[var(--color-muted)]">
+                      New total:
+                      <strong class="tabular-nums text-[var(--color-ink)]">
+                        {{ formatCurrency(previewDiscountPricing.total) }}
+                      </strong>
+                    </span>
+                    <BaseButton
+                      variant="primary"
+                      size="sm"
+                      :loading="ordersStore.isSubmitting"
+                      :disabled="ordersStore.isSubmitting"
+                      @click="applyCheckoutDiscount"
+                    >
+                      Apply discount
+                    </BaseButton>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Step 1: Payment Method Selection -->
+          <!-- Step 1: Payment Method Selection (Single or Split Tender) -->
           <div class="p-6 space-y-5">
             <div class="space-y-2.5">
-              <span class="block label-tracked text-[var(--color-muted)]">
-                1. How is the guest paying?
-              </span>
-              <div class="grid grid-cols-3 gap-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="block label-tracked text-[var(--color-muted)]">
+                  1. How is the guest paying?
+                </span>
+                <button
+                  type="button"
+                  class="min-h-[36px] px-3 rounded-[var(--radius-input)] border text-sm font-semibold transition-ui cursor-pointer"
+                  :aria-pressed="isSplitMode"
+                  :class="
+                    isSplitMode
+                      ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/50'
+                      : 'bg-[var(--color-bg)] text-[var(--color-muted)] border-[var(--color-line)] hover:text-[var(--color-ink)]'
+                  "
+                  @click="toggleSplitMode"
+                >
+                  {{ isSplitMode ? 'Single tender' : 'Split payment' }}
+                </button>
+              </div>
+
+              <div v-if="!isSplitMode" class="grid grid-cols-3 gap-3">
                 <button
                   v-for="method in paymentMethods"
                   :key="method.value"
@@ -270,9 +442,9 @@
               </div>
             </div>
 
-            <!-- Progressive Disclosure: Tender fields appear after method is chosen -->
+            <!-- Single Tender Mode -->
             <div
-              v-if="selectedMethod"
+              v-if="!isSplitMode && selectedMethod"
               class="pt-4 border-t border-[var(--color-line)] space-y-4"
             >
               <template v-if="selectedMethod === 'cash'">
@@ -329,15 +501,31 @@
               </template>
 
               <template v-else>
-                <div class="px-4 py-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] space-y-1">
-                  <p class="text-base font-bold text-[var(--color-ink)]">
-                    Exact {{ selectedMethod === 'gcash' ? 'GCash' : 'Card' }} payment
-                  </p>
-                  <p class="text-sm text-[var(--color-muted)] prose-measure">
-                    Check the guest's {{ selectedMethod === 'gcash' ? 'GCash confirmation' : 'card slip' }} for
-                    <strong class="tabular-nums text-[var(--color-ink)]">{{ formatCurrency(selectedOrder.total) }}</strong>
-                    before confirming.
-                  </p>
+                <div class="px-4 py-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] space-y-3">
+                  <div>
+                    <p class="text-base font-bold text-[var(--color-ink)]">
+                      Exact {{ selectedMethod === 'gcash' ? 'GCash' : 'Card' }} payment
+                    </p>
+                    <p class="text-sm text-[var(--color-muted)] prose-measure">
+                      Check the guest's {{ selectedMethod === 'gcash' ? 'GCash confirmation' : 'card slip' }} for
+                      <strong class="tabular-nums text-[var(--color-ink)]">{{ formatCurrency(selectedOrder.total) }}</strong>
+                      before confirming.
+                    </p>
+                  </div>
+
+                  <div class="space-y-1">
+                    <label for="single-ref-input" class="block text-sm font-semibold text-[var(--color-ink)]">
+                      Reference / approval no. (optional)
+                    </label>
+                    <input
+                      id="single-ref-input"
+                      v-model="singleReferenceNo"
+                      type="text"
+                      maxlength="100"
+                      :placeholder="selectedMethod === 'gcash' ? 'e.g. GCASH-123456' : 'e.g. AUTH-9876'"
+                      class="w-full min-h-[42px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)] focus:outline-none"
+                    />
+                  </div>
                 </div>
               </template>
 
@@ -355,6 +543,133 @@
                   ordersStore.isSubmitting
                     ? 'Confirming payment...'
                     : `Confirm ${formatCurrency(selectedOrder.total)} & Send to Kitchen`
+                }}
+              </BaseButton>
+            </div>
+
+            <!-- Split Tender Mode -->
+            <div
+              v-else-if="isSplitMode"
+              class="pt-4 border-t border-[var(--color-line)] space-y-4"
+            >
+              <div class="space-y-3">
+                <div
+                  v-for="(leg, idx) in splitLegs"
+                  :key="idx"
+                  class="p-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] space-y-2.5"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-bold text-[var(--color-ink)]">
+                      Tender {{ idx + 1 }}
+                    </span>
+                    <button
+                      v-if="splitLegs.length > 2"
+                      type="button"
+                      class="text-sm font-semibold text-[var(--color-berry-ink)] hover:underline cursor-pointer"
+                      @click="removeSplitLeg(idx)"
+                    >
+                      Remove
+                    </button>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label :for="`split-method-${idx}`" class="sr-only">Payment method</label>
+                      <BaseSelect
+                        :id="`split-method-${idx}`"
+                        :model-value="leg.payment_method"
+                        :options="splitMethodSelectOptions"
+                        aria-label="Split payment method"
+                        @update:model-value="(val) => { leg.payment_method = val as PaymentMethod }"
+                      />
+                    </div>
+
+                    <div class="relative">
+                      <label :for="`split-amount-${idx}`" class="sr-only">Amount in PHP</label>
+                      <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--color-muted)]">
+                        ₱
+                      </span>
+                      <input
+                        :id="`split-amount-${idx}`"
+                        v-model.number="leg.amount_paid"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        inputmode="decimal"
+                        placeholder="0.00"
+                        class="w-full min-h-[44px] pl-8 pr-3 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-base font-bold tabular-nums text-right text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div v-if="leg.payment_method !== 'cash'">
+                    <input
+                      v-model="leg.reference_no"
+                      type="text"
+                      maxlength="100"
+                      :placeholder="leg.payment_method === 'gcash' ? 'GCash ref no. (optional)' : 'Card approval no. (optional)'"
+                      class="w-full min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <BaseButton
+                  v-if="splitLegs.length < 4"
+                  variant="outline"
+                  size="sm"
+                  icon="plus"
+                  @click="addSplitLeg"
+                >
+                  Add tender
+                </BaseButton>
+                <BaseButton
+                  v-if="splitRemaining > 0"
+                  variant="ghost"
+                  size="sm"
+                  @click="fillLastLegRemaining"
+                >
+                  Fill remaining ({{ formatCurrency(splitRemaining) }})
+                </BaseButton>
+              </div>
+
+              <div
+                class="px-4 py-3.5 rounded-[var(--radius-input)] border space-y-1"
+                :class="
+                  canConfirmPayment
+                    ? 'bg-[var(--color-leaf-bg)] border-[var(--color-leaf)]/45 text-[var(--color-leaf-ink)]'
+                    : 'bg-[var(--color-berry-bg)] border-[var(--color-berry)]/40 text-[var(--color-berry-ink)]'
+                "
+              >
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="text-base font-semibold">
+                    {{
+                      splitStatusText
+                    }}
+                  </span>
+                  <span class="text-xl font-bold tabular-nums text-right">
+                    {{ formatCurrency(splitDeltaDisplay) }}
+                  </span>
+                </div>
+                <p v-if="splitValidationNote" class="text-xs font-semibold">
+                  {{ splitValidationNote }}
+                </p>
+              </div>
+
+              <BaseButton
+                variant="primary"
+                size="lg"
+                icon="check"
+                :disabled="!canConfirmPayment || ordersStore.isSubmitting"
+                :loading="ordersStore.isSubmitting"
+                custom-class="w-full"
+                @click="handleConfirmPayment"
+              >
+                {{
+                  ordersStore.isSubmitting
+                    ? 'Confirming payment...'
+                    : `Confirm Split ${formatCurrency(selectedOrder.total)} & Send to Kitchen`
                 }}
               </BaseButton>
             </div>
@@ -398,14 +713,19 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import type { Order, PaymentMethod } from '@/types'
+import type { DiscountType, Order, OrderType, PaymentLegInput, PaymentMethod, Promo } from '@/types'
 import { useOrdersStore } from '@/stores/orders'
 import { useTablesStore } from '@/stores/tables'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
-import { formatCurrency, formatTableLabel } from '@/utils/format'
+import { useSettingsStore } from '@/stores/settings'
+import { getPromos } from '@/services/promoService'
+import { formatCurrency, formatOrderTarget } from '@/utils/format'
+import { computeBirPricing, formatDiscountLabel } from '@/utils/pricing'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
+import type { SelectOption } from '@/components/base/BaseSelect.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 import ReceiptView from '@/components/ReceiptView.vue'
 
@@ -415,13 +735,26 @@ const ordersStore = useOrdersStore()
 const tablesStore = useTablesStore()
 const authStore = useAuthStore()
 const cartStore = useCartStore()
+const settingsStore = useSettingsStore()
+
+const activePromos = ref<Promo[]>([])
+const selectedPromoId = ref<number | null>(null)
 
 const selectedOrderId = ref<number | null>(null)
 const selectedMethod = ref<PaymentMethod | null>(null)
 const cashTendered = ref<number | null>(null)
+const singleReferenceNo = ref('')
 const receiptOrder = ref<Order | null>(null)
 const justCompletedPayment = ref(false)
+const lastSettledType = ref<OrderType | null>(null)
 const showRecentReceipts = ref(false)
+
+const showDiscountPanel = ref(false)
+const draftDiscountType = ref<DiscountType>('none')
+const draftPromoAmount = ref<number>(0)
+
+const isSplitMode = ref(false)
+const splitLegs = ref<PaymentLegInput[]>([])
 
 const paymentMethods: { value: PaymentMethod; label: string; icon: string }[] = [
   { value: 'cash', label: 'Cash', icon: 'cash' },
@@ -429,7 +762,28 @@ const paymentMethods: { value: PaymentMethod; label: string; icon: string }[] = 
   { value: 'card', label: 'Card', icon: 'credit-card' },
 ]
 
-const friendlyTableName = formatTableLabel
+const splitMethodSelectOptions: SelectOption<PaymentMethod>[] = [
+  { label: 'Cash', value: 'cash' },
+  { label: 'GCash', value: 'gcash' },
+  { label: 'Card', value: 'card' },
+]
+
+const discountOptions: { label: string; value: DiscountType }[] = [
+  { label: 'None', value: 'none' },
+  { label: 'Senior', value: 'senior' },
+  { label: 'PWD', value: 'pwd' },
+  { label: 'Promo', value: 'promo' },
+]
+
+const formatPaidSummary = (paid: Order): string => {
+  const charges = (paid.payments ?? []).filter((p) => p.type === 'charge')
+  if (charges.length > 1) return `Split (${charges.length})`
+  const method = charges[0]?.payment_method ?? paid.payment_method
+  if (method === 'gcash') return 'GCash'
+  if (method === 'card') return 'Card'
+  if (method === 'cash') return 'Cash'
+  return 'Paid'
+}
 
 const unpaidOrders = computed(() => ordersStore.unpaidOrders)
 
@@ -450,9 +804,17 @@ const syncSelectionFromRoute = () => {
 }
 
 onMounted(async () => {
-  await Promise.all([ordersStore.fetchOrders(), tablesStore.fetchTables()])
+  await Promise.all([
+    ordersStore.fetchOrders(false, 'today'),
+    tablesStore.fetchTables(),
+    getPromos()
+      .then((list) => {
+        activePromos.value = list.filter((p) => p.is_active)
+      })
+      .catch(() => {}),
+  ])
   syncSelectionFromRoute()
-  ordersStore.startPolling(3500)
+  ordersStore.startPolling(3500, 'today')
 })
 
 onUnmounted(() => {
@@ -470,6 +832,17 @@ const selectedOrder = computed(() => {
 watch(selectedOrderId, () => {
   selectedMethod.value = null
   cashTendered.value = null
+  singleReferenceNo.value = ''
+  isSplitMode.value = false
+  splitLegs.value = []
+  showDiscountPanel.value = false
+  if (selectedOrder.value) {
+    draftDiscountType.value = selectedOrder.value.discount_type ?? 'none'
+    draftPromoAmount.value =
+      selectedOrder.value.discount_type === 'promo'
+        ? Number(selectedOrder.value.discount_amount || 0)
+        : 0
+  }
 })
 
 const selectOrder = (id: number) => {
@@ -486,24 +859,180 @@ const editUnpaidOrder = () => {
 const goBackToTakeOrder = () => {
   if (selectedOrder.value) {
     editUnpaidOrder()
-  } else if (cartStore.selectedTableId) {
+  } else if (cartStore.hasValidTarget) {
     router.push('/pos')
   } else {
-    router.push('/tables')
+    router.push(authStore.canManageTables ? '/tables' : '/pos')
+  }
+}
+
+const toggleDiscountPanel = () => {
+  if (!selectedOrder.value) return
+  showDiscountPanel.value = !showDiscountPanel.value
+  if (showDiscountPanel.value) {
+    draftDiscountType.value = selectedOrder.value.discount_type ?? 'none'
+    draftPromoAmount.value =
+      selectedOrder.value.discount_type === 'promo'
+        ? Number(selectedOrder.value.discount_amount || 0)
+        : 0
+  }
+}
+
+const previewDiscountPricing = computed(() => {
+  const subtotal = selectedOrder.value?.subtotal ?? 0
+  return computeBirPricing(
+    subtotal,
+    draftDiscountType.value,
+    draftDiscountType.value === 'promo' ? draftPromoAmount.value : null,
+    {
+      vatEnabled: settingsStore.vatEnabled,
+      serviceChargeRate: settingsStore.serviceChargeRate,
+      isDineIn: selectedOrder.value?.order_type === 'dine_in',
+    },
+  )
+})
+
+const applyPresetPromo = (promo: Promo) => {
+  if (!selectedOrder.value) return
+  const subtotal = selectedOrder.value.subtotal
+  if (promo.min_order_amount > 0 && subtotal < promo.min_order_amount) {
+    return
+  }
+  selectedPromoId.value = promo.id
+  draftDiscountType.value = 'promo'
+  const computedDiscount =
+    promo.discount_type === 'percent'
+      ? Number(((subtotal * promo.value) / 100).toFixed(2))
+      : Math.min(subtotal, Number(promo.value))
+  draftPromoAmount.value = computedDiscount
+}
+
+const applyCheckoutDiscount = async () => {
+  if (!selectedOrder.value) return
+  try {
+    const updated = await ordersStore.updateUnpaidOrderItems(
+      selectedOrder.value.id,
+      selectedOrder.value.items,
+      draftDiscountType.value,
+      draftDiscountType.value === 'promo' ? Math.max(0, Number(draftPromoAmount.value) || 0) : null,
+    )
+    if (selectedMethod.value && selectedMethod.value !== 'cash') {
+      cashTendered.value = updated.total
+    }
+    showDiscountPanel.value = false
+  } catch {
+    // Error toast shown by store
   }
 }
 
 const chooseMethod = (method: PaymentMethod) => {
   selectedMethod.value = method
+  singleReferenceNo.value = ''
   // Require cashier to tap Exact, a bill preset, or type cash received so change is never skipped accidentally
   cashTendered.value = method === 'cash' ? null : (selectedOrder.value?.total ?? null)
 }
 
+const toggleSplitMode = () => {
+  isSplitMode.value = !isSplitMode.value
+  if (isSplitMode.value && selectedOrder.value) {
+    const half = Number((selectedOrder.value.total / 2).toFixed(2))
+    const remainder = Number((selectedOrder.value.total - half).toFixed(2))
+    splitLegs.value = [
+      { payment_method: 'gcash', amount_paid: half, reference_no: '' },
+      { payment_method: 'cash', amount_paid: remainder, reference_no: '' },
+    ]
+  } else {
+    selectedMethod.value = null
+    cashTendered.value = null
+    singleReferenceNo.value = ''
+  }
+}
+
+const addSplitLeg = () => {
+  if (splitLegs.value.length >= 4) return
+  const rem = Math.max(0, splitRemaining.value)
+  splitLegs.value.push({
+    payment_method: 'cash',
+    amount_paid: rem,
+    reference_no: '',
+  })
+}
+
+const removeSplitLeg = (index: number) => {
+  if (splitLegs.value.length <= 2) return
+  splitLegs.value.splice(index, 1)
+}
+
+const fillLastLegRemaining = () => {
+  const last = splitLegs.value[splitLegs.value.length - 1]
+  if (!last || splitRemaining.value <= 0) return
+  last.amount_paid = Number(((Number(last.amount_paid) || 0) + splitRemaining.value).toFixed(2))
+}
+
+const splitTotals = computed(() => {
+  const orderTotalCents = Math.round((selectedOrder.value?.total ?? 0) * 100)
+  let tenderedCents = 0
+  let nonCashCents = 0
+  let hasCash = false
+  let hasZeroOrNegative = false
+
+  for (const leg of splitLegs.value) {
+    const legCents = Math.round((Number(leg.amount_paid) || 0) * 100)
+    if (legCents <= 0) hasZeroOrNegative = true
+    tenderedCents += legCents
+    if (leg.payment_method === 'cash') {
+      hasCash = true
+    } else {
+      nonCashCents += legCents
+    }
+  }
+
+  return {
+    orderTotalCents,
+    tenderedCents,
+    nonCashCents,
+    hasCash,
+    hasZeroOrNegative,
+  }
+})
+
+const splitRemaining = computed(() => {
+  const diff = (splitTotals.value.orderTotalCents - splitTotals.value.tenderedCents) / 100
+  return diff > 0 ? Number(diff.toFixed(2)) : 0
+})
+
+const splitValidationNote = computed(() => {
+  const t = splitTotals.value
+  if (t.hasZeroOrNegative) return 'Each tender must be greater than ₱0.00.'
+  if (t.nonCashCents > t.orderTotalCents) {
+    return 'GCash/Card portions cannot exceed the total bill.'
+  }
+  if (!t.hasCash && t.tenderedCents > t.orderTotalCents) {
+    return 'Non-cash split must match the exact bill total.'
+  }
+  return ''
+})
+
+const splitStatusText = computed(() => {
+  const t = splitTotals.value
+  if (t.tenderedCents < t.orderTotalCents) return 'Amount still needed'
+  if (t.hasCash && t.tenderedCents > t.orderTotalCents) return 'Change to give back'
+  if (t.nonCashCents > t.orderTotalCents || (!t.hasCash && t.tenderedCents !== t.orderTotalCents)) {
+    return 'Over-tendered non-cash'
+  }
+  return 'Exact total covered'
+})
+
+const splitDeltaDisplay = computed(() => {
+  const t = splitTotals.value
+  return Math.abs((t.tenderedCents - t.orderTotalCents) / 100)
+})
+
 const cashPresets = computed(() => {
   const total = selectedOrder.value?.total ?? 0
   const list = [{ label: 'Exact', amount: total }]
-  for (const bill of [500, 1000, 2000]) {
-    if (bill >= total) {
+  for (const bill of [100, 200, 500, 1000, 2000, 5000]) {
+    if (bill > total && list.length < 4) {
       list.push({ label: formatCurrency(bill), amount: bill })
     }
   }
@@ -518,30 +1047,64 @@ const isCashSufficient = computed(() => {
 })
 
 const canConfirmPayment = computed(() => {
-  if (!selectedOrder.value || !selectedMethod.value) return false
+  if (!selectedOrder.value) return false
+  if (isSplitMode.value) {
+    const t = splitTotals.value
+    if (splitLegs.value.length < 2 || t.hasZeroOrNegative) return false
+    if (t.nonCashCents > t.orderTotalCents) return false
+    if (t.hasCash) return t.tenderedCents >= t.orderTotalCents
+    return t.tenderedCents === t.orderTotalCents
+  }
+  if (!selectedMethod.value) return false
   if (selectedMethod.value === 'cash') return isCashSufficient.value
   return true
 })
 
 const handleConfirmPayment = async () => {
-  if (!selectedOrder.value || !selectedMethod.value || !canConfirmPayment.value) return
-  const paidTableId = selectedOrder.value.table_id
-  const tender =
-    selectedMethod.value === 'cash' ? Number(cashTendered.value) : selectedOrder.value.total
+  if (!selectedOrder.value || !canConfirmPayment.value) return
 
-  const settled = await ordersStore.settlePayment(
-    selectedOrder.value.id,
-    selectedMethod.value,
-    tender,
-  )
+  const legs: PaymentLegInput[] = isSplitMode.value
+    ? splitLegs.value.map((l) => ({
+        payment_method: l.payment_method,
+        amount_paid: Number(l.amount_paid),
+        reference_no:
+          l.payment_method !== 'cash' && l.reference_no?.trim()
+            ? l.reference_no.trim()
+            : undefined,
+      }))
+    : [
+        {
+          payment_method: selectedMethod.value!,
+          amount_paid:
+            selectedMethod.value === 'cash'
+              ? Number(cashTendered.value)
+              : selectedOrder.value.total,
+          reference_no:
+            selectedMethod.value !== 'cash' && singleReferenceNo.value.trim()
+              ? singleReferenceNo.value.trim()
+              : undefined,
+        },
+      ]
+
+  const paidTableId = selectedOrder.value.table_id
+  const settled = await ordersStore.settlePayment(selectedOrder.value.id, legs)
+
   if (settled) {
-    if (cartStore.selectedTableId === paidTableId) {
+    const matchesCart =
+      settled.order_type === 'takeout'
+        ? cartStore.isTakeout
+        : paidTableId != null && cartStore.selectedTableId === paidTableId
+    if (matchesCart) {
       cartStore.resetAll()
     }
+    lastSettledType.value = settled.order_type
     receiptOrder.value = settled
     justCompletedPayment.value = true
     selectedMethod.value = null
     cashTendered.value = null
+    singleReferenceNo.value = ''
+    isSplitMode.value = false
+    splitLegs.value = []
     selectedOrderId.value = unpaidOrders.value[0]?.id ?? null
   }
 }
@@ -553,18 +1116,23 @@ const handleCancelUnpaid = async () => {
     return
   }
   const cancelledTableId = selectedOrder.value.table_id
+  const cancelledType = selectedOrder.value.order_type
   const ok = await ordersStore.cancelOrder(
     selectedOrder.value.id,
     'Cancelled before payment',
     authStore.user.id,
   )
   if (ok) {
-    if (cartStore.selectedTableId === cancelledTableId) {
+    const matchesCart =
+      cancelledType === 'takeout'
+        ? cartStore.isTakeout
+        : cancelledTableId != null && cartStore.selectedTableId === cancelledTableId
+    if (matchesCart) {
       cartStore.resetAll()
     }
     selectedOrderId.value = unpaidOrders.value[0]?.id ?? null
     if (!selectedOrderId.value) {
-      router.push('/tables')
+      router.push(authStore.canManageTables ? '/tables' : '/orders')
     }
   }
 }
@@ -572,8 +1140,10 @@ const handleCancelUnpaid = async () => {
 const closeReceipt = () => {
   receiptOrder.value = null
   if (justCompletedPayment.value && unpaidOrders.value.length === 0) {
+    const nextRoute = lastSettledType.value === 'takeout' || !authStore.canManageTables ? '/orders' : '/tables'
     justCompletedPayment.value = false
-    router.push('/tables')
+    lastSettledType.value = null
+    router.push(nextRoute)
   }
 }
 </script>
