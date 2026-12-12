@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Requests\Auth\RegisterRequest;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,18 +19,18 @@ class AuthController extends Controller
         $credentials = $request->validated();
 
         $user = User::query()
-            ->where('username', $credentials['username'])
+            ->where('email', $credentials['email'])
             ->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             return response()->json([
-                'message' => 'Invalid username or password.',
+                'message' => 'Invalid email or password.',
             ], Response::HTTP_UNAUTHORIZED);
         }
 
         if (! $user->is_active) {
             return response()->json([
-                'message' => 'This staff account is inactive. Please ask your administrator.',
+                'message' => 'This account is waiting for manager approval or has been turned off.',
             ], Response::HTTP_FORBIDDEN);
         }
 
@@ -40,6 +41,34 @@ class AuthController extends Controller
             'token_type' => 'Bearer',
             'user' => $user,
         ]);
+    }
+
+    public function register(RegisterRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $role = $data['role'] ?? User::ROLE_HOSTESS;
+
+        $user = User::query()->create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'password' => $data['password'],
+            // Self-registration only accepts hostess, cashier, or kitchen roles and stays inactive until Admin approval.
+            'role' => $role,
+            'is_active' => false,
+            'must_change_password' => false,
+        ]);
+
+        $roleLabel = match ($role) {
+            User::ROLE_KITCHEN => 'Kitchen',
+            User::ROLE_CASHIER => 'Cashier',
+            default => 'Hostess',
+        };
+
+        return response()->json([
+            'status' => 'pending_approval',
+            'message' => "{$roleLabel} account created! Please ask your store manager to approve your email before signing in.",
+            'user' => $user->fresh(),
+        ], Response::HTTP_CREATED);
     }
 
     public function logout(Request $request): JsonResponse

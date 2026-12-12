@@ -13,6 +13,15 @@ class UpdateUserRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email')) {
+            $this->merge([
+                'email' => strtolower(trim((string) $this->input('email'))),
+            ]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -23,13 +32,13 @@ class UpdateUserRequest extends FormRequest
 
         return [
             'name' => ['sometimes', 'required', 'string', 'max:100'],
-            'username' => [
+            'email' => [
                 'sometimes',
                 'required',
                 'string',
-                'max:50',
-                'alpha_dash',
-                Rule::unique('users', 'username')->ignore($targetUser?->id),
+                'email:rfc',
+                'max:120',
+                Rule::unique('users', 'email')->ignore($targetUser?->id),
             ],
             'password' => ['sometimes', 'nullable', 'string', 'min:6', 'max:255'],
             'role' => ['sometimes', 'required', Rule::in(User::ROLES)],

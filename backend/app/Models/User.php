@@ -16,13 +16,16 @@ class User extends Authenticatable
 
     public const ROLE_ADMIN = 'admin';
 
-    public const ROLE_WAITER = 'waiter';
+    public const ROLE_HOSTESS = 'hostess';
+
+    public const ROLE_CASHIER = 'cashier';
 
     public const ROLE_KITCHEN = 'kitchen';
 
     public const ROLES = [
         self::ROLE_ADMIN,
-        self::ROLE_WAITER,
+        self::ROLE_HOSTESS,
+        self::ROLE_CASHIER,
         self::ROLE_KITCHEN,
     ];
 
@@ -31,7 +34,7 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
-        'username',
+        'email',
         'password',
         'role',
         'is_active',

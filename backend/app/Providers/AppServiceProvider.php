@@ -23,13 +23,35 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('login', function (Request $request): Limit {
-            $username = strtolower(trim((string) $request->input('username', '')));
+            $email = strtolower(trim((string) $request->input('email', '')));
 
             return Limit::perMinute(10)
-                ->by($username.'|'.$request->ip())
+                ->by($email.'|'.$request->ip())
                 ->response(function () {
                     return response()->json([
-                        'message' => 'Too many login attempts. Please wait a minute and try again.',
+                        'message' => 'Too many sign-in attempts. Please wait a minute and try again.',
+                    ], 429);
+                });
+        });
+
+        RateLimiter::for('register', function (Request $request): Limit {
+            $email = strtolower(trim((string) $request->input('email', '')));
+
+            return Limit::perMinute(5)
+                ->by($email.'|'.$request->ip())
+                ->response(function () {
+                    return response()->json([
+                        'message' => 'Too many sign-up requests. Please wait a minute and try again.',
+                    ], 429);
+                });
+        });
+
+        RateLimiter::for('setup', function (Request $request): Limit {
+            return Limit::perMinute(10)
+                ->by($request->ip())
+                ->response(function () {
+                    return response()->json([
+                        'message' => 'Too many setup attempts. Please wait a minute and try again.',
                     ], 429);
                 });
         });

@@ -13,6 +13,15 @@ class StoreUserRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('email')) {
+            $this->merge([
+                'email' => strtolower(trim((string) $this->input('email'))),
+            ]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -20,7 +29,7 @@ class StoreUserRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'username' => ['required', 'string', 'max:50', 'alpha_dash', Rule::unique('users', 'username')],
+            'email' => ['required', 'string', 'email:rfc', 'max:120', Rule::unique('users', 'email')],
             'password' => ['required', 'string', 'min:6', 'max:255'],
             'role' => ['required', Rule::in(User::ROLES)],
         ];

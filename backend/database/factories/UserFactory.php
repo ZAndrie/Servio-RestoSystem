@@ -20,9 +20,9 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->name(),
-            'username' => fake()->unique()->userName(),
+            'email' => fake()->unique()->safeEmail(),
             'password' => static::$password ??= Hash::make('password'),
-            'role' => User::ROLE_WAITER,
+            'role' => User::ROLE_HOSTESS,
             'is_active' => true,
             'must_change_password' => false,
         ];
@@ -33,9 +33,14 @@ class UserFactory extends Factory
         return $this->state(fn () => ['role' => User::ROLE_ADMIN]);
     }
 
-    public function waiter(): static
+    public function hostess(): static
     {
-        return $this->state(fn () => ['role' => User::ROLE_WAITER]);
+        return $this->state(fn () => ['role' => User::ROLE_HOSTESS]);
+    }
+
+    public function cashier(): static
+    {
+        return $this->state(fn () => ['role' => User::ROLE_CASHIER]);
     }
 
     public function kitchen(): static
