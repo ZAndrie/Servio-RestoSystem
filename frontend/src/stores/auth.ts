@@ -1,7 +1,12 @@
+import axios from 'axios'
 import { defineStore } from 'pinia'
 import type { User, Role } from '@/types'
-import api, { USE_MOCK } from '@/services/api'
+import api, { USE_MOCK, extractApiErrorMessage } from '@/services/api'
 import { MOCK_USERS } from '@/services/mockData'
+
+import { useCartStore } from './cart'
+import { useOrdersStore } from './orders'
+import { useTablesStore } from './tables'
 
 interface AuthState {
   user: User | null
@@ -9,16 +14,18 @@ interface AuthState {
   isLoading: boolean
   error: string | null
   sessionVerified: boolean
+  setupNeeded: boolean | null
+  setupChecked: boolean
 }
 
-const VALID_ROLES: ReadonlySet<Role> = new Set(['admin', 'waiter', 'kitchen'])
+const VALID_ROLES: ReadonlySet<Role> = new Set(['admin', 'hostess', 'cashier', 'kitchen'])
 
-// Strip non-essential fields (username, created_at, extra DB columns) from persisted client storage
+// Strip non-essential fields (email, created_at, extra DB columns) from persisted client storage
 function toMinimalSessionUser(raw: Partial<User>): User {
   return {
     id: Number(raw.id),
     name: String(raw.name || 'Staff'),
-    username: '',
+    email: '',
     role: raw.role as Role,
     is_active: raw.is_active !== false,
     must_change_password: Boolean(raw.must_change_password),
@@ -28,11 +35,11 @@ function toMinimalSessionUser(raw: Partial<User>): User {
 // Dev/offline mock credentials (tree-shaken in production builds when USE_MOCK is false)
 const DEV_MOCK_PASSWORDS: Record<string, string> = USE_MOCK
   ? {
-      admin: 'admin123',
-      waiter: 'waiter123',
-      kitchen: 'kitchen123',
-      waiter_paolo: 'waiter123',
-      kitchen_liza: 'kitchen123',
+      'admin@servio.local': 'admin123',
+      'hostess@servio.local': 'hostess123',
+      'cashier@servio.local': 'cashier123',
+      'kitchen@servio.local': 'kitchen123',
+      'liza@servio.local': 'kitchen123',
     }
   : {}
 
@@ -90,6 +97,8 @@ export const useAuthStore = defineStore('auth', {
       isLoading: false,
       error: null,
       sessionVerified: false,
+      setupNeeded: null,
+      setupChecked: false,
     }
   },
 
@@ -97,8 +106,12 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: (state) => !!state.token && !!state.user,
     role: (state): Role | null => state.user?.role || null,
     isAdmin: (state) => state.user?.role === 'admin',
-    isWaiter: (state) => state.user?.role === 'waiter',
+    isHostess: (state) => state.user?.role === 'hostess',
+    isCashier: (state) => state.user?.role === 'cashier',
     isKitchen: (state) => state.user?.role === 'kitchen',
+    canManageTables: (state) => ['hostess', 'admin'].includes(state.user?.role || ''),
+    canCollectPayment: (state) => ['cashier', 'admin'].includes(state.user?.role || ''),
+    canTakeOrders: (state) => ['hostess', 'cashier', 'admin'].includes(state.user?.role || ''),
     mustChangePassword: (state) => !!state.user?.must_change_password,
     initials: (state) => {
       if (!state.user?.name) return 'SV'
@@ -119,6 +132,13 @@ export const useAuthStore = defineStore('auth', {
       if (typeof window !== 'undefined') {
         window.localStorage.removeItem('servio_token')
         window.localStorage.removeItem('servio_user')
+      }
+      try {
+        useOrdersStore().clearSessionData()
+        useTablesStore().tables = []
+        useCartStore().resetAll()
+      } catch {
+        // Ignore if Pinia stores are not active yet during bootstrap
       }
     },
 
@@ -161,13 +181,14 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    async login(username: string, password: string = ''): Promise<{ success: boolean; message?: string }> {
+    async login(email: string, password: string = ''): Promise<{ success: boolean; message?: string }> {
       this.isLoading = true
       this.error = null
+      const normalized = email.toLowerCase().trim()
 
       try {
         if (!USE_MOCK) {
-          const response = await api.post('/login', { username: username.trim(), password })
+          const response = await api.post('/login', { email: normalized, password })
           this.token = response.data.token
           this.user = toMinimalSessionUser(response.data.user)
           this.sessionVerified = true
@@ -177,22 +198,21 @@ export const useAuthStore = defineStore('auth', {
 
         // Offline/dev mock authentication — enforces password match and active status
         await new Promise((r) => setTimeout(r, 180))
-        const normalized = username.toLowerCase().trim()
-        const matched = MOCK_USERS.find((u) => u.username.toLowerCase() === normalized)
+        const matched = MOCK_USERS.find((u) => u.email.toLowerCase() === normalized)
 
         if (!matched) {
-          this.error = 'Invalid username or password.'
+          this.error = 'Invalid email or password.'
           return { success: false, message: this.error }
         }
 
         const expectedPassword = DEV_MOCK_PASSWORDS[normalized]
         if (!password || (expectedPassword && password !== expectedPassword)) {
-          this.error = 'Invalid username or password.'
+          this.error = 'Invalid email or password.'
           return { success: false, message: this.error }
         }
 
         if (!matched.is_active) {
-          this.error = 'This staff account is inactive. Please ask your administrator.'
+          this.error = 'This account is waiting for manager approval or has been turned off.'
           return { success: false, message: this.error }
         }
 
@@ -202,11 +222,175 @@ export const useAuthStore = defineStore('auth', {
         persistMinimalSession(this.token, this.user)
         return { success: true }
       } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          'Sign-in failed. Check your credentials and try again.'
+        const msg = extractApiErrorMessage(
+          err,
+          'Could not sign you in. Please check your email and password and try again.',
+        )
         this.error = msg
         return { success: false, message: msg }
+      } finally {
+        this.isLoading = false
+      }
+    },
+
+    async register(payload: {
+      name: string
+      email: string
+      password: string
+      role: 'hostess' | 'cashier' | 'kitchen'
+    }): Promise<{ success: boolean; message: string }> {
+      this.isLoading = true
+      this.error = null
+      const normalizedEmail = payload.email.toLowerCase().trim()
+      const cleanName = payload.name.trim()
+      const requestedRole: 'hostess' | 'cashier' | 'kitchen' =
+        payload.role === 'kitchen' || payload.role === 'cashier' ? payload.role : 'hostess'
+
+      try {
+        if (!USE_MOCK) {
+          const response = await api.post('/register', {
+            name: cleanName,
+            email: normalizedEmail,
+            password: payload.password,
+            role: requestedRole,
+          })
+          return {
+            success: true,
+            message:
+              response.data?.message ||
+              'Account request received. Ask your manager to approve your email before signing in.',
+          }
+        }
+
+        await new Promise((r) => setTimeout(r, 180))
+        if (MOCK_USERS.some((u) => u.email.toLowerCase() === normalizedEmail)) {
+          const dupMsg = 'This email is already registered.'
+          this.error = dupMsg
+          return { success: false, message: dupMsg }
+        }
+
+        const nextId = Math.max(...MOCK_USERS.map((u) => u.id), 0) + 1
+        MOCK_USERS.push({
+          id: nextId,
+          name: cleanName,
+          email: normalizedEmail,
+          role: requestedRole,
+          is_active: false,
+          must_change_password: false,
+          created_at: new Date().toISOString().slice(0, 10),
+        })
+        DEV_MOCK_PASSWORDS[normalizedEmail] = payload.password
+
+        return {
+          success: true,
+          message:
+            'Account request received. Ask your manager to approve your email before signing in.',
+        }
+      } catch (err: unknown) {
+        const msg = extractApiErrorMessage(
+          err,
+          'Could not create your account right now. Please check your details and try again.',
+        )
+        this.error = msg
+        return { success: false, message: msg }
+      } finally {
+        this.isLoading = false
+      }
+    },
+
+    async checkSetupStatus(force = false): Promise<boolean | null> {
+      if (!force && this.setupChecked && this.setupNeeded !== null) {
+        return this.setupNeeded
+      }
+
+      if (USE_MOCK) {
+        const needs = !MOCK_USERS.some((u) => u.role === 'admin' && u.is_active)
+        this.setupNeeded = needs
+        this.setupChecked = true
+        return needs
+      }
+
+      try {
+        const response = await api.get('/setup/status')
+        const needs = Boolean(response.data?.needs_setup)
+        this.setupNeeded = needs
+        this.setupChecked = true
+        return needs
+      } catch {
+        this.setupNeeded = null
+        this.setupChecked = false
+        return null
+      }
+    },
+
+    async setupAdmin(payload: {
+      name: string
+      email: string
+      password: string
+    }): Promise<{ success: boolean; message?: string; locked?: boolean }> {
+      this.isLoading = true
+      this.error = null
+      const cleanName = payload.name.trim()
+      const normalizedEmail = payload.email.toLowerCase().trim()
+
+      try {
+        if (!USE_MOCK) {
+          const response = await api.post('/setup/admin', {
+            name: cleanName,
+            email: normalizedEmail,
+            password: payload.password,
+          })
+          this.token = response.data.token
+          this.user = toMinimalSessionUser(response.data.user)
+          this.sessionVerified = true
+          this.setupNeeded = false
+          this.setupChecked = true
+          persistMinimalSession(this.token as string, this.user)
+          return { success: true }
+        }
+
+        await new Promise((r) => setTimeout(r, 180))
+        if (MOCK_USERS.some((u) => u.role === 'admin')) {
+          const lockedMsg =
+            'Store setup is already complete. Please sign in or ask an existing Admin to add your account.'
+          this.error = lockedMsg
+          this.setupNeeded = false
+          this.setupChecked = true
+          return { success: false, message: lockedMsg, locked: true }
+        }
+
+        const nextId = Math.max(...MOCK_USERS.map((u) => u.id), 0) + 1
+        const newAdmin: User = {
+          id: nextId,
+          name: cleanName,
+          email: normalizedEmail,
+          role: 'admin',
+          is_active: true,
+          must_change_password: false,
+          created_at: new Date().toISOString().slice(0, 10),
+        }
+        MOCK_USERS.push(newAdmin)
+        DEV_MOCK_PASSWORDS[normalizedEmail] = payload.password
+
+        this.token = `mock_token_${normalizedEmail}_${Date.now()}`
+        this.user = toMinimalSessionUser(newAdmin)
+        this.sessionVerified = true
+        this.setupNeeded = false
+        this.setupChecked = true
+        persistMinimalSession(this.token, this.user)
+        return { success: true }
+      } catch (err: unknown) {
+        const locked = axios.isAxiosError(err) && err.response?.status === 403
+        if (locked) {
+          this.setupNeeded = false
+          this.setupChecked = true
+        }
+        const msg = extractApiErrorMessage(
+          err,
+          'Could not complete store setup right now. Please check your details and try again.',
+        )
+        this.error = msg
+        return { success: false, message: msg, locked }
       } finally {
         this.isLoading = false
       }
@@ -221,19 +405,24 @@ export const useAuthStore = defineStore('auth', {
         // Proceed with local cleanup even if LAN server is unreachable
       } finally {
         this.clearLocalSession()
+        this.setupChecked = false
       }
     },
 
-    async changePassword(newPassword: string): Promise<boolean> {
+    async changePassword(newPassword: string, currentPassword?: string): Promise<boolean> {
       this.isLoading = true
+      this.error = null
       try {
         if (!USE_MOCK && this.token && !this.token.startsWith('mock_token_')) {
-          await api.post('/change-password', { password: newPassword })
+          await api.post('/change-password', {
+            password: newPassword,
+            ...(currentPassword ? { current_password: currentPassword } : {}),
+          })
         } else {
           await new Promise((r) => setTimeout(r, 180))
           const matched = MOCK_USERS.find((u) => u.id === this.user?.id)
           if (matched) {
-            DEV_MOCK_PASSWORDS[matched.username.toLowerCase()] = newPassword
+            DEV_MOCK_PASSWORDS[matched.email.toLowerCase()] = newPassword
           }
         }
         if (this.user && this.token) {
@@ -241,7 +430,8 @@ export const useAuthStore = defineStore('auth', {
           persistMinimalSession(this.token, this.user)
         }
         return true
-      } catch {
+      } catch (err: unknown) {
+        this.error = extractApiErrorMessage(err, 'Could not update password. Please try again.')
         return false
       } finally {
         this.isLoading = false

@@ -24,6 +24,12 @@ const normalizeMenuItem = (raw: Record<string, unknown>): MenuItem => {
     price: Number(raw.price ?? 0),
     is_available: Boolean(raw.is_available),
     is_popular: Boolean(raw.is_popular),
+    daily_stock:
+      raw.daily_stock !== null && raw.daily_stock !== undefined && raw.daily_stock !== ''
+        ? Number(raw.daily_stock)
+        : null,
+    low_stock_threshold:
+      raw.low_stock_threshold != null ? Number(raw.low_stock_threshold) : 5,
     image: raw.image ? String(raw.image) : undefined,
     artwork: (raw.artwork as MenuItem['artwork']) || defaultArtwork,
   }
@@ -104,6 +110,8 @@ export const menuService = {
         price: Number(item.price) || 0,
         is_available: item.is_available ?? true,
         is_popular: item.is_popular ?? false,
+        daily_stock: item.daily_stock ?? null,
+        low_stock_threshold: item.low_stock_threshold ?? 5,
         image: resolvedImage || undefined,
         artwork: item.artwork || defaultArtwork,
       }
@@ -119,6 +127,12 @@ export const menuService = {
       if (item.price !== undefined) formData.append('price', String(item.price))
       if (item.description !== undefined) formData.append('description', item.description)
       if (item.is_popular !== undefined) formData.append('is_popular', item.is_popular ? '1' : '0')
+      if (item.daily_stock !== undefined) {
+        formData.append('daily_stock', item.daily_stock === null ? '' : String(item.daily_stock))
+      }
+      if (item.low_stock_threshold !== undefined) {
+        formData.append('low_stock_threshold', String(item.low_stock_threshold))
+      }
       formData.append('image', imageFile)
 
       if (item.id) {
@@ -144,5 +158,87 @@ export const menuService = {
     }
     const res = await api.post('/menu-items', item)
     return normalizeMenuItem(res.data)
+  },
+
+  async updateStock(
+    itemId: number,
+    dailyStock: number | null,
+    lowStockThreshold?: number,
+  ): Promise<MenuItem> {
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 80))
+      const found = memoryItems.find((i) => i.id === itemId)
+      if (!found) throw new Error('Dish not found')
+      found.daily_stock = dailyStock
+      if (lowStockThreshold !== undefined) found.low_stock_threshold = lowStockThreshold
+      if (dailyStock !== null && dailyStock <= 0) found.is_available = false
+      else if (dailyStock === null || dailyStock > 0) found.is_available = true
+      return JSON.parse(JSON.stringify(found))
+    }
+
+    const payload: Record<string, unknown> = { daily_stock: dailyStock }
+    if (lowStockThreshold !== undefined) {
+      payload.low_stock_threshold = lowStockThreshold
+    }
+    const res = await api.patch(`/menu-items/${itemId}/stock`, payload)
+    return normalizeMenuItem(res.data)
+  },
+
+  async deleteMenuItem(itemId: number): Promise<void> {
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 90))
+      memoryItems = memoryItems.filter((i) => i.id !== itemId)
+      return
+    }
+    await api.delete(`/menu-items/${itemId}`)
+  },
+
+  async createCategory(name: string): Promise<Category> {
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 80))
+      const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      if (memoryCategories.some((c) => c.slug === slug)) {
+        throw new Error('A category with that name already exists.')
+      }
+      const created: Category = {
+        id: Math.max(...memoryCategories.map((c) => c.id), 0) + 1,
+        name: name.trim(),
+        slug,
+        menu_items_count: 0,
+      }
+      memoryCategories.push(created)
+      return JSON.parse(JSON.stringify(created))
+    }
+    const res = await api.post('/categories', { name: name.trim() })
+    return res.data
+  },
+
+  async updateCategory(categoryId: number, name: string): Promise<Category> {
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 80))
+      const cat = memoryCategories.find((c) => c.id === categoryId)
+      if (!cat) throw new Error('Category not found.')
+      const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+      if (memoryCategories.some((c) => c.id !== categoryId && c.slug === slug)) {
+        throw new Error('A category with that name already exists.')
+      }
+      cat.name = name.trim()
+      cat.slug = slug
+      return JSON.parse(JSON.stringify(cat))
+    }
+    const res = await api.put(`/categories/${categoryId}`, { name: name.trim() })
+    return res.data
+  },
+
+  async deleteCategory(categoryId: number): Promise<void> {
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 80))
+      if (memoryItems.some((i) => i.category_id === categoryId)) {
+        throw new Error('Cannot delete category that still has menu items.')
+      }
+      memoryCategories = memoryCategories.filter((c) => c.id !== categoryId)
+      return
+    }
+    await api.delete(`/categories/${categoryId}`)
   },
 }

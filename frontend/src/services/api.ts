@@ -13,8 +13,45 @@ export const api = axios.create({
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   },
-  timeout: 8000,
+  timeout: 15000,
 })
+
+interface ApiErrorPayload {
+  message?: unknown
+  errors?: Record<string, unknown>
+}
+
+/**
+ * Extracts a human-friendly message from Laravel validation/HTTP errors or mock Errors.
+ */
+export function extractApiErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err)) {
+    const data = err.response?.data as ApiErrorPayload | undefined
+    if (data?.errors && typeof data.errors === 'object') {
+      for (const value of Object.values(data.errors)) {
+        if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) {
+          return value[0].trim()
+        }
+        if (typeof value === 'string' && value.trim()) {
+          return value.trim()
+        }
+      }
+    }
+    if (typeof data?.message === 'string' && data.message.trim()) {
+      return data.message.trim()
+    }
+    if (!err.response) {
+      return 'Cannot connect right now. Make sure Servio is running on the main computer and try again.'
+    }
+    return fallback
+  }
+
+  if (err instanceof Error && err.message.trim()) {
+    return err.message.trim()
+  }
+
+  return fallback
+}
 
 // Request Interceptor: Attach Sanctum Bearer token
 api.interceptors.request.use(

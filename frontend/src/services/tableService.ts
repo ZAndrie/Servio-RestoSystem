@@ -72,4 +72,73 @@ export const tableService = {
     const rawTable = res.data?.table ?? res.data
     return normalizeTable(rawTable, tableId - 1)
   },
+
+  async createTable(payload: { table_number: string; capacity: number }): Promise<DiningTable> {
+    const cleanNumber = payload.table_number.replace(/\s+/g, ' ').trim()
+    const cleanCapacity = Math.max(1, Math.min(20, Math.round(Number(payload.capacity) || 4)))
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 90))
+      if (memoryTables.some((t) => t.table_number.toLowerCase() === cleanNumber.toLowerCase())) {
+        throw new Error('That table label already exists on the floor plan.')
+      }
+      const nextId = Math.max(...memoryTables.map((t) => t.id), 0) + 1
+      const created: DiningTable = {
+        id: nextId,
+        table_number: cleanNumber,
+        capacity: cleanCapacity,
+        status: 'available',
+        active_order_id: null,
+        active_order_ref: null,
+      }
+      memoryTables.push(created)
+      return JSON.parse(JSON.stringify(created))
+    }
+    const res = await api.post('/tables', {
+      table_number: cleanNumber,
+      capacity: cleanCapacity,
+    })
+    return normalizeTable(res.data, memoryTables.length)
+  },
+
+  async updateTable(
+    tableId: number,
+    payload: { table_number: string; capacity: number },
+  ): Promise<DiningTable> {
+    const cleanNumber = payload.table_number.replace(/\s+/g, ' ').trim()
+    const cleanCapacity = Math.max(1, Math.min(20, Math.round(Number(payload.capacity) || 4)))
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 90))
+      if (
+        memoryTables.some(
+          (t) => t.id !== tableId && t.table_number.toLowerCase() === cleanNumber.toLowerCase(),
+        )
+      ) {
+        throw new Error('That table label already exists on the floor plan.')
+      }
+      const table = memoryTables.find((t) => t.id === tableId)
+      if (!table) throw new Error('Dining table not found.')
+      table.table_number = cleanNumber
+      table.capacity = cleanCapacity
+      return JSON.parse(JSON.stringify(table))
+    }
+    const res = await api.put(`/tables/${tableId}`, {
+      table_number: cleanNumber,
+      capacity: cleanCapacity,
+    })
+    return normalizeTable(res.data, tableId - 1)
+  },
+
+  async deleteTable(tableId: number): Promise<void> {
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 90))
+      const table = memoryTables.find((t) => t.id === tableId)
+      if (!table) throw new Error('Dining table not found.')
+      if (table.status === 'occupied') {
+        throw new Error('Cannot remove an occupied table. Clear active guests first.')
+      }
+      memoryTables = memoryTables.filter((t) => t.id !== tableId)
+      return
+    }
+    await api.delete(`/tables/${tableId}`)
+  },
 }

@@ -1,17 +1,14 @@
 import { createApp } from 'vue'
 
-// Self-hosted warm hospitality fonts (zero CDN — all verified native U+20B1 Peso glyph)
-import '@fontsource/merriweather/400.css'
-import '@fontsource/merriweather/700.css'
-import '@fontsource/nunito/400.css'
-import '@fontsource/nunito/500.css'
-import '@fontsource/nunito/600.css'
-import '@fontsource/nunito/700.css'
+// Self-hosted modern typography (zero CDN — verified U+20B1 Peso glyph)
+import '@fontsource-variable/plus-jakarta-sans'
+import '@fontsource-variable/inter'
 import '@fontsource/geist-mono/400.css'
 import '@fontsource/geist-mono/500.css'
 import '@fontsource/geist-mono/600.css'
 
 import { registerPlugins } from '@/plugins'
+import router from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import App from './App.vue'
 import './tailwind.css'
@@ -23,7 +20,13 @@ registerPlugins(app)
 // Re-verify persisted auth token/role on startup (clears stale or tampered sessions)
 const authStore = useAuthStore()
 if (authStore.isAuthenticated) {
-  void authStore.verifySession()
+  void authStore.verifySession().then((ok) => {
+    if (!ok && router.currentRoute.value.meta.requiresAuth) {
+      void router.replace('/login')
+    } else if (ok && authStore.mustChangePassword && router.currentRoute.value.path !== '/login') {
+      void router.replace('/login')
+    }
+  })
 }
 
 app.mount('#app')

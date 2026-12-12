@@ -110,7 +110,7 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
     description: 'Home-style chicken simmered in coconut milk, mild curry, peppers, and potatoes.',
     price: 260.0,
     is_available: false, // Sold out initially so staff can see Sold Out state clearly
-    image: undefined, // Removed watermarked stock photo; falls back to clean DishArtwork illustration until uploaded
+    image: '/Dishes/Chicken Curry.jpg',
     artwork: 'bowl',
   },
 
@@ -245,17 +245,18 @@ export const MOCK_TABLES: DiningTable[] = [
 ]
 
 export const MOCK_USERS: User[] = [
-  { id: 1, name: 'Maria Santos', username: 'admin', role: 'admin', is_active: true, must_change_password: false, created_at: '2026-10-12' },
-  { id: 2, name: 'Ana Reyes', username: 'waiter', role: 'waiter', is_active: true, must_change_password: false, created_at: '2026-10-14' },
-  { id: 3, name: 'Ramon Cruz', username: 'kitchen', role: 'kitchen', is_active: true, must_change_password: false, created_at: '2026-10-15' },
-  { id: 4, name: 'Paolo Mendoza', username: 'waiter_paolo', role: 'waiter', is_active: true, must_change_password: false, created_at: '2026-10-20' },
-  { id: 5, name: 'Liza Bautista', username: 'kitchen_liza', role: 'kitchen', is_active: false, must_change_password: false, created_at: '2026-10-25' },
+  { id: 1, name: 'Maria Santos', email: 'admin@servio.local', role: 'admin', is_active: true, must_change_password: false, created_at: '2026-10-12' },
+  { id: 2, name: 'Ana Reyes', email: 'hostess@servio.local', role: 'hostess', is_active: true, must_change_password: false, created_at: '2026-10-14' },
+  { id: 3, name: 'Paolo Mendoza', email: 'cashier@servio.local', role: 'cashier', is_active: true, must_change_password: false, created_at: '2026-10-20' },
+  { id: 4, name: 'Ramon Cruz', email: 'kitchen@servio.local', role: 'kitchen', is_active: true, must_change_password: false, created_at: '2026-10-15' },
+  { id: 5, name: 'Liza Bautista', email: 'liza@servio.local', role: 'kitchen', is_active: false, must_change_password: false, created_at: '2026-10-25' },
 ]
 
 export const MOCK_ORDERS: Order[] = [
   {
     id: 201,
     order_ref: 'ORD-1082',
+    order_type: 'dine_in',
     table_id: 3,
     table_number: 'T-03',
     user_id: 2,
@@ -266,6 +267,10 @@ export const MOCK_ORDERS: Order[] = [
     amount_paid: 1000.0,
     change_amount: 155.0,
     paid_at: new Date(Date.now() - 13 * 60 * 1000).toISOString(),
+    subtotal: 845.0,
+    discount_type: 'none',
+    discount_amount: 0,
+    vat_amount: 90.54,
     total: 845.0,
     created_at: new Date(Date.now() - 13 * 60 * 1000).toISOString(),
     items: [
@@ -278,6 +283,7 @@ export const MOCK_ORDERS: Order[] = [
   {
     id: 202,
     order_ref: 'ORD-1084',
+    order_type: 'dine_in',
     table_id: 5,
     table_number: 'T-05',
     user_id: 2,
@@ -288,6 +294,10 @@ export const MOCK_ORDERS: Order[] = [
     amount_paid: 760.0,
     change_amount: 0.0,
     paid_at: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
+    subtotal: 760.0,
+    discount_type: 'none',
+    discount_amount: 0,
+    vat_amount: 81.43,
     total: 760.0,
     created_at: new Date(Date.now() - 4 * 60 * 1000).toISOString(),
     items: [
@@ -298,6 +308,7 @@ export const MOCK_ORDERS: Order[] = [
   {
     id: 203,
     order_ref: 'ORD-1080',
+    order_type: 'dine_in',
     table_id: 7,
     table_number: 'T-07',
     user_id: 2,
@@ -308,6 +319,10 @@ export const MOCK_ORDERS: Order[] = [
     amount_paid: 925.0,
     change_amount: 0.0,
     paid_at: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
+    subtotal: 925.0,
+    discount_type: 'none',
+    discount_amount: 0,
+    vat_amount: 99.11,
     total: 925.0,
     created_at: new Date(Date.now() - 18 * 60 * 1000).toISOString(),
     items: [
@@ -320,12 +335,17 @@ export const MOCK_ORDERS: Order[] = [
   {
     id: 200,
     order_ref: 'ORD-1078',
+    order_type: 'dine_in',
     table_id: 2,
     table_number: 'T-02',
     user_id: 2,
     server_name: 'Ana Reyes',
     status: 'paid',
     payment_status: 'paid',
+    subtotal: 615.0,
+    discount_type: 'none',
+    discount_amount: 0,
+    vat_amount: 65.89,
     total: 615.0,
     payment_method: 'cash',
     amount_paid: 1000.0,
@@ -341,12 +361,17 @@ export const MOCK_ORDERS: Order[] = [
   {
     id: 199,
     order_ref: 'ORD-1075',
+    order_type: 'dine_in',
     table_id: 4,
     table_number: 'T-04',
     user_id: 4,
     server_name: 'Paolo Mendoza',
     status: 'paid',
     payment_status: 'paid',
+    subtotal: 970.0,
+    discount_type: 'none',
+    discount_amount: 0,
+    vat_amount: 103.93,
     total: 970.0,
     payment_method: 'gcash',
     amount_paid: 970.0,
@@ -362,12 +387,17 @@ export const MOCK_ORDERS: Order[] = [
   {
     id: 198,
     order_ref: 'ORD-1072',
+    order_type: 'dine_in',
     table_id: 1,
     table_number: 'T-01',
     user_id: 2,
     server_name: 'Ana Reyes',
     status: 'paid',
     payment_status: 'paid',
+    subtotal: 755.0,
+    discount_type: 'none',
+    discount_amount: 0,
+    vat_amount: 80.89,
     total: 755.0,
     payment_method: 'card',
     amount_paid: 755.0,

@@ -1,6 +1,15 @@
 import { defineStore } from 'pinia'
-import type { Order, OrderStatus, PaymentMethod, OrderItem } from '@/types'
-import { orderService } from '@/services/orderService'
+import type {
+  DiscountType,
+  Order,
+  OrderItem,
+  OrderStatus,
+  PaymentLegInput,
+  PaymentMethod,
+} from '@/types'
+import { extractApiErrorMessage } from '@/services/api'
+import { orderService, type CreateOrderPayload } from '@/services/orderService'
+import { formatOrderTarget, getManilaDateISO } from '@/utils/format'
 import { useAuthStore } from './auth'
 import { useTablesStore } from './tables'
 import { useToastStore } from './toast'
@@ -9,6 +18,7 @@ interface OrdersState {
   orders: Order[]
   isPolling: boolean
   pollingTimer: number | null
+  pollingScope: 'active' | 'today' | 'all'
   isLoading: boolean
   isSubmitting: boolean
   error: string | null
@@ -24,6 +34,7 @@ export const useOrdersStore = defineStore('orders', {
     orders: [],
     isPolling: false,
     pollingTimer: null,
+    pollingScope: 'active',
     isLoading: false,
     isSubmitting: false,
     error: null,
@@ -66,35 +77,43 @@ export const useOrdersStore = defineStore('orders', {
       return tableActive.find((o) => !isOrderPaid(o)) ?? tableActive[0] ?? undefined
     },
 
-    getActiveOrdersForTable: (state) => (tableId: number) =>
-      state.orders.filter(
+    getActiveOrdersForTable: (state) => (tableId: number | null) => {
+      if (tableId == null) return []
+      return state.orders.filter(
         (o) =>
           o.table_id === tableId &&
           ['pending', 'preparing', 'ready', 'served'].includes(o.status),
-      ),
+      )
+    },
 
     // True when a table has paid orders still waiting/cooking/ready in the kitchen
-    hasUnservedKitchenOrdersForTable: (state) => (tableId: number) =>
-      state.orders.some(
+    hasUnservedKitchenOrdersForTable: (state) => (tableId: number | null) => {
+      if (tableId == null) return false
+      return state.orders.some(
         (o) =>
           o.table_id === tableId &&
           isOrderPaid(o) &&
           ['pending', 'preparing', 'ready'].includes(o.status),
-      ),
+      )
+    },
   },
 
   actions: {
     // Polling patches existing order objects in place without reflowing lists
-    async fetchOrders(silent: boolean = false) {
+    async fetchOrders(silent: boolean = false, scope?: 'active' | 'today' | 'all') {
       if (!silent) {
         this.isLoading = true
         this.error = null
       }
 
+      const resolvedScope = scope ?? this.pollingScope
+
       try {
         const authStore = useAuthStore()
         const incoming = await orderService.getOrders({
           kitchenQueueOnly: authStore.isKitchen,
+          activeOnly: !authStore.isKitchen && resolvedScope === 'active',
+          date: !authStore.isKitchen && resolvedScope === 'today' ? getManilaDateISO() : undefined,
         })
 
         if (this.orders.length === 0) {
@@ -108,8 +127,20 @@ export const useOrdersStore = defineStore('orders', {
               if (existing.payment_status !== inc.payment_status) {
                 existing.payment_status = inc.payment_status
               }
+              if (existing.order_type !== inc.order_type) existing.order_type = inc.order_type
+              if (existing.customer_name !== inc.customer_name) {
+                existing.customer_name = inc.customer_name
+              }
               if (existing.user_id !== inc.user_id) existing.user_id = inc.user_id
               if (existing.server_name !== inc.server_name) existing.server_name = inc.server_name
+              if (existing.subtotal !== inc.subtotal) existing.subtotal = inc.subtotal
+              if (existing.discount_type !== inc.discount_type) {
+                existing.discount_type = inc.discount_type
+              }
+              if (existing.discount_amount !== inc.discount_amount) {
+                existing.discount_amount = inc.discount_amount
+              }
+              if (existing.vat_amount !== inc.vat_amount) existing.vat_amount = inc.vat_amount
               if (existing.total !== inc.total) existing.total = inc.total
               if (existing.service_charge !== inc.service_charge) {
                 existing.service_charge = inc.service_charge
@@ -126,6 +157,9 @@ export const useOrdersStore = defineStore('orders', {
               if (existing.cancellation_reason !== inc.cancellation_reason) {
                 existing.cancellation_reason = inc.cancellation_reason
               }
+              if (JSON.stringify(existing.payments) !== JSON.stringify(inc.payments)) {
+                existing.payments = inc.payments
+              }
               if (
                 existing.status !== 'paid' &&
                 existing.status !== 'cancelled' &&
@@ -137,7 +171,6 @@ export const useOrdersStore = defineStore('orders', {
               this.orders.unshift(inc)
             }
           }
-          // Drop any local rows removed on server
           if (this.orders.some((o) => !incomingIds.has(o.id))) {
             this.orders = this.orders.filter((o) => incomingIds.has(o.id))
           }
@@ -145,27 +178,35 @@ export const useOrdersStore = defineStore('orders', {
         this.lastPolledAt = new Date().toISOString()
       } catch (err: unknown) {
         if (!silent) {
-          this.error = (err as Error)?.message || 'Could not load orders.'
+          this.error = extractApiErrorMessage(err, 'Could not load orders.')
         }
       } finally {
         if (!silent) this.isLoading = false
       }
     },
 
-    startPolling(intervalMs: number = 3500) {
-      if (this.isPolling) return
+    startPolling(intervalMs: number = 3500, scope: 'active' | 'today' | 'all' = 'active') {
+      const scopeChanged = this.pollingScope !== scope
+      this.pollingScope = scope
+      if (this.isPolling) {
+        if (scopeChanged) {
+          void this.fetchOrders(this.orders.length > 0, scope)
+        }
+        return
+      }
       this.isPolling = true
       const tablesStore = useTablesStore()
 
       const pollOnce = () => {
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-        this.fetchOrders(true)
-        if (tablesStore.tables.length > 0) {
+        const authStore = useAuthStore()
+        this.fetchOrders(true, this.pollingScope)
+        if (!authStore.isKitchen && tablesStore.tables.length > 0) {
           tablesStore.fetchTables(true)
         }
       }
 
-      this.fetchOrders(this.orders.length > 0)
+      this.fetchOrders(this.orders.length > 0, scope)
       this.pollingTimer = window.setInterval(pollOnce, intervalMs)
 
       if (typeof document !== 'undefined') {
@@ -190,7 +231,6 @@ export const useOrdersStore = defineStore('orders', {
       this.isPolling = false
     },
 
-    // Wipe in-memory order records on sign-out so shared devices never bleed state across roles
     clearSessionData() {
       this.stopPolling()
       this.orders = []
@@ -198,36 +238,20 @@ export const useOrdersStore = defineStore('orders', {
       this.lastPolledAt = null
     },
 
-    // Pay-First Step 2 -> Step 3: Creates unpaid order (or add-on ticket) and routes to Payment before Kitchen receives it
-    async createOrderForPayment(
-      tableId: number,
-      tableNumber: string,
-      items: OrderItem[],
-      serverName: string,
-      userId: number,
-      allowOccupied: boolean = false,
-    ): Promise<Order> {
+    async createOrderForPayment(payload: CreateOrderPayload): Promise<Order> {
       const toastStore = useToastStore()
       const tablesStore = useTablesStore()
       this.isSubmitting = true
 
       try {
-        const newOrder = await orderService.createOrder(
-          tableId,
-          tableNumber,
-          items,
-          serverName,
-          userId,
-          allowOccupied,
-        )
+        const newOrder = await orderService.createOrder(payload)
         this.orders.unshift(newOrder)
-        tablesStore.occupyTable(tableId, newOrder.id, newOrder.order_ref)
+        if (newOrder.order_type === 'dine_in' && newOrder.table_id != null) {
+          tablesStore.markTableOccupiedLocally(newOrder.table_id, newOrder.id, newOrder.order_ref)
+        }
         return newOrder
       } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          (err as Error)?.message ||
-          'Could not prepare the bill.'
+        const msg = extractApiErrorMessage(err, 'Could not prepare the bill.')
         toastStore.error('Order could not be created', msg)
         throw err
       } finally {
@@ -235,22 +259,28 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
-    // Update an existing unpaid order when waiter steps back from Payment -> Take Order
-    async updateUnpaidOrderItems(orderId: number, items: OrderItem[]): Promise<Order> {
+    async updateUnpaidOrderItems(
+      orderId: number,
+      items: OrderItem[],
+      discountType?: DiscountType,
+      discountAmount?: number | null,
+    ): Promise<Order> {
       const toastStore = useToastStore()
       this.isSubmitting = true
 
       try {
-        const updated = await orderService.updateUnpaidOrderItems(orderId, items)
+        const updated = await orderService.updateUnpaidOrderItems(
+          orderId,
+          items,
+          discountType,
+          discountAmount,
+        )
         const existing = this.orders.find((o) => o.id === orderId)
         if (existing) Object.assign(existing, updated)
         toastStore.info('Order updated', 'Ready to collect payment.')
         return updated
       } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          (err as Error)?.message ||
-          'Could not update the unpaid order.'
+        const msg = extractApiErrorMessage(err, 'Could not update the unpaid order.')
         toastStore.error('Update failed', msg)
         throw err
       } finally {
@@ -276,18 +306,14 @@ export const useOrdersStore = defineStore('orders', {
         const saved = await orderService.updateStatus(orderId, nextStatus)
         Object.assign(order, saved)
         if (nextStatus === 'ready') {
-          const num = Number(order.table_number.replace(/\D/g, ''))
           toastStore.success(
-            `Table ${num || order.table_number} food is ready!`,
+            `${formatOrderTarget(order)} food is ready!`,
             'Ready at the kitchen counter.',
           )
         }
       } catch (err: unknown) {
         order.status = previousStatus
-        const msg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          (err as Error)?.message ||
-          'Restored previous status.'
+        const msg = extractApiErrorMessage(err, 'Restored previous status.')
         toastStore.error('Status change could not be saved', msg)
       }
     },
@@ -303,24 +329,22 @@ export const useOrdersStore = defineStore('orders', {
         if (existing) {
           Object.assign(existing, cancelled)
         }
-        // Release table only if no other active orders remain on that table
-        const stillActive = this.getActiveOrdersForTable(cancelled.table_id)
-        if (stillActive.length === 0) {
-          tablesStore.markTableAvailableLocally(cancelled.table_id)
-          if (cancelled.payment_status === 'unpaid') {
-            await tablesStore.releaseTable(cancelled.table_id)
+        if (cancelled.table_id != null) {
+          const stillActive = this.getActiveOrdersForTable(cancelled.table_id)
+          if (stillActive.length === 0) {
+            tablesStore.markTableAvailableLocally(cancelled.table_id)
+            if (cancelled.payment_status === 'unpaid') {
+              await tablesStore.releaseTable(cancelled.table_id)
+            }
           }
         }
         toastStore.info(
-          'Order cancelled',
-          `Table ${Number(cancelled.table_number.replace(/\D/g, '')) || cancelled.table_number} updated.`,
+          cancelled.payment_status === 'paid' ? 'Order cancelled & refunded' : 'Order cancelled',
+          `${formatOrderTarget(cancelled)} updated.`,
         )
         return true
       } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          (err as Error)?.message ||
-          'Please try again.'
+        const msg = extractApiErrorMessage(err, 'Please try again.')
         toastStore.error('Could not cancel order', msg)
         return false
       } finally {
@@ -328,37 +352,29 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
-    // Pay-First, Dine-After: Money is NEVER optimistic. Once confirmed, order goes straight to Kitchen!
-    async settlePayment(
-      orderId: number,
-      method: PaymentMethod,
-      tenderAmount: number,
-    ): Promise<Order | null> {
+    async settlePayment(orderId: number, legs: PaymentLegInput[]): Promise<Order | null> {
       const toastStore = useToastStore()
       const tablesStore = useTablesStore()
       this.isSubmitting = true
 
       try {
-        const paidOrder = await orderService.settlePayment(orderId, method, tenderAmount)
+        const paidOrder = await orderService.settlePayment(orderId, legs)
         const existing = this.orders.find((o) => o.id === orderId)
         if (existing) {
           Object.assign(existing, paidOrder)
         } else {
           this.orders.unshift(paidOrder)
         }
-        // Keep table occupied while guests wait for their food and dine!
-        tablesStore.occupyTable(paidOrder.table_id, paidOrder.id, paidOrder.order_ref)
-        const num = Number(paidOrder.table_number.replace(/\D/g, ''))
+        if (paidOrder.order_type === 'dine_in' && paidOrder.table_id != null) {
+          tablesStore.markTableOccupiedLocally(paidOrder.table_id, paidOrder.id, paidOrder.order_ref)
+        }
         toastStore.success(
           'Paid & sent to kitchen!',
-          `Table ${num || paidOrder.table_number} order is now on the Kitchen Board.`,
+          `${formatOrderTarget(paidOrder)} order is now on the Kitchen Board.`,
         )
         return paidOrder
       } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          (err as Error)?.message ||
-          'Please check the amount and try again.'
+        const msg = extractApiErrorMessage(err, 'Please check the amount and try again.')
         toastStore.error('Payment not completed', msg)
         return null
       } finally {
@@ -366,7 +382,35 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
-    // After guests finish dining and leave, archive paid orders and release table back to Available
+    async refundOrder(
+      orderId: number,
+      payload: {
+        payment_method: PaymentMethod
+        amount: number
+        reason: string
+        reference_no?: string
+      },
+    ): Promise<boolean> {
+      const toastStore = useToastStore()
+      this.isSubmitting = true
+
+      try {
+        const entry = await orderService.refundOrder(orderId, payload)
+        const existing = this.orders.find((o) => o.id === orderId)
+        if (existing) {
+          existing.payments = [...(existing.payments ?? []), entry]
+        }
+        toastStore.success('Refund recorded', `₱${payload.amount.toFixed(2)} refunded on ${existing?.order_ref ?? 'order'}.`)
+        return true
+      } catch (err: unknown) {
+        const msg = extractApiErrorMessage(err, 'Could not process refund.')
+        toastStore.error('Refund failed', msg)
+        return false
+      } finally {
+        this.isSubmitting = false
+      }
+    },
+
     async clearTableAfterDining(tableId: number, force: boolean = false): Promise<boolean> {
       const toastStore = useToastStore()
       const tablesStore = useTablesStore()
@@ -384,10 +428,7 @@ export const useOrdersStore = defineStore('orders', {
         toastStore.success(`Table ${num} is now available`, 'Ready for the next guests.')
         return true
       } catch (err: unknown) {
-        const msg =
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          (err as Error)?.message ||
-          'Please try again.'
+        const msg = extractApiErrorMessage(err, 'Please try again.')
         toastStore.error('Could not clear table', msg)
         return false
       } finally {

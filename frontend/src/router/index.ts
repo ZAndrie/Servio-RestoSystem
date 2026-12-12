@@ -22,6 +22,18 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/setup',
+    name: 'setup',
+    component: () => import('@/views/SetupView.vue'),
+    meta: {
+      guestOnly: true,
+      fullScreen: true,
+      title: 'Store Owner Setup | Servio',
+      description: 'Create the first store owner Admin account for Servio.',
+      noindex: true,
+    },
+  },
+  {
     path: '/login',
     name: 'login',
     component: () => import('@/views/LoginView.vue'),
@@ -29,7 +41,19 @@ const routes: RouteRecordRaw[] = [
       guestOnly: true,
       fullScreen: true,
       title: 'Staff Sign In | Servio',
-      description: 'Sign in to Servio Restaurant Order Management System terminals.',
+      description: 'Sign in to your Servio restaurant account.',
+      noindex: true,
+    },
+  },
+  {
+    path: '/register',
+    name: 'register',
+    component: () => import('@/views/RegisterView.vue'),
+    meta: {
+      guestOnly: true,
+      fullScreen: true,
+      title: 'Create Account | Servio',
+      description: 'Register a Hostess, Cashier, or Kitchen staff account for Servio.',
       noindex: true,
     },
   },
@@ -39,7 +63,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/TablesView.vue'),
     meta: {
       requiresAuth: true,
-      roles: ['waiter', 'admin'],
+      roles: ['hostess', 'admin'],
       title: 'Dining Tables | Servio',
       description: 'Live dining room table floor monitor and quick seating controls.',
       noindex: true,
@@ -51,9 +75,9 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/PosView.vue'),
     meta: {
       requiresAuth: true,
-      roles: ['waiter', 'admin'],
-      title: 'Take Order (POS) | Servio',
-      description: 'Fast point-of-sale ordering for tables with live menu availability and kitchen notes.',
+      roles: ['hostess', 'cashier', 'admin'],
+      title: 'Take Order | Servio',
+      description: 'Fast ordering for tables and takeout with live menu availability and kitchen notes.',
       noindex: true,
     },
   },
@@ -63,7 +87,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/ActiveOrdersView.vue'),
     meta: {
       requiresAuth: true,
-      roles: ['waiter', 'admin'],
+      roles: ['hostess', 'cashier', 'admin'],
       title: 'Active Orders | Servio',
       description: 'Track unpaid, cooking, and ready-to-serve orders across dining tables.',
       noindex: true,
@@ -75,10 +99,10 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/KitchenView.vue'),
     meta: {
       requiresAuth: true,
-      roles: ['kitchen', 'admin'],
+      roles: ['kitchen'],
       fullScreen: true,
-      title: 'Kitchen Display (KDS) | Servio',
-      description: 'High-contrast Kitchen Display System for paid incoming tickets.',
+      title: 'Kitchen Display | Servio',
+      description: 'High-contrast kitchen cooking board for paid incoming orders.',
       noindex: true,
     },
   },
@@ -88,7 +112,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/PaymentView.vue'),
     meta: {
       requiresAuth: true,
-      roles: ['waiter', 'admin'],
+      roles: ['cashier', 'admin'],
       title: 'Pay Bill | Servio',
       description: 'Upfront cashier payment settlement for Cash, GCash, and Card with 80 mm receipts.',
       noindex: true,
@@ -145,6 +169,30 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/admin/operations',
+    name: 'admin-operations',
+    component: () => import('@/views/OperationsAuditView.vue'),
+    meta: {
+      requiresAuth: true,
+      roles: ['admin'],
+      title: 'Shift & Audit | Servio',
+      description: 'Cash drawer closeout reconciliation and manager audit trail.',
+      noindex: true,
+    },
+  },
+  {
+    path: '/admin/settings',
+    name: 'admin-settings',
+    component: () => import('@/views/StoreSettingsView.vue'),
+    meta: {
+      requiresAuth: true,
+      roles: ['admin'],
+      title: 'Store Settings | Servio',
+      description: 'Configure restaurant branding, receipt info, VAT, and dine-in service charge.',
+      noindex: true,
+    },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('@/views/NotFoundView.vue'),
@@ -169,17 +217,43 @@ const router = createRouter({
   },
 })
 
-router.beforeEach((to, _from, next) => {
+router.beforeEach(async (to) => {
   const authStore = useAuthStore()
 
+  // Enforce temporary password change across refreshes & direct navigation
+  if (authStore.isAuthenticated && authStore.mustChangePassword) {
+    if (to.path !== '/login' && to.path !== '/') {
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
+    return true
+  }
+
   if (to.meta.guestOnly && authStore.isAuthenticated) {
-    if (authStore.isAdmin) return next('/admin/dashboard')
-    if (authStore.isKitchen) return next('/kitchen')
-    return next('/tables')
+    if (authStore.isAdmin) return '/admin/dashboard'
+    if (authStore.isKitchen) return '/kitchen'
+    if (authStore.isCashier) return '/payment'
+    return '/tables'
+  }
+
+  if (
+    !authStore.isAuthenticated &&
+    (to.path === '/login' || to.path === '/register' || to.path === '/setup' || to.meta.requiresAuth)
+  ) {
+    const needsSetup = await authStore.checkSetupStatus()
+    if (needsSetup === true && to.path !== '/setup') {
+      return '/setup'
+    }
+    if (needsSetup === false && to.path === '/setup') {
+      return '/login'
+    }
+    if (to.meta.requiresAuth) {
+      return { path: '/login', query: { redirect: to.fullPath } }
+    }
+    return true
   }
 
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
-    return next({ path: '/login', query: { redirect: to.fullPath } })
+    return { path: '/login', query: { redirect: to.fullPath } }
   }
 
   if (to.meta.roles && Array.isArray(to.meta.roles)) {
@@ -188,15 +262,16 @@ router.beforeEach((to, _from, next) => {
       const toastStore = useToastStore()
       toastStore.info(
         'Restricted station',
-        'That terminal requires a different staff role. Redirected to your workspace.',
+        'That screen requires a different staff role. Redirected to your workspace.',
       )
-      if (authStore.isAdmin) return next('/admin/dashboard')
-      if (authStore.isKitchen) return next('/kitchen')
-      return next('/tables')
+      if (authStore.isAdmin) return '/admin/dashboard'
+      if (authStore.isKitchen) return '/kitchen'
+      if (authStore.isCashier) return '/payment'
+      return '/tables'
     }
   }
 
-  next()
+  return true
 })
 
 const upsertMeta = (name: string, content: string) => {

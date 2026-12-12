@@ -49,15 +49,15 @@ Open **`http://localhost:3000`** in your browser.
 
 > **Windows PowerShell note:** If PowerShell blocks `npm.ps1` with an execution policy error, either use `npm.cmd run dev` or run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once.
 
-### Demo Accounts (Mock Mode — Enabled by Default)
+### Demo Accounts (Mock Mode — When `VITE_USE_MOCK=true`)
 
-Tap any quick sign-in button on `/login` (or sign in manually with password `servio2026`):
+Tap any quick sign-in button on `/login` (or sign in manually with the seeded passwords):
 
-| Staff Name | Username | Role | Default Landing Screen |
-| :--- | :--- | :--- | :--- |
-| **Ana Reyes** | `waiter` | Waiter / Cashier | `/tables` (Visual Dining Room) |
-| **Ramon Cruz** | `kitchen` | Kitchen | `/kitchen` (Full-Screen Kitchen Board) |
-| **Maria Santos** | `admin` | Admin | `/admin/dashboard` (Overview & Sales) |
+| Staff Name | Username | Password | Role | Default Landing Screen |
+| :--- | :--- | :--- | :--- | :--- |
+| **Ana Reyes** | `waiter` | `waiter123` | Waiter / Cashier | `/tables` (Visual Dining Room) |
+| **Ramon Cruz** | `kitchen` | `kitchen123` | Kitchen | `/kitchen` (Full-Screen Kitchen Board) |
+| **Maria Santos** | `admin` | `admin123` | Admin | `/admin/dashboard` (Overview & Sales) |
 
 ---
 

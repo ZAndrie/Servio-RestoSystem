@@ -16,8 +16,21 @@ export const formatCurrency = (amount: number): string => {
 export const formatTableLabel = (tableNumber?: string | null): string => {
   const raw = (tableNumber || '').trim()
   if (!raw) return 'Table'
-  const num = Number(raw.replace(/\D/g, ''))
-  return Number.isFinite(num) && num > 0 ? `Table ${num}` : raw
+  if (raw.toLowerCase() === 'takeout') return 'Takeout'
+  const numbered = /^t-?0*(\d+)$/i.exec(raw)
+  return numbered ? `Table ${Number(numbered[1])}` : raw
+}
+
+export const formatOrderTarget = (order: {
+  order_type?: string
+  table_number?: string | null
+  customer_name?: string | null
+}): string => {
+  if (order.order_type === 'takeout' || order.table_number?.toLowerCase() === 'takeout') {
+    const cust = order.customer_name?.trim()
+    return cust ? `Takeout · ${cust}` : 'Takeout'
+  }
+  return formatTableLabel(order.table_number)
 }
 
 /**
@@ -34,14 +47,22 @@ export const formatDiscreetStaffName = (fullName?: string | null): string => {
 }
 
 /**
- * Masks an internal staff account handle ("waiter_paolo" -> "wa••••lo") until revealed by an Admin.
+ * Masks a staff sign-in email ("paolo@servio.local" -> "pa•••@servio.local") until revealed by an Admin.
  */
-export const maskUsername = (username?: string | null): string => {
-  const clean = (username || '').trim()
+export const maskEmail = (email?: string | null): string => {
+  const clean = (email || '').trim()
   if (!clean) return '••••'
-  if (clean.length <= 3) return `${clean[0] ?? '•'}••`
-  if (clean.length <= 6) return `${clean.slice(0, 2)}•••`
-  return `${clean.slice(0, 2)}••••${clean.slice(-2)}`
+  const atIndex = clean.indexOf('@')
+  if (atIndex === -1) {
+    if (clean.length <= 3) return `${clean[0] ?? '•'}••`
+    if (clean.length <= 6) return `${clean.slice(0, 2)}•••`
+    return `${clean.slice(0, 2)}••••${clean.slice(-2)}`
+  }
+  const local = clean.slice(0, atIndex)
+  const domain = clean.slice(atIndex)
+  if (local.length <= 2) return `${local[0] ?? '•'}••${domain}`
+  if (local.length <= 5) return `${local.slice(0, 2)}•••${domain}`
+  return `${local.slice(0, 2)}••••${local.slice(-1)}${domain}`
 }
 
 export const getManilaHour = (date: Date = new Date()): number => {

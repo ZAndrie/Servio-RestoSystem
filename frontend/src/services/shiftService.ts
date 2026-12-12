@@ -1,0 +1,99 @@
+import { api, USE_MOCK } from './api'
+import type { ShiftCloseout, ShiftCloseoutResponse } from '@/types'
+
+let mockCloseouts: ShiftCloseout[] = []
+let nextCloseoutId = 1
+
+function normalizeCloseout(raw: ShiftCloseout): ShiftCloseout {
+  return {
+    ...raw,
+    id: Number(raw.id),
+    opening_float: Number(raw.opening_float ?? 0),
+    expected_cash: Number(raw.expected_cash ?? 0),
+    actual_cash: Number(raw.actual_cash ?? 0),
+    cash_variance: Number(raw.cash_variance ?? 0),
+    expected_gcash: Number(raw.expected_gcash ?? 0),
+    expected_card: Number(raw.expected_card ?? 0),
+    gross_sales: Number(raw.gross_sales ?? 0),
+    discounts_total: Number(raw.discounts_total ?? 0),
+    refunds_total: Number(raw.refunds_total ?? 0),
+    net_sales: Number(raw.net_sales ?? 0),
+    order_count: Number(raw.order_count ?? 0),
+  }
+}
+
+export interface CreateShiftCloseoutPayload {
+  shift_date?: string
+  opening_float: number
+  actual_cash: number
+  notes?: string | null
+}
+
+export async function getShiftCloseouts(shiftDate?: string): Promise<ShiftCloseoutResponse> {
+  if (USE_MOCK) {
+    const date = shiftDate || new Date().toISOString().slice(0, 10)
+    return {
+      today_summary: {
+        shift_date: date,
+        expected_cash: 0,
+        expected_gcash: 0,
+        expected_card: 0,
+        gross_sales: 0,
+        discounts_total: 0,
+        refunds_total: 0,
+        net_sales: 0,
+        order_count: 0,
+      },
+      closeouts: mockCloseouts.map((c) => ({ ...c })),
+    }
+  }
+
+  const { data } = await api.get<ShiftCloseoutResponse>('/shift-closeouts', {
+    params: shiftDate ? { shift_date: shiftDate } : undefined,
+  })
+
+  return {
+    today_summary: {
+      shift_date: data.today_summary.shift_date,
+      expected_cash: Number(data.today_summary.expected_cash ?? 0),
+      expected_gcash: Number(data.today_summary.expected_gcash ?? 0),
+      expected_card: Number(data.today_summary.expected_card ?? 0),
+      gross_sales: Number(data.today_summary.gross_sales ?? 0),
+      discounts_total: Number(data.today_summary.discounts_total ?? 0),
+      refunds_total: Number(data.today_summary.refunds_total ?? 0),
+      net_sales: Number(data.today_summary.net_sales ?? 0),
+      order_count: Number(data.today_summary.order_count ?? 0),
+    },
+    closeouts: data.closeouts.map(normalizeCloseout),
+  }
+}
+
+export async function createShiftCloseout(payload: CreateShiftCloseoutPayload): Promise<ShiftCloseout> {
+  if (USE_MOCK) {
+    const date = payload.shift_date || new Date().toISOString().slice(0, 10)
+    const entry: ShiftCloseout = {
+      id: nextCloseoutId++,
+      shift_date: date,
+      closed_by: 1,
+      closed_by_user: { id: 1, name: 'Admin', email: 'admin@servio.local', role: 'admin' },
+      opening_float: payload.opening_float,
+      expected_cash: 0,
+      actual_cash: payload.actual_cash,
+      cash_variance: payload.actual_cash - payload.opening_float,
+      expected_gcash: 0,
+      expected_card: 0,
+      gross_sales: 0,
+      discounts_total: 0,
+      refunds_total: 0,
+      net_sales: 0,
+      order_count: 0,
+      notes: payload.notes ?? null,
+      closed_at: new Date().toISOString(),
+    }
+    mockCloseouts.unshift(entry)
+    return { ...entry }
+  }
+
+  const { data } = await api.post<ShiftCloseout>('/shift-closeouts', payload)
+  return normalizeCloseout(data)
+}

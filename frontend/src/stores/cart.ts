@@ -1,14 +1,21 @@
 import { defineStore } from 'pinia'
-import type { MenuItem, Order, OrderItem } from '@/types'
+import type { DiscountType, MenuItem, Order, OrderItem, OrderType } from '@/types'
+import { computeBirPricing } from '@/utils/pricing'
 import { useTablesStore } from './tables'
 import { useMenuStore } from './menu'
+import { useSettingsStore } from './settings'
 import { useToastStore } from './toast'
 
 interface CartState {
+  orderType: OrderType
   selectedTableId: number | null
+  customerName: string
+  discountType: DiscountType
+  promoDiscount: number | null
   activeOrderId: number | null
   activeOrderRef: string | null
   editingOrderId: number | null
+  draftIdempotencyKey: string
   items: OrderItem[]
 }
 
@@ -16,12 +23,22 @@ const CART_STORAGE_KEY = 'servio_cart_draft'
 let clientKeySeq = 0
 const nextClientKey = (menuItemId: number) => `ci-${menuItemId}-${++clientKeySeq}`
 
+const createIdempotencyKey = () =>
+  typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `draft-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+
 const loadPersistedCart = (): CartState => {
   const empty: CartState = {
+    orderType: 'dine_in',
     selectedTableId: null,
+    customerName: '',
+    discountType: 'none',
+    promoDiscount: null,
     activeOrderId: null,
     activeOrderRef: null,
     editingOrderId: null,
+    draftIdempotencyKey: createIdempotencyKey(),
     items: [],
   }
   if (typeof window === 'undefined') return empty
@@ -38,10 +55,18 @@ const loadPersistedCart = (): CartState => {
         }))
       : []
     return {
+      orderType: parsed.orderType === 'takeout' ? 'takeout' : 'dine_in',
       selectedTableId: parsed.selectedTableId != null ? Number(parsed.selectedTableId) : null,
+      customerName: typeof parsed.customerName === 'string' ? parsed.customerName : '',
+      discountType: (parsed.discountType as DiscountType) || 'none',
+      promoDiscount: parsed.promoDiscount != null ? Number(parsed.promoDiscount) : null,
       activeOrderId: parsed.activeOrderId != null ? Number(parsed.activeOrderId) : null,
       activeOrderRef: parsed.activeOrderRef ? String(parsed.activeOrderRef) : null,
       editingOrderId: parsed.editingOrderId != null ? Number(parsed.editingOrderId) : null,
+      draftIdempotencyKey:
+        typeof parsed.draftIdempotencyKey === 'string' && parsed.draftIdempotencyKey
+          ? parsed.draftIdempotencyKey
+          : createIdempotencyKey(),
       items,
     }
   } catch {
@@ -53,7 +78,10 @@ const persistCart = (state: CartState) => {
   if (typeof window === 'undefined') return
   try {
     if (
+      state.orderType === 'dine_in' &&
       state.selectedTableId === null &&
+      !state.customerName &&
+      state.discountType === 'none' &&
       state.items.length === 0 &&
       state.activeOrderId === null &&
       state.editingOrderId === null
@@ -64,10 +92,15 @@ const persistCart = (state: CartState) => {
     window.sessionStorage.setItem(
       CART_STORAGE_KEY,
       JSON.stringify({
+        orderType: state.orderType,
         selectedTableId: state.selectedTableId,
+        customerName: state.customerName,
+        discountType: state.discountType,
+        promoDiscount: state.promoDiscount,
         activeOrderId: state.activeOrderId,
         activeOrderRef: state.activeOrderRef,
         editingOrderId: state.editingOrderId,
+        draftIdempotencyKey: state.draftIdempotencyKey,
         items: state.items,
       }),
     )
@@ -81,16 +114,25 @@ export const useCartStore = defineStore('cart', {
 
   getters: {
     selectedTable: (state) => {
-      if (!state.selectedTableId) return null
+      if (state.orderType === 'takeout' || !state.selectedTableId) return null
       const tablesStore = useTablesStore()
       return tablesStore.getTableById(state.selectedTableId) ?? null
     },
     itemCount: (state) => state.items.reduce((sum, item) => sum + item.quantity, 0),
-    // Client-side display hint only; authoritative total is always computed by the server
     estimatedSubtotal: (state) =>
       state.items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0),
+    pricing(): ReturnType<typeof computeBirPricing> {
+      const settingsStore = useSettingsStore()
+      return computeBirPricing(this.estimatedSubtotal, this.discountType, this.promoDiscount, {
+        vatEnabled: settingsStore.vatEnabled,
+        serviceChargeRate: settingsStore.serviceChargeRate,
+        isDineIn: this.orderType === 'dine_in',
+      })
+    },
+    isTakeout: (state) => state.orderType === 'takeout',
     isAddonMode: (state) => state.activeOrderId !== null && state.editingOrderId === null,
     isEditingUnpaid: (state) => state.editingOrderId !== null,
+    hasValidTarget: (state) => state.orderType === 'takeout' || state.selectedTableId !== null,
     isItemSoldOut: () => (menuItemId: number) => {
       const menuStore = useMenuStore()
       if (menuStore.items.length === 0) return false
@@ -113,15 +155,50 @@ export const useCartStore = defineStore('cart', {
       orderId: number | null = null,
       orderRef: string | null = null,
     ) {
+      this.orderType = 'dine_in'
       this.selectedTableId = tableId
       this.activeOrderId = orderId
       this.activeOrderRef = orderRef
       this.editingOrderId = null
+      this.draftIdempotencyKey = createIdempotencyKey()
+      persistCart(this.$state)
+    },
+
+    setTakeout(customerName: string = '') {
+      this.orderType = 'takeout'
+      this.selectedTableId = null
+      this.customerName = customerName
+      this.activeOrderId = null
+      this.activeOrderRef = null
+      this.editingOrderId = null
+      this.draftIdempotencyKey = createIdempotencyKey()
+      persistCart(this.$state)
+    },
+
+    setCustomerName(name: string) {
+      this.customerName = name
+      persistCart(this.$state)
+    },
+
+    setDiscount(discountType: DiscountType, promoDiscount: number | null = null) {
+      this.discountType = discountType
+      this.promoDiscount = discountType === 'promo' ? promoDiscount : null
       persistCart(this.$state)
     },
 
     addItem(menuItem: MenuItem, quantity: number = 1, notes: string = '') {
       if (!menuItem.is_available || quantity <= 0) return
+
+      if (menuItem.daily_stock != null) {
+        const currentQty = this.items
+          .filter((i) => i.menu_item_id === menuItem.id)
+          .reduce((sum, i) => sum + i.quantity, 0)
+        if (currentQty + quantity > menuItem.daily_stock) {
+          const toastStore = useToastStore()
+          toastStore.error('Limited stock', `Only ${menuItem.daily_stock} left for ${menuItem.name}.`)
+          return
+        }
+      }
 
       const cleanNote = notes.trim()
       const existing = this.items.find(
@@ -157,6 +234,19 @@ export const useCartStore = defineStore('cart', {
       if (nextQty <= 0) {
         this.removeItemAt(index)
       } else {
+        if (delta > 0) {
+          const live = useMenuStore().getItemById(item.menu_item_id)
+          if (live && live.daily_stock != null) {
+            const totalForDish = this.items
+              .filter((i) => i.menu_item_id === item.menu_item_id)
+              .reduce((sum, i) => sum + i.quantity, 0)
+            if (totalForDish + delta > live.daily_stock) {
+              const toastStore = useToastStore()
+              toastStore.error('Limited stock', `Only ${live.daily_stock} left for ${item.name}.`)
+              return
+            }
+          }
+        }
         item.quantity = nextQty
         persistCart(this.$state)
       }
@@ -212,26 +302,41 @@ export const useCartStore = defineStore('cart', {
       this.activeOrderId = null
       this.activeOrderRef = null
       this.editingOrderId = null
+      this.discountType = 'none'
+      this.promoDiscount = null
+      this.draftIdempotencyKey = createIdempotencyKey()
       persistCart(this.$state)
     },
 
     resetAll() {
+      this.orderType = 'dine_in'
       this.selectedTableId = null
+      this.customerName = ''
       this.clearCart()
     },
 
     loadForAddon(tableId: number, orderId: number, orderRef: string) {
+      this.orderType = 'dine_in'
       this.selectedTableId = tableId
+      this.customerName = ''
       this.activeOrderId = orderId
       this.activeOrderRef = orderRef
       this.editingOrderId = null
+      this.discountType = 'none'
+      this.promoDiscount = null
       this.items = []
+      this.draftIdempotencyKey = createIdempotencyKey()
       persistCart(this.$state)
     },
 
     // Allows stepping back from Step 3 (Pay Bill) to Step 2 (Take Order) to adjust an unpaid ticket
     loadUnpaidForEdit(order: Order) {
-      this.selectedTableId = order.table_id
+      this.orderType = order.order_type ?? 'dine_in'
+      this.selectedTableId = order.order_type === 'takeout' ? null : order.table_id
+      this.customerName = order.customer_name ?? ''
+      this.discountType = order.discount_type ?? 'none'
+      this.promoDiscount =
+        order.discount_type === 'promo' ? Number(order.discount_amount || 0) : null
       this.activeOrderId = null
       this.activeOrderRef = order.order_ref
       this.editingOrderId = order.id
