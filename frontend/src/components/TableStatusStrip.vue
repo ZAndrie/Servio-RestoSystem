@@ -139,15 +139,19 @@ onUnmounted(stop)
 
 const friendlyTable = computed(() => formatTableLabel(props.tableNumber))
 
+const timerAnchor = computed(() =>
+  props.activeOrder ? props.activeOrder.paid_at || props.activeOrder.created_at : null,
+)
+
 const elapsedClock = computed(() =>
-  props.activeOrder ? formatElapsedClock(props.activeOrder.created_at, now.value) : '00:00',
+  timerAnchor.value ? formatElapsedClock(timerAnchor.value, now.value) : '00:00',
 )
 
 const isOverdue = computed(() =>
-  props.activeOrder
+  props.activeOrder && timerAnchor.value
     ? props.activeOrder.payment_status === 'paid' &&
       ['pending', 'preparing'].includes(props.activeOrder.status) &&
-      getElapsedMinutes(props.activeOrder.created_at, now.value) >= 10
+      getElapsedMinutes(timerAnchor.value, now.value) >= 10
     : false,
 )
 

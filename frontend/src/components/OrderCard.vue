@@ -18,6 +18,17 @@
               {{ friendlyTable }}
             </span>
             <span
+              v-if="order.order_type === 'takeout'"
+              class="px-2 py-0.5 rounded-[var(--radius-input)] text-xs font-semibold border"
+              :class="
+                kds
+                  ? 'bg-[var(--color-kds-surface-hover)] text-[var(--color-kds-honey)] border-[var(--color-kds-honey)]/40'
+                  : 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/35'
+              "
+            >
+              Takeout
+            </span>
+            <span
               class="text-sm tabular-nums"
               :class="kds ? 'text-[var(--color-kds-muted)]' : 'text-[var(--color-muted)]'"
             >
@@ -126,13 +137,19 @@
       class="px-5 py-4 border-t space-y-3"
       :class="kds ? 'border-[var(--color-kds-line)] bg-[var(--color-kds-bg)]/40' : 'border-[var(--color-line)] bg-[var(--color-bg)]/60'"
     >
-      <div v-if="!kds" class="flex items-baseline justify-between gap-2">
-        <span class="text-sm text-[var(--color-muted)]">
-          Order total ({{ totalUnits }} {{ totalUnits === 1 ? 'item' : 'items' }})
-        </span>
-        <span class="servio-total-numeral text-lg font-bold text-[var(--color-ink)] text-right">
-          {{ formatCurrency(order.total) }}
-        </span>
+      <div v-if="!kds" class="space-y-1">
+        <div v-if="order.discount_amount > 0" class="flex items-baseline justify-between gap-2 text-sm text-[var(--color-leaf-ink)]">
+          <span>{{ discountLabel }}</span>
+          <span class="tabular-nums font-semibold">−{{ formatCurrency(order.discount_amount) }}</span>
+        </div>
+        <div class="flex items-baseline justify-between gap-2">
+          <span class="text-sm text-[var(--color-muted)]">
+            Order total ({{ totalUnits }} {{ totalUnits === 1 ? 'item' : 'items' }})
+          </span>
+          <span class="servio-total-numeral text-lg font-bold text-[var(--color-ink)] text-right">
+            {{ formatCurrency(order.total) }}
+          </span>
+        </div>
       </div>
 
       <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2">
@@ -146,7 +163,8 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import type { Order } from '@/types'
 import { useTicker } from '@/composables/useTicker'
-import { formatCurrency, formatDiscreetStaffName, formatElapsedClock, formatTableLabel, getElapsedMinutes } from '@/utils/format'
+import { formatCurrency, formatDiscreetStaffName, formatElapsedClock, formatOrderTarget, getElapsedMinutes } from '@/utils/format'
+import { formatDiscountLabel } from '@/utils/pricing'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 
@@ -166,17 +184,21 @@ const showAllItems = ref(false)
 onMounted(start)
 onUnmounted(stop)
 
-const friendlyTable = computed(() => formatTableLabel(props.order.table_number))
+const friendlyTable = computed(() => formatOrderTarget(props.order))
+
+const discountLabel = computed(() => formatDiscountLabel(props.order.discount_type))
 
 const discreetServerName = computed(() => formatDiscreetStaffName(props.order.server_name))
 
-const elapsedClock = computed(() => formatElapsedClock(props.order.created_at, now.value))
+const timerAnchor = computed(() => props.order.paid_at || props.order.created_at)
+
+const elapsedClock = computed(() => formatElapsedClock(timerAnchor.value, now.value))
 
 const isOverdue = computed(
   () =>
     props.order.payment_status === 'paid' &&
     ['pending', 'preparing'].includes(props.order.status) &&
-    getElapsedMinutes(props.order.created_at, now.value) >= 10,
+    getElapsedMinutes(timerAnchor.value, now.value) >= 10,
 )
 
 const totalUnits = computed(() =>
@@ -199,11 +221,11 @@ const cardClasses = computed(() => {
       : 'bg-[var(--color-kds-surface)] border-[var(--color-kds-line)]'
   }
   if (props.order.status === 'ready') {
-    return 'bg-[var(--color-surface)] border-[var(--color-leaf)]'
+    return 'bg-[var(--color-surface)] border-[var(--color-leaf)] shadow-[var(--shadow-card)]'
   }
   if (isOverdue.value) {
-    return 'bg-[var(--color-surface)] border-[var(--color-berry)]/70'
+    return 'bg-[var(--color-surface)] border-[var(--color-berry)]/70 shadow-[var(--shadow-card)]'
   }
-  return 'bg-[var(--color-surface)] border-[var(--color-line)]'
+  return 'bg-[var(--color-surface)] border-[var(--color-line)] shadow-[var(--shadow-card)]'
 })
 </script>

@@ -10,7 +10,13 @@
           Your Order
         </h2>
         <span
-          v-if="tableNumber"
+          v-if="cartStore.isTakeout"
+          class="px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] border border-[var(--color-accent)]/35 text-sm font-semibold text-[var(--color-accent)] shrink-0"
+        >
+          Takeout
+        </span>
+        <span
+          v-else-if="tableNumber"
           class="px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] border border-[var(--color-line)] text-sm font-semibold text-[var(--color-ink)] tabular-nums shrink-0"
         >
           {{ friendlyTableName }}
@@ -27,13 +33,32 @@
       </button>
     </div>
 
+    <!-- Takeout Guest Name Input (Optional) -->
+    <div
+      v-if="cartStore.isTakeout"
+      class="mx-5 mt-3 space-y-1 shrink-0"
+    >
+      <label :for="takeoutInputId" class="block text-sm font-semibold text-[var(--color-muted)]">
+        Guest name (optional)
+      </label>
+      <input
+        :id="takeoutInputId"
+        :value="cartStore.customerName"
+        type="text"
+        maxlength="100"
+        placeholder="e.g. Juan Dela Cruz"
+        class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)] focus:outline-none transition-ui"
+        @input="onCustomerInput"
+      />
+    </div>
+
     <!-- Context Strip: Editing Unpaid Order OR Adding Extra Food -->
     <div
       v-if="cartStore.isEditingUnpaid"
       class="mx-5 mt-3 px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] border border-[var(--color-accent)]/40 flex items-center justify-between gap-2 text-sm text-[var(--color-ink)]"
     >
       <span class="font-semibold truncate">
-        Editing unpaid order for {{ friendlyTableName }}
+        Editing unpaid order for {{ targetLabel }}
       </span>
       <button
         type="button"
@@ -64,7 +89,7 @@
     <div class="flex-1 overflow-y-auto px-5 py-4">
       <div
         v-if="cartStore.items.length === 0"
-        class="h-full min-h-[200px] flex flex-col items-center justify-center text-center px-4 py-8"
+        class="h-full min-h-[180px] flex flex-col items-center justify-center text-center px-4 py-8"
       >
         <div class="w-12 h-12 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] border border-[var(--color-line)] flex items-center justify-center text-[var(--color-muted)] mb-3">
           <BaseIcon name="cloche" :size="22" custom-class="optical-cloche" />
@@ -73,7 +98,11 @@
           Kain na!
         </p>
         <p class="mt-1 text-sm text-[var(--color-muted)] text-pretty max-w-[26ch]">
-          Tap dishes on the left to add them to {{ friendlyTableName || 'this table' }}.
+          {{
+            cartStore.hasValidTarget
+              ? `Tap dishes on the left to add them to ${targetLabel}.`
+              : 'Select a dining table or switch to Takeout above, then tap dishes.'
+          }}
         </p>
       </div>
 
@@ -192,23 +221,93 @@
       </ul>
     </div>
 
-    <!-- Footer Totals & Send CTA -->
-    <div class="px-5 pt-4 safe-pb bg-[var(--color-bg)] border-t border-[var(--color-line)] space-y-3 shrink-0">
+    <!-- Footer Totals, BIR Discount & Send CTA -->
+    <div class="px-5 pt-3.5 safe-pb bg-[var(--color-bg)] border-t border-[var(--color-line)] space-y-3 shrink-0">
+      <!-- Progressive Disclosure BIR Discount Control -->
+      <div v-if="cartStore.items.length > 0" class="space-y-2">
+        <button
+          type="button"
+          class="w-full min-h-[36px] flex items-center justify-between text-sm font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-ui cursor-pointer"
+          :aria-expanded="showDiscounts"
+          @click="showDiscounts = !showDiscounts"
+        >
+          <span>
+            {{ cartStore.discountType === 'none' ? 'Apply discount (Senior / PWD / Promo)' : `Discount: ${activeDiscountText}` }}
+          </span>
+          <BaseIcon :name="showDiscounts ? 'chevron-up' : 'chevron-down'" :size="15" />
+        </button>
+
+        <div v-if="showDiscounts" class="space-y-2 pt-1">
+          <div class="grid grid-cols-4 gap-1.5" role="group" aria-label="Discount type">
+            <button
+              v-for="opt in discountOptions"
+              :key="opt.value"
+              type="button"
+              class="min-h-[40px] px-2 rounded-[var(--radius-input)] border text-xs font-semibold transition-ui cursor-pointer"
+              :class="
+                cartStore.discountType === opt.value
+                  ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
+                  : 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-line)] hover:border-[var(--color-line-strong)]'
+              "
+              @click="selectDiscount(opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          </div>
+
+          <div v-if="cartStore.discountType === 'promo'" class="relative">
+            <label for="pos-promo-discount" class="sr-only">Promo discount amount in PHP</label>
+            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--color-muted)]">₱</span>
+            <input
+              id="pos-promo-discount"
+              :value="cartStore.promoDiscount ?? ''"
+              type="number"
+              min="0"
+              :max="cartStore.estimatedSubtotal"
+              step="0.01"
+              placeholder="Promo discount amount"
+              class="w-full min-h-[40px] pl-8 pr-3 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-sm font-semibold tabular-nums text-right text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              @input="onPromoInput"
+            />
+          </div>
+        </div>
+      </div>
+
       <div class="space-y-1.5">
         <div class="flex items-center justify-between text-[15px] text-[var(--color-muted)]">
           <span>Subtotal ({{ cartStore.itemCount }} {{ cartStore.itemCount === 1 ? 'item' : 'items' }})</span>
           <span class="tabular-nums font-semibold text-[var(--color-ink)] text-right">
-            {{ formatCurrency(cartStore.estimatedSubtotal) }}
+            {{ formatCurrency(cartStore.pricing.subtotal) }}
           </span>
         </div>
 
         <div
-          v-if="serviceCharge !== null && serviceCharge !== undefined && serviceCharge > 0"
+          v-if="cartStore.pricing.discount_amount > 0"
+          class="flex items-center justify-between text-sm text-[var(--color-leaf-ink)]"
+        >
+          <span>{{ activeDiscountText }}</span>
+          <span class="tabular-nums font-semibold text-right">
+            −{{ formatCurrency(cartStore.pricing.discount_amount) }}
+          </span>
+        </div>
+
+        <div
+          v-if="cartStore.items.length > 0 && settingsStore.vatEnabled"
           class="flex items-center justify-between text-sm text-[var(--color-muted)]"
         >
-          <span>Service charge</span>
+          <span>{{ cartStore.discountType === 'senior' || cartStore.discountType === 'pwd' ? 'VAT (Exempt)' : '12% VAT (incl.)' }}</span>
+          <span class="tabular-nums text-[var(--color-ink)] text-right">
+            {{ formatCurrency(cartStore.pricing.vat_amount) }}
+          </span>
+        </div>
+
+        <div
+          v-if="displayedServiceCharge > 0"
+          class="flex items-center justify-between text-sm text-[var(--color-muted)]"
+        >
+          <span>Service charge{{ settingsStore.serviceChargeRate > 0 ? ` (${settingsStore.serviceChargeRate}%)` : '' }}</span>
           <span class="tabular-nums font-semibold text-[var(--color-ink)] text-right">
-            {{ formatCurrency(serviceCharge) }}
+            {{ formatCurrency(displayedServiceCharge) }}
           </span>
         </div>
 
@@ -217,7 +316,7 @@
             Total to Pay
           </span>
           <span class="servio-total-numeral text-xl font-bold text-[var(--color-accent)] text-right">
-            {{ formatCurrency(cartStore.estimatedSubtotal + (serviceCharge ?? 0)) }}
+            {{ formatCurrency(displayedTotal) }}
           </span>
         </div>
 
@@ -237,7 +336,7 @@
         variant="primary"
         size="lg"
         trailing-icon="chevron-right"
-        :disabled="cartStore.items.length === 0 || !cartStore.selectedTableId || cartStore.hasSoldOutItems || ordersStore.isSubmitting"
+        :disabled="cartStore.items.length === 0 || !cartStore.hasValidTarget || cartStore.hasSoldOutItems || ordersStore.isSubmitting"
         :loading="ordersStore.isSubmitting"
         custom-class="w-full"
         @click="$emit('place-order')"
@@ -257,11 +356,14 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, computed } from 'vue'
-import type { OrderItem } from '@/types'
+import { ref, reactive, computed } from 'vue'
+import { useId } from '@vuetify/v0'
+import type { DiscountType, OrderItem } from '@/types'
 import { useCartStore } from '@/stores/cart'
 import { useOrdersStore } from '@/stores/orders'
+import { useSettingsStore } from '@/stores/settings'
 import { formatCurrency, formatTableLabel } from '@/utils/format'
+import { formatDiscountLabel } from '@/utils/pricing'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 import DishArtwork from '@/components/base/DishArtwork.vue'
@@ -286,12 +388,54 @@ defineEmits<{
 
 const cartStore = useCartStore()
 const ordersStore = useOrdersStore()
+const settingsStore = useSettingsStore()
+
+const displayedServiceCharge = computed(() =>
+  props.serviceCharge !== null && props.serviceCharge !== undefined && props.serviceCharge > 0
+    ? props.serviceCharge
+    : cartStore.pricing.service_charge,
+)
+
+const displayedTotal = computed(() => {
+  if (props.serviceCharge !== null && props.serviceCharge !== undefined && props.serviceCharge > 0) {
+    return Number((cartStore.pricing.total - cartStore.pricing.service_charge + props.serviceCharge).toFixed(2))
+  }
+  return cartStore.pricing.total
+})
+const takeoutInputId = `takeout-guest-${useId()}`
 const openNotes = reactive<Record<string, boolean>>({})
+const showDiscounts = ref(cartStore.discountType !== 'none')
+
+const discountOptions: { label: string; value: DiscountType }[] = [
+  { label: 'None', value: 'none' },
+  { label: 'Senior', value: 'senior' },
+  { label: 'PWD', value: 'pwd' },
+  { label: 'Promo', value: 'promo' },
+]
 
 const itemKey = (item: OrderItem, index: number) =>
   item.client_key || `${item.menu_item_id}-${index}`
 
 const friendlyTableName = computed(() => formatTableLabel(props.tableNumber))
+
+const targetLabel = computed(() =>
+  cartStore.isTakeout ? 'Takeout' : friendlyTableName.value || 'this table',
+)
+
+const activeDiscountText = computed(() => formatDiscountLabel(cartStore.discountType))
+
+const onCustomerInput = (e: Event) => {
+  cartStore.setCustomerName((e.target as HTMLInputElement).value)
+}
+
+const selectDiscount = (type: DiscountType) => {
+  cartStore.setDiscount(type, type === 'promo' ? (cartStore.promoDiscount ?? 0) : null)
+}
+
+const onPromoInput = (e: Event) => {
+  const val = Number((e.target as HTMLInputElement).value)
+  cartStore.setDiscount('promo', Number.isFinite(val) && val >= 0 ? val : 0)
+}
 
 const onNoteInput = (index: number, event: Event) => {
   cartStore.updateNotes(index, (event.target as HTMLInputElement).value)

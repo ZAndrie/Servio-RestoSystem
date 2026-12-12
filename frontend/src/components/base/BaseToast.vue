@@ -5,55 +5,51 @@
     aria-label="Notifications"
   >
     <TransitionGroup name="servio-toast">
-      <Alert.Root
+      <div
         v-for="toast in toastStore.toasts"
         :key="toast.id"
         :role="toast.type === 'error' ? 'alert' : 'status'"
-        renderless
-        v-slot="{ attrs }"
+        :aria-live="toast.type === 'error' ? 'assertive' : 'polite'"
+        aria-atomic="true"
+        class="pointer-events-auto rounded-[var(--radius-card)] bg-[var(--color-surface)] border shadow-[var(--shadow-float)] px-4 py-3.5 flex items-start gap-3 transition-ui"
+        :class="borderTone(toast.type)"
       >
-        <div
-          v-bind="attrs"
-          class="pointer-events-auto rounded-[var(--radius-card)] bg-[var(--color-surface)] border shadow-[var(--shadow-float)] px-4 py-3.5 flex items-start gap-3 transition-ui"
-          :class="borderTone(toast.type)"
-        >
-          <span class="mt-0.5 shrink-0" :class="iconTone(toast.type)">
-            <BaseIcon :name="iconName(toast.type)" :size="18" />
-          </span>
+        <span class="mt-0.5 shrink-0" :class="iconTone(toast.type)">
+          <BaseIcon :name="iconName(toast.type)" :size="18" />
+        </span>
 
-          <div class="min-w-0 flex-1">
-            <p class="text-base font-semibold text-[var(--color-ink)] leading-snug">
-              {{ toast.title }}
-            </p>
-            <p
-              v-if="toast.message"
-              class="text-sm text-[var(--color-muted)] mt-0.5 text-pretty"
-            >
-              {{ toast.message }}
-            </p>
-          </div>
-
-          <div class="flex items-center gap-1 shrink-0">
-            <button
-              v-if="toast.actionLabel && toast.onAction"
-              type="button"
-              class="touch-extend-44 min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-accent)] text-[var(--color-surface)] text-sm font-semibold hover:bg-[var(--color-accent-hover)] transition-ui cursor-pointer"
-              @click="toastStore.triggerAction(toast.id)"
-            >
-              {{ toast.actionLabel }}
-            </button>
-
-            <button
-              type="button"
-              class="touch-extend-44 w-10 h-10 rounded-[var(--radius-input)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
-              aria-label="Dismiss notification"
-              @click="toastStore.remove(toast.id)"
-            >
-              <BaseIcon name="x" :size="16" />
-            </button>
-          </div>
+        <div class="min-w-0 flex-1">
+          <p class="text-base font-semibold text-[var(--color-ink)] leading-snug">
+            {{ toast.title }}
+          </p>
+          <p
+            v-if="toast.message"
+            class="text-sm text-[var(--color-muted)] mt-0.5 text-pretty"
+          >
+            {{ toast.message }}
+          </p>
         </div>
-      </Alert.Root>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button
+            v-if="toast.actionLabel && toast.onAction"
+            type="button"
+            class="touch-extend-44 min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-accent)] text-[var(--color-surface)] text-sm font-semibold hover:bg-[var(--color-accent-hover)] transition-ui cursor-pointer"
+            @click="toastStore.triggerAction(toast.id)"
+          >
+            {{ toast.actionLabel }}
+          </button>
+
+          <button
+            type="button"
+            class="touch-extend-44 w-10 h-10 rounded-[var(--radius-input)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+            aria-label="Dismiss notification"
+            @click="toastStore.remove(toast.id)"
+          >
+            <BaseIcon name="x" :size="16" />
+          </button>
+        </div>
+      </div>
     </TransitionGroup>
   </div>
 </template>
@@ -61,7 +57,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Alert } from '@vuetify/v0'
 import { useToastStore } from '@/stores/toast'
 import type { ToastItem } from '@/stores/toast'
 import BaseIcon from '@/components/icons/BaseIcon.vue'

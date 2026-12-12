@@ -26,13 +26,13 @@
           as="div"
           :scrim="false"
           :close-on-click-outside="false"
-          class="relative w-full bg-[var(--color-surface)] border border-[var(--color-line)] rounded-[var(--radius-card)] shadow-[var(--shadow-float)] overflow-hidden transition-sheet origin-center"
+          class="relative w-full max-h-[calc(100dvh-2rem)] flex flex-col bg-[var(--color-surface)] border border-[var(--color-line)] rounded-[var(--radius-card)] shadow-[var(--shadow-float)] overflow-hidden transition-sheet origin-center"
           :class="[
             maxWidthClass,
             modelValue ? 'scale-100 translate-y-0 opacity-100' : 'scale-95 translate-y-2 opacity-0',
           ]"
         >
-          <div class="flex items-start justify-between gap-4 px-6 pt-6 pb-4 border-b border-[var(--color-line)]">
+          <div class="shrink-0 flex items-start justify-between gap-4 px-5 sm:px-6 pt-5 pb-3.5 border-b border-[var(--color-line)]">
             <div class="space-y-1 min-w-0">
               <Dialog.Title
                 v-if="title"
@@ -60,13 +60,13 @@
             </Dialog.Close>
           </div>
 
-          <div class="px-6 py-5 max-h-[75dvh] overflow-y-auto">
+          <div class="flex-1 min-h-0 px-5 sm:px-6 py-4 sm:py-5 overflow-y-auto">
             <slot />
           </div>
 
           <div
             v-if="$slots.footer"
-            class="px-6 py-4 bg-[var(--color-bg)] border-t border-[var(--color-line)] flex items-center justify-end gap-2"
+            class="shrink-0 px-5 sm:px-6 py-3.5 sm:py-4 bg-[var(--color-bg)] border-t border-[var(--color-line)] flex items-center justify-end gap-2"
           >
             <slot name="footer" />
           </div>

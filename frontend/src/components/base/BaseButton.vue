@@ -134,24 +134,23 @@ const sizeClass = computed(() => {
 const variantClass = computed(() => {
   switch (props.variant) {
     case 'primary':
-      // Deep bronze accent with warm cream ink (6.45:1 contrast verified)
-      return 'bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] text-[var(--color-surface)] border border-transparent'
+      return 'bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] text-white border border-black/10 shadow-[var(--shadow-card)]'
     case 'dark':
-      return 'bg-[var(--color-ink)] hover:bg-[var(--color-sidebar-surface)] text-[var(--color-surface)] border border-transparent'
+      return 'bg-[var(--color-ink)] hover:bg-[#232630] text-white border border-black/10 shadow-[var(--shadow-card)]'
     case 'secondary':
       return 'bg-[var(--color-surface-alt)] hover:bg-[var(--color-surface-hover)] text-[var(--color-ink)] border border-[var(--color-line)]'
     case 'outline':
-      return 'bg-[var(--color-surface)] hover:bg-[var(--color-surface-alt)] text-[var(--color-ink)] border border-[var(--color-line-strong)]'
+      return 'bg-[var(--color-surface)] hover:bg-[var(--color-surface-alt)] text-[var(--color-ink)] border border-[var(--color-line-strong)] shadow-2xs'
     case 'ghost':
       return 'bg-transparent hover:bg-[var(--color-surface-alt)] text-[var(--color-muted)] hover:text-[var(--color-ink)] border border-transparent'
     case 'danger':
-      return 'bg-[var(--color-berry-ink)] hover:opacity-90 text-[var(--color-surface)] border border-transparent'
+      return 'bg-[var(--color-berry-ink)] hover:opacity-90 text-white border border-transparent shadow-[var(--shadow-card)]'
     case 'kds-primary':
-      return 'bg-[var(--color-kds-pot)] hover:brightness-95 text-[var(--color-kds-bg)] font-bold border border-transparent'
+      return 'bg-[var(--color-kds-pot)] hover:brightness-105 text-[var(--color-kds-bg)] font-bold border border-transparent'
     case 'kds-ready':
-      return 'bg-[var(--color-kds-leaf)] hover:brightness-95 text-[var(--color-kds-bg)] font-bold border border-transparent'
+      return 'bg-[var(--color-kds-leaf)] hover:brightness-105 text-[var(--color-kds-bg)] font-bold border border-transparent'
     default:
-      return 'bg-[var(--color-accent)] text-[var(--color-surface)]'
+      return 'bg-[var(--color-accent)] text-white'
   }
 })
 </script>

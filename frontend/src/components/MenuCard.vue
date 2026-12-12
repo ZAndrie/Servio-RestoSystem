@@ -4,13 +4,13 @@
     type="button"
     :disabled="!item.is_available"
     :aria-label="item.is_available ? `Add ${item.name} to order` : `${item.name} is sold out`"
-    class="group text-left flex flex-col rounded-[var(--radius-card)] bg-[var(--color-surface)] border overflow-hidden transition-ui focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+    class="group text-left flex flex-col rounded-[var(--radius-card)] bg-[var(--color-surface)] border overflow-hidden transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
     :class="[
       !item.is_available
-        ? 'border-[var(--color-line)] opacity-65 cursor-not-allowed'
+        ? 'border-[var(--color-line)] opacity-60 cursor-not-allowed'
         : cartQty > 0
-          ? 'border-[var(--color-accent)] cursor-pointer active:translate-y-px'
-          : 'border-[var(--color-line)] hover:border-[var(--color-line-strong)] cursor-pointer active:translate-y-px',
+          ? 'border-[var(--color-accent)] ring-1 ring-[var(--color-accent)]/25 shadow-[var(--shadow-card)] cursor-pointer active:translate-y-px'
+          : 'border-[var(--color-line)] shadow-[var(--shadow-card)] hover:border-[var(--color-line-strong)] hover:-translate-y-px cursor-pointer active:translate-y-px',
     ]"
     @click="onTapAdd"
   >
@@ -39,14 +39,37 @@
       </span>
     </div>
 
-    <!-- Clean, Scannable Footer: Dish Name + Price + Tactile "+" -->
+    <!-- Clean, Scannable Footer: Dish Name + Description + Price + Tactile "+" -->
     <div class="p-4 flex-1 flex flex-col justify-between gap-3 w-full">
-      <h3
-        class="font-display text-[1.1875rem] font-bold text-[var(--color-ink)] leading-snug"
-        :class="{ 'text-[var(--color-muted)]': !item.is_available }"
-      >
-        {{ item.name }}
-      </h3>
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span
+            v-if="item.is_popular && item.is_available"
+            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-[var(--color-accent-subtle)] text-[11px] font-semibold text-[var(--color-accent)]"
+          >
+            <BaseIcon name="star" :size="11" />
+            <span>Popular</span>
+          </span>
+          <span
+            v-if="item.is_available && item.daily_stock != null && item.daily_stock <= (item.low_stock_threshold ?? 5)"
+            class="inline-flex items-center px-2 py-0.5 rounded-[6px] bg-[var(--color-honey-bg)] text-[11px] font-semibold text-[var(--color-honey-ink)] tabular-nums"
+          >
+            {{ item.daily_stock }} left
+          </span>
+        </div>
+        <h3
+          class="font-display text-base font-bold text-[var(--color-ink)] leading-snug tracking-tight"
+          :class="{ 'text-[var(--color-muted)]': !item.is_available }"
+        >
+          {{ item.name }}
+        </h3>
+        <p
+          v-if="item.description"
+          class="text-sm text-[var(--color-muted)] leading-card-desc line-clamp-2"
+        >
+          {{ item.description }}
+        </p>
+      </div>
 
       <div class="flex items-center justify-between gap-2 w-full">
         <span
@@ -83,27 +106,19 @@ import BaseIcon from '@/components/icons/BaseIcon.vue'
 const props = withDefaults(
   defineProps<{
     item: MenuItem
-    index?: number
     cartQty?: number
   }>(),
   {
-    index: 0,
     cartQty: 0,
   },
 )
 
 const emit = defineEmits<{
-  (e: 'add', payload: { item: MenuItem; originX: number; originY: number }): void
+  (e: 'add', item: MenuItem): void
 }>()
 
-const onTapAdd = (event: MouseEvent) => {
+const onTapAdd = () => {
   if (!props.item.is_available) return
-  const target = event.currentTarget as HTMLElement | null
-  const rect = target?.getBoundingClientRect()
-  emit('add', {
-    item: props.item,
-    originX: rect ? rect.right - 34 : event.clientX,
-    originY: rect ? rect.bottom - 34 : event.clientY,
-  })
+  emit('add', props.item)
 }
 </script>

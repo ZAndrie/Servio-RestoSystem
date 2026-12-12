@@ -19,7 +19,7 @@
         class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-[var(--radius-pill)] border transition-ui"
         :class="
           isChecked
-            ? 'bg-[var(--color-leaf-ink)] border-[var(--color-leaf-ink)]'
+            ? 'bg-[var(--color-accent)] border-[var(--color-accent)]'
             : 'bg-[var(--color-surface-alt)] border-[var(--color-line-strong)]'
         "
       >

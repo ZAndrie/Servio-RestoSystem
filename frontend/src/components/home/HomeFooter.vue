@@ -1,38 +1,27 @@
 <template>
-  <!-- Quiet Architectural Espresso Colophon (Plain language, zero unauthenticated role exposure) -->
+  <!-- Sleek Obsidian Colophon -->
   <footer class="bg-[var(--color-sidebar)] text-[var(--color-sidebar-ink)] border-t border-[var(--color-sidebar-line)]">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14 space-y-10">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-10 items-start">
-        <!-- Brand & Everyday Purpose -->
-        <div class="md:col-span-5 space-y-4">
-          <div class="flex items-center gap-2.5">
-            <img
-              src="/servio-logo-icon.jpg"
-              alt="Servio"
-              width="32"
-              height="32"
-              class="w-8 h-8 rounded-[var(--radius-input)] object-cover border border-[var(--color-sidebar-line)]"
-            />
-            <span class="servio-wordmark text-xl text-[var(--color-sidebar-ink)]">
-              Servio
-            </span>
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
+        <div class="md:col-span-5 space-y-3.5">
+          <div>
+            <ServioLogo dark size="lg" alt="Servio" />
           </div>
 
-          <p class="text-base text-[var(--color-sidebar-muted)] leading-relaxed max-w-[38ch]">
-            Simple, calm tools for taking food orders, handling payments, and serving guests well.
+          <p class="text-sm text-[var(--color-sidebar-muted)] leading-relaxed max-w-[38ch]">
+            Restaurant ordering, counter checkout, and kitchen display designed for Philippine dining rooms and cafés.
           </p>
         </div>
 
-        <!-- Page Sections -->
-        <div class="md:col-span-3 space-y-2.5">
-          <p class="site-section-label text-[var(--color-sidebar-muted)] pb-1">
-            On this page
+        <div class="md:col-span-3 space-y-2">
+          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--color-sidebar-muted)] pb-1">
+            Platform
           </p>
-          <ul class="text-base font-medium">
+          <ul class="text-sm font-medium space-y-1">
             <li v-for="link in sectionLinks" :key="link.href">
               <a
                 :href="link.href"
-                class="min-h-[44px] inline-flex items-center text-[var(--color-sidebar-ink)]/85 hover:text-[var(--color-surface)] transition-colors"
+                class="min-h-[36px] inline-flex items-center text-[var(--color-sidebar-ink)]/80 hover:text-white transition-ui"
               >
                 {{ link.label }}
               </a>
@@ -40,16 +29,15 @@
           </ul>
         </div>
 
-        <!-- Discreet Staff Access -->
-        <div class="md:col-span-4 space-y-2.5">
-          <p class="site-section-label text-[var(--color-sidebar-muted)] pb-1">
-            {{ authStore.isAuthenticated ? 'Your workspace' : 'Team' }}
+        <div class="md:col-span-4 space-y-2">
+          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--color-sidebar-muted)] pb-1">
+            {{ authStore.isAuthenticated ? 'Workspace' : 'Stations' }}
           </p>
-          <ul class="text-base font-medium">
+          <ul class="text-sm font-medium space-y-1">
             <li v-for="term in visibleTerminalLinks" :key="term.label">
               <router-link
                 :to="term.to"
-                class="min-h-[44px] inline-flex items-center text-[var(--color-sidebar-ink)]/85 hover:text-[var(--color-surface)] transition-colors"
+                class="min-h-[36px] inline-flex items-center text-[var(--color-sidebar-ink)]/80 hover:text-white transition-ui"
               >
                 {{ term.label }}
               </router-link>
@@ -58,10 +46,9 @@
         </div>
       </div>
 
-      <!-- Quiet Bottom Colophon -->
-      <div class="pt-6 border-t border-[var(--color-sidebar-line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm text-[var(--color-sidebar-muted)]">
-        <p>© {{ currentYear }} Servio.</p>
-        <p>Simple restaurant service</p>
+      <div class="pt-6 border-t border-[var(--color-sidebar-line)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[var(--color-sidebar-muted)]">
+        <p>© {{ currentYear }} Servio Restaurant System</p>
+        <p class="font-mono">Store Wi-Fi Ready · Manila Time</p>
       </div>
     </div>
   </footer>
@@ -70,6 +57,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import ServioLogo from '@/components/icons/ServioLogo.vue'
 import type { HomeSectionLink } from './HomeHeader.vue'
 
 defineProps<{
@@ -81,14 +69,14 @@ const currentYear = new Date().getFullYear()
 
 const visibleTerminalLinks = computed(() => {
   if (!authStore.isAuthenticated) {
-    return [{ label: 'Staff sign in', to: '/login' }]
+    return [{ label: 'Staff Sign In', to: '/login' }]
   }
   if (authStore.isAdmin) {
     return [
-      { label: 'Dashboard', to: '/admin/dashboard' },
+      { label: 'Owner Dashboard', to: '/admin/dashboard' },
       { label: 'Dining Tables', to: '/tables' },
-      { label: 'Kitchen Board', to: '/kitchen' },
-      { label: 'Menu & Team', to: '/admin/menu' },
+      { label: 'Menu & Prices', to: '/admin/menu' },
+      { label: 'Staff & Access', to: '/admin/users' },
     ]
   }
   if (authStore.isKitchen) {

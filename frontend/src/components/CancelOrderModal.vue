@@ -29,6 +29,14 @@
         </div>
       </div>
 
+      <div
+        v-if="order.payment_status === 'paid'"
+        role="alert"
+        class="rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/45 p-3.5 text-sm font-semibold text-[var(--color-berry-ink)]"
+      >
+        This order is already paid ({{ formatCurrency(order.total) }}). Cancelling will automatically record a refund in the payments ledger.
+      </div>
+
       <div class="space-y-1.5">
         <label for="void-reason" class="block text-sm font-semibold text-[var(--color-ink)]">
           Why is this order being cancelled?
@@ -38,7 +46,7 @@
           v-model="reason"
           rows="3"
           required
-          placeholder="State why this order is being cancelled..."
+          placeholder="State why this order is being cancelled (min 3 characters)..."
           class="w-full px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)] focus:outline-none prose-measure"
         />
       </div>
@@ -51,11 +59,11 @@
       <BaseButton
         variant="danger"
         size="md"
-        :disabled="!reason.trim() || ordersStore.isSubmitting"
+        :disabled="reason.trim().length < 3 || ordersStore.isSubmitting"
         :loading="ordersStore.isSubmitting"
         @click="confirmCancel"
       >
-        Confirm cancel
+        {{ order?.payment_status === 'paid' ? 'Cancel & refund' : 'Confirm cancel' }}
       </BaseButton>
     </template>
   </BaseDialog>
@@ -65,6 +73,7 @@
 import { ref, computed, watch } from 'vue'
 import type { Order } from '@/types'
 import { useOrdersStore } from '@/stores/orders'
+import { formatCurrency, formatOrderTarget } from '@/utils/format'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 
@@ -82,14 +91,16 @@ const reason = ref('')
 
 const cancelSubtitle = computed(() => {
   if (!props.order) return ''
-  const num = Number((props.order.table_number || '').replace(/\D/g, ''))
-  const tableLabel = Number.isFinite(num) && num > 0 ? `Table ${num}` : props.order.table_number
+  const targetLabel = formatOrderTarget(props.order)
+  if (props.order.order_type === 'takeout' || props.order.table_id == null) {
+    return `${props.order.order_ref} · ${targetLabel}`
+  }
   const otherActive = ordersStore
     .getActiveOrdersForTable(props.order.table_id)
     .filter((o) => o.id !== props.order!.id)
   return otherActive.length === 0
-    ? `${props.order.order_ref} · ${tableLabel} will become available.`
-    : `${props.order.order_ref} · ${tableLabel} stays occupied for its other active order.`
+    ? `${props.order.order_ref} · ${targetLabel} will become available.`
+    : `${props.order.order_ref} · ${targetLabel} stays occupied for its other active order.`
 })
 
 const presets = [
@@ -113,7 +124,7 @@ const handleOpenChange = (open: boolean) => {
 }
 
 const confirmCancel = () => {
-  if (!reason.value.trim()) return
+  if (reason.value.trim().length < 3) return
   emit('confirm', reason.value.trim())
 }
 </script>
