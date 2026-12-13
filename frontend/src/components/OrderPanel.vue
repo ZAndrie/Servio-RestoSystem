@@ -58,7 +58,7 @@
       class="mx-5 mt-3 px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-accent-subtle)] border border-[var(--color-accent)]/40 flex items-center justify-between gap-2 text-sm text-[var(--color-ink)]"
     >
       <span class="font-semibold truncate">
-        Editing unpaid order for {{ targetLabel }}
+        Overriding {{ cartStore.activeOrderRef || 'order' }} · {{ targetLabel }}
       </span>
       <button
         type="button"
@@ -343,12 +343,12 @@
       >
         {{
           ordersStore.isSubmitting
-            ? 'Opening payment...'
+            ? (authStore.canCollectPayment ? 'Saving order...' : 'Creating reference slip...')
             : cartStore.isEditingUnpaid
-              ? 'Save & Return to Payment'
+              ? 'Save Override & Collect Payment'
               : cartStore.isAddonMode
-                ? 'Pay for Extra Items'
-                : 'Proceed to Payment'
+                ? (authStore.canCollectPayment ? 'Pay for Extra Items' : 'Place Extra Order & Print Ref Slip')
+                : (authStore.canCollectPayment ? 'Proceed to Payment' : 'Place Order & Print Ref Slip')
         }}
       </BaseButton>
     </div>
@@ -359,6 +359,7 @@
 import { ref, reactive, computed } from 'vue'
 import { useId } from '@vuetify/v0'
 import type { DiscountType, OrderItem } from '@/types'
+import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import { useOrdersStore } from '@/stores/orders'
 import { useSettingsStore } from '@/stores/settings'
@@ -386,6 +387,7 @@ defineEmits<{
   (e: 'cancel-edit'): void
 }>()
 
+const authStore = useAuthStore()
 const cartStore = useCartStore()
 const ordersStore = useOrdersStore()
 const settingsStore = useSettingsStore()

@@ -6,26 +6,44 @@ use App\Http\Requests\ShiftCloseout\StoreShiftCloseoutRequest;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\ShiftCloseout;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class ShiftCloseoutController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
         $timezone = (string) config('app.timezone', 'Asia/Manila');
-        $requestedDate = $request->query('shift_date', $request->query('date'));
-        $shiftDate = is_string($requestedDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $requestedDate)
-            ? $requestedDate
-            : Carbon::now($timezone)->toDateString();
+        $isCashier = $request->user()?->role === User::ROLE_CASHIER;
+        $today = Carbon::now($timezone)->toDateString();
 
-        $summary = $this->computeShiftSummary($shiftDate, $timezone);
+        if ($isCashier) {
+            // Cashiers audit the current operating day only.
+            $shiftDate = $today;
+        } else {
+            $requestedDate = $request->query('shift_date', $request->query('date'));
+            $shiftDate = ($requestedDate !== null && $requestedDate !== '')
+                ? $this->parseStrictShiftDate(trim((string) $requestedDate), $timezone)
+                : $today;
+        }
 
-        $closeouts = ShiftCloseout::query()
-            ->with('closedByUser:id,name,email,role')
+        $summaryCents = $this->computeShiftSummaryCents($shiftDate, $timezone);
+
+        $closeoutsQuery = ShiftCloseout::query()
+            ->with('closedByUser:id,name,email,role,is_owner');
+
+        if ($isCashier) {
+            $closeoutsQuery->where('shift_date', $today);
+        }
+
+        $closeouts = $closeoutsQuery
             ->orderByDesc('shift_date')
             ->orderByDesc('closed_at')
             ->orderByDesc('id')
@@ -33,7 +51,7 @@ class ShiftCloseoutController extends Controller
             ->get();
 
         return response()->json([
-            'today_summary' => $summary,
+            'today_summary' => $this->formatSummaryForResponse($summaryCents),
             'closeouts' => $closeouts,
         ]);
     }
@@ -41,45 +59,188 @@ class ShiftCloseoutController extends Controller
     public function store(StoreShiftCloseoutRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $user = $request->user();
         $timezone = (string) config('app.timezone', 'Asia/Manila');
-        $shiftDate = isset($data['shift_date']) && is_string($data['shift_date'])
-            ? $data['shift_date']
-            : Carbon::now($timezone)->toDateString();
+        $today = Carbon::now($timezone)->toDateString();
+        $shiftDate = $user?->role === User::ROLE_CASHIER
+            ? $today
+            : (isset($data['shift_date']) && is_string($data['shift_date'])
+                ? $this->parseStrictShiftDate(trim($data['shift_date']), $timezone)
+                : $today);
 
-        $summary = $this->computeShiftSummary($shiftDate, $timezone);
+        $rawIdempotencyKey = $request->header('Idempotency-Key');
+        $idempotencyKey = is_string($rawIdempotencyKey) ? trim($rawIdempotencyKey) : '';
+        if ($idempotencyKey !== '' && strlen($idempotencyKey) > 128) {
+            throw ValidationException::withMessages([
+                'idempotency_key' => ['The Idempotency-Key header may not exceed 128 characters.'],
+            ]);
+        }
 
-        $openingFloat = round((float) $data['opening_float'], 2);
-        $actualCash = round((float) $data['actual_cash'], 2);
-        $expectedDrawerCash = round($openingFloat + $summary['expected_cash'], 2);
-        $cashVariance = round($actualCash - $expectedDrawerCash, 2);
+        $createCloseout = function () use ($data, $user, $shiftDate, $timezone): ShiftCloseout {
+            return DB::transaction(function () use ($data, $user, $shiftDate, $timezone): ShiftCloseout {
+                $summaryCents = $this->computeShiftSummaryCents($shiftDate, $timezone);
 
-        $closeout = ShiftCloseout::query()->create([
-            'shift_date' => $shiftDate,
-            'closed_by' => $request->user()->id,
-            'opening_float' => $openingFloat,
-            'expected_cash' => $summary['expected_cash'],
-            'actual_cash' => $actualCash,
-            'cash_variance' => $cashVariance,
-            'expected_gcash' => $summary['expected_gcash'],
-            'expected_card' => $summary['expected_card'],
-            'gross_sales' => $summary['gross_sales'],
-            'discounts_total' => $summary['discounts_total'],
-            'refunds_total' => $summary['refunds_total'],
-            'net_sales' => $summary['net_sales'],
-            'order_count' => $summary['order_count'],
-            'notes' => isset($data['notes']) && trim((string) $data['notes']) !== ''
-                ? trim((string) $data['notes'])
-                : null,
-            'closed_at' => Carbon::now($timezone),
-        ]);
+                $openingFloatCents = (int) round(((float) $data['opening_float']) * 100);
+                $actualCashCents = (int) round(((float) $data['actual_cash']) * 100);
+                $expectedDrawerCashCents = $openingFloatCents + $summaryCents['expected_cash_cents'];
+                $cashVarianceCents = $actualCashCents - $expectedDrawerCashCents;
 
-        return response()->json(
-            $closeout->fresh('closedByUser:id,name,email,role'),
-            Response::HTTP_CREATED
-        );
+                $closeout = ShiftCloseout::query()->create([
+                    'shift_date' => $shiftDate,
+                    'closed_by' => $user->id,
+                    'opening_float' => number_format($openingFloatCents / 100, 2, '.', ''),
+                    'expected_cash' => number_format($summaryCents['expected_cash_cents'] / 100, 2, '.', ''),
+                    'actual_cash' => number_format($actualCashCents / 100, 2, '.', ''),
+                    'cash_variance' => number_format($cashVarianceCents / 100, 2, '.', ''),
+                    'expected_gcash' => number_format($summaryCents['expected_gcash_cents'] / 100, 2, '.', ''),
+                    'expected_card' => number_format($summaryCents['expected_card_cents'] / 100, 2, '.', ''),
+                    'gross_sales' => number_format($summaryCents['gross_sales_cents'] / 100, 2, '.', ''),
+                    'discounts_total' => number_format($summaryCents['discounts_total_cents'] / 100, 2, '.', ''),
+                    'refunds_total' => number_format($summaryCents['refunds_total_cents'] / 100, 2, '.', ''),
+                    'net_sales' => number_format($summaryCents['net_sales_cents'] / 100, 2, '.', ''),
+                    'order_count' => $summaryCents['order_count'],
+                    'notes' => isset($data['notes']) && trim((string) $data['notes']) !== ''
+                        ? trim((string) $data['notes'])
+                        : null,
+                    'closed_at' => Carbon::now($timezone),
+                ]);
+
+                return $closeout->fresh('closedByUser:id,name,email,role,is_owner');
+            });
+        };
+
+        if ($idempotencyKey !== '') {
+            $cacheKey = 'servio:idempotency:shift-closeout:'.$user->id.':'.hash('sha256', $idempotencyKey);
+            $lock = Cache::lock($cacheKey.':lock', 10);
+
+            return $lock->block(5, function () use ($cacheKey, $createCloseout): JsonResponse {
+                $existingId = Cache::get($cacheKey);
+                if (is_numeric($existingId)) {
+                    $existing = ShiftCloseout::query()
+                        ->with('closedByUser:id,name,email,role,is_owner')
+                        ->find((int) $existingId);
+                    if ($existing !== null) {
+                        return response()->json($existing, Response::HTTP_OK)
+                            ->header('X-Idempotent-Replay', 'true');
+                    }
+                }
+
+                $closeout = $createCloseout();
+                Cache::put($cacheKey, $closeout->id, now()->addMinutes(10));
+
+                return response()->json($closeout, Response::HTTP_CREATED)
+                    ->header('X-Idempotent-Replay', 'false');
+            });
+        }
+
+        return response()->json($createCloseout(), Response::HTTP_CREATED);
+    }
+
+    private function parseStrictShiftDate(string $dateString, string $timezone): string
+    {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateString)) {
+            throw ValidationException::withMessages([
+                'shift_date' => ['The shift_date must be in YYYY-MM-DD format.'],
+            ]);
+        }
+
+        try {
+            $parsed = Carbon::createFromFormat('!Y-m-d', $dateString, $timezone);
+            if (! $parsed || $parsed->format('Y-m-d') !== $dateString) {
+                throw new \InvalidArgumentException('Invalid calendar date.');
+            }
+        } catch (Throwable) {
+            throw ValidationException::withMessages([
+                'shift_date' => ['The shift_date is not a valid calendar date.'],
+            ]);
+        }
+
+        return $parsed->toDateString();
     }
 
     /**
+     * @return array{
+     *   shift_date: string,
+     *   expected_cash_cents: int,
+     *   expected_gcash_cents: int,
+     *   expected_card_cents: int,
+     *   gross_sales_cents: int,
+     *   discounts_total_cents: int,
+     *   refunds_total_cents: int,
+     *   net_sales_cents: int,
+     *   order_count: int
+     * }
+     */
+    private function computeShiftSummaryCents(string $shiftDate, string $timezone): array
+    {
+        $start = Carbon::createFromFormat('!Y-m-d', $shiftDate, $timezone)->startOfDay();
+        $end = $start->copy()->endOfDay();
+
+        $payments = Payment::query()
+            ->whereBetween('paid_at', [$start, $end])
+            ->get(['type', 'payment_method', 'amount']);
+
+        $chargesCents = ['cash' => 0, 'gcash' => 0, 'card' => 0];
+        $refundsCents = ['cash' => 0, 'gcash' => 0, 'card' => 0];
+
+        foreach ($payments as $payment) {
+            $method = (string) $payment->payment_method;
+            if (! array_key_exists($method, $chargesCents)) {
+                continue;
+            }
+            $amountCents = (int) round(((float) $payment->amount) * 100);
+            if ($payment->type === Payment::TYPE_REFUND) {
+                $refundsCents[$method] += $amountCents;
+            } else {
+                $chargesCents[$method] += $amountCents;
+            }
+        }
+
+        $expectedCashCents = $chargesCents['cash'] - $refundsCents['cash'];
+        $expectedGcashCents = $chargesCents['gcash'] - $refundsCents['gcash'];
+        $expectedCardCents = $chargesCents['card'] - $refundsCents['card'];
+
+        $totalChargesCents = $chargesCents['cash'] + $chargesCents['gcash'] + $chargesCents['card'];
+        $totalRefundsCents = $refundsCents['cash'] + $refundsCents['gcash'] + $refundsCents['card'];
+
+        $paidOrders = Order::query()
+            ->where('payment_status', Order::PAYMENT_PAID)
+            ->where('status', '!=', Order::STATUS_CANCELLED)
+            ->whereBetween('paid_at', [$start, $end])
+            ->get(['subtotal', 'discount_amount']);
+
+        $grossSalesCents = 0;
+        $discountsTotalCents = 0;
+        foreach ($paidOrders as $order) {
+            $grossSalesCents += (int) round(((float) ($order->subtotal ?? 0)) * 100);
+            $discountsTotalCents += (int) round(((float) ($order->discount_amount ?? 0)) * 100);
+        }
+
+        return [
+            'shift_date' => $shiftDate,
+            'expected_cash_cents' => $expectedCashCents,
+            'expected_gcash_cents' => $expectedGcashCents,
+            'expected_card_cents' => $expectedCardCents,
+            'gross_sales_cents' => $grossSalesCents,
+            'discounts_total_cents' => $discountsTotalCents,
+            'refunds_total_cents' => $totalRefundsCents,
+            'net_sales_cents' => $totalChargesCents - $totalRefundsCents,
+            'order_count' => $paidOrders->count(),
+        ];
+    }
+
+    /**
+     * @param  array{
+     *   shift_date: string,
+     *   expected_cash_cents: int,
+     *   expected_gcash_cents: int,
+     *   expected_card_cents: int,
+     *   gross_sales_cents: int,
+     *   discounts_total_cents: int,
+     *   refunds_total_cents: int,
+     *   net_sales_cents: int,
+     *   order_count: int
+     * }  $summaryCents
      * @return array{
      *   shift_date: string,
      *   expected_cash: float,
@@ -92,59 +253,18 @@ class ShiftCloseoutController extends Controller
      *   order_count: int
      * }
      */
-    private function computeShiftSummary(string $shiftDate, string $timezone): array
+    private function formatSummaryForResponse(array $summaryCents): array
     {
-        $start = Carbon::createFromFormat('!Y-m-d', $shiftDate, $timezone)->startOfDay();
-        $end = $start->copy()->endOfDay();
-
-        $chargesByMethod = Payment::query()
-            ->where('type', Payment::TYPE_CHARGE)
-            ->whereBetween('paid_at', [$start, $end])
-            ->select('payment_method', DB::raw('COALESCE(SUM(amount), 0) as total'))
-            ->groupBy('payment_method')
-            ->pluck('total', 'payment_method');
-
-        $refundsByMethod = Payment::query()
-            ->where('type', Payment::TYPE_REFUND)
-            ->whereBetween('paid_at', [$start, $end])
-            ->select('payment_method', DB::raw('COALESCE(SUM(amount), 0) as total'))
-            ->groupBy('payment_method')
-            ->pluck('total', 'payment_method');
-
-        $expectedCash = round((float) ($chargesByMethod['cash'] ?? 0) - (float) ($refundsByMethod['cash'] ?? 0), 2);
-        $expectedGcash = round((float) ($chargesByMethod['gcash'] ?? 0) - (float) ($refundsByMethod['gcash'] ?? 0), 2);
-        $expectedCard = round((float) ($chargesByMethod['card'] ?? 0) - (float) ($refundsByMethod['card'] ?? 0), 2);
-
-        $totalCharges = round(
-            (float) ($chargesByMethod['cash'] ?? 0)
-            + (float) ($chargesByMethod['gcash'] ?? 0)
-            + (float) ($chargesByMethod['card'] ?? 0),
-            2
-        );
-        $refundsTotal = round(
-            (float) ($refundsByMethod['cash'] ?? 0)
-            + (float) ($refundsByMethod['gcash'] ?? 0)
-            + (float) ($refundsByMethod['card'] ?? 0),
-            2
-        );
-
-        $orderTotals = Order::query()
-            ->where('payment_status', Order::PAYMENT_PAID)
-            ->where('status', '!=', Order::STATUS_CANCELLED)
-            ->whereBetween('paid_at', [$start, $end])
-            ->selectRaw('COUNT(*) as order_count, COALESCE(SUM(subtotal), 0) as gross_sales, COALESCE(SUM(discount_amount), 0) as discounts_total')
-            ->first();
-
         return [
-            'shift_date' => $shiftDate,
-            'expected_cash' => $expectedCash,
-            'expected_gcash' => $expectedGcash,
-            'expected_card' => $expectedCard,
-            'gross_sales' => round((float) ($orderTotals->gross_sales ?? 0), 2),
-            'discounts_total' => round((float) ($orderTotals->discounts_total ?? 0), 2),
-            'refunds_total' => $refundsTotal,
-            'net_sales' => round($totalCharges - $refundsTotal, 2),
-            'order_count' => (int) ($orderTotals->order_count ?? 0),
+            'shift_date' => $summaryCents['shift_date'],
+            'expected_cash' => round($summaryCents['expected_cash_cents'] / 100, 2),
+            'expected_gcash' => round($summaryCents['expected_gcash_cents'] / 100, 2),
+            'expected_card' => round($summaryCents['expected_card_cents'] / 100, 2),
+            'gross_sales' => round($summaryCents['gross_sales_cents'] / 100, 2),
+            'discounts_total' => round($summaryCents['discounts_total_cents'] / 100, 2),
+            'refunds_total' => round($summaryCents['refunds_total_cents'] / 100, 2),
+            'net_sales' => round($summaryCents['net_sales_cents'] / 100, 2),
+            'order_count' => $summaryCents['order_count'],
         ];
     }
 }

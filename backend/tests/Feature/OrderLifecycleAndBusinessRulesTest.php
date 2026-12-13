@@ -71,8 +71,23 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
             'active_order_ref' => $orderRef,
         ]);
 
-        // 2. Step back to edit unpaid order items (add a 2nd juice: 345 + 150 = 495.00)
+        // 2. Hostess cannot override/edit or cancel submitted orders (Cashier & Admin only)
         $this->putJson("/api/orders/{$orderId}/items", [
+            'items' => [['menu_item_id' => $sinigang->id, 'quantity' => 1]],
+        ])->assertForbidden();
+        $this->postJson("/api/orders/{$orderId}/cancel", [
+            'reason' => 'Hostess cannot cancel',
+        ])->assertForbidden();
+
+        // Cashier pulls up the order via printed reference number and overrides items (add a 2nd juice: 345 + 150 = 495.00)
+        Sanctum::actingAs($cashier);
+        $this->getJson("/api/orders/reference/{$orderRef}")
+            ->assertOk()
+            ->assertJsonPath('id', $orderId)
+            ->assertJsonPath('order_ref', $orderRef);
+
+        $this->putJson("/api/orders/{$orderId}/items", [
+            'override_reason' => 'Customer added extra juice at counter',
             'items' => [
                 ['menu_item_id' => $sinigang->id, 'quantity' => 1, 'notes' => 'More broth'],
                 ['menu_item_id' => $juice->id, 'quantity' => 2, 'notes' => 'Less ice'],
@@ -498,5 +513,130 @@ class OrderLifecycleAndBusinessRulesTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['data', 'current_page', 'per_page', 'total'])
             ->assertJsonPath('per_page', 1);
+    }
+
+    public function test_hostess_reference_lookup_and_cashier_override_or_new_order_business_rule(): void
+    {
+        $hostess = User::factory()->hostess()->create();
+        $cashier = User::factory()->cashier()->create();
+        $kitchen = User::factory()->kitchen()->create();
+
+        $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes-rule']);
+        $adobo = MenuItem::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Chicken Adobo',
+            'price' => '250.00',
+            'is_available' => true,
+        ]);
+        $sisig = MenuItem::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Sizzling Sisig',
+            'price' => '320.00',
+            'is_available' => true,
+        ]);
+        $table1 = Table::query()->create(['table_number' => 'T-01', 'capacity' => 4, 'status' => Table::STATUS_AVAILABLE]);
+
+        // 1. Hostess inputs customer order and receives reference number
+        Sanctum::actingAs($hostess);
+        $created = $this->postJson('/api/orders', [
+            'order_type' => Order::TYPE_DINE_IN,
+            'table_id' => $table1->id,
+            'items' => [['menu_item_id' => $adobo->id, 'quantity' => 1]],
+        ])->assertCreated();
+
+        $orderId = $created->json('id');
+        $orderRef = $created->json('order_ref');
+        $numericRef = preg_replace('/\D+/', '', (string) $orderRef);
+
+        // Hostess cannot override, add-items, or cancel once submitted
+        $this->putJson("/api/orders/{$orderId}/items", [
+            'items' => [['menu_item_id' => $sisig->id, 'quantity' => 1]],
+        ])->assertForbidden();
+        $this->postJson("/api/orders/{$orderId}/add-items", [
+            'items' => [['menu_item_id' => $sisig->id, 'quantity' => 1]],
+        ])->assertForbidden();
+        $this->postJson("/api/orders/{$orderId}/cancel", [
+            'reason' => 'Hostess blocked',
+        ])->assertForbidden();
+
+        // Kitchen cannot look up unpaid order by reference number
+        Sanctum::actingAs($kitchen);
+        $this->getJson("/api/orders/reference/{$orderRef}")->assertForbidden();
+
+        // 2. Cashier looks up order using numeric shorthand or lowercase reference
+        Sanctum::actingAs($cashier);
+        $this->getJson("/api/orders/reference/{$numericRef}")
+            ->assertOk()
+            ->assertJsonPath('id', $orderId)
+            ->assertJsonPath('order_ref', $orderRef);
+
+        $this->getJson('/api/orders/reference/'.strtolower((string) $orderRef))
+            ->assertOk()
+            ->assertJsonPath('id', $orderId);
+
+        $this->getJson('/api/orders/reference/ORD-999999')->assertNotFound();
+
+        // 3. Customer changes mind: Cashier overrides items & switches dine-in -> takeout (releases T-01)
+        $this->putJson("/api/orders/{$orderId}/items", [
+            'order_type' => Order::TYPE_TAKEOUT,
+            'customer_name' => 'Carlos M.',
+            'override_reason' => 'Customer changed order to takeout Sisig',
+            'items' => [['menu_item_id' => $sisig->id, 'quantity' => 2]],
+        ])
+            ->assertOk()
+            ->assertJsonPath('order_type', Order::TYPE_TAKEOUT)
+            ->assertJsonPath('table_id', null)
+            ->assertJsonPath('customer_name', 'Carlos M.')
+            ->assertJsonPath('total', '640.00');
+
+        $this->assertDatabaseHas('tables', [
+            'id' => $table1->id,
+            'status' => Table::STATUS_AVAILABLE,
+            'active_order_id' => null,
+        ]);
+
+        $this->assertDatabaseHas('order_status_logs', [
+            'order_id' => $orderId,
+            'changed_by' => $cashier->id,
+            'notes' => 'Order overridden by cashier: Customer changed order to takeout Sisig',
+        ]);
+
+        // 4. Cashier can also create a brand-new order and settle payment
+        $newOrderRes = $this->postJson('/api/orders', [
+            'order_type' => Order::TYPE_TAKEOUT,
+            'customer_name' => 'Walk-in Guest',
+            'items' => [['menu_item_id' => $adobo->id, 'quantity' => 1]],
+        ])->assertCreated();
+
+        $newOrderId = $newOrderRes->json('id');
+        $newOrderRef = $newOrderRes->json('order_ref');
+
+        $this->postJson("/api/orders/{$newOrderId}/pay", [
+            'payment_method' => Order::PAYMENT_CASH,
+            'amount_paid' => 300,
+        ])->assertOk();
+
+        // Kitchen CAN now look up the paid reference number (with financials stripped)
+        Sanctum::actingAs($kitchen);
+        $kitchenRefRes = $this->getJson("/api/orders/reference/{$newOrderRef}")
+            ->assertOk()
+            ->assertJsonPath('order_ref', $newOrderRef);
+        $this->assertArrayNotHasKey('total', $kitchenRefRes->json());
+
+        // 5. Complete strict end-to-end flow: Kitchen cooks -> Ready to Serve -> Hostess serves & marks Done -> Cashier & Admin Audit!
+        $this->patchJson("/api/orders/{$newOrderId}/status", ['status' => Order::STATUS_PREPARING])->assertOk();
+        $this->patchJson("/api/orders/{$newOrderId}/status", ['status' => Order::STATUS_READY])->assertOk();
+
+        Sanctum::actingAs($hostess);
+        $this->patchJson("/api/orders/{$newOrderId}/status", ['status' => Order::STATUS_SERVED])->assertOk();
+        $this->patchJson("/api/orders/{$newOrderId}/status", ['status' => Order::STATUS_PAID])->assertOk();
+
+        // Marked-as-Done order flows directly to Cashier & Admin audit for the day
+        Sanctum::actingAs($cashier);
+        $this->getJson('/api/reports/audit')
+            ->assertOk()
+            ->assertJsonPath('summary.completed_orders_count', 1)
+            ->assertJsonPath('summary.completed_orders_total', 250)
+            ->assertJsonPath('completed_orders.0.order_ref', $newOrderRef);
     }
 }

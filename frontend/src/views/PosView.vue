@@ -317,6 +317,13 @@
         @cancel-edit="handleCancelEdit"
       />
     </BaseSheet>
+
+    <!-- Hostess Order Reference Slip (Printable 80mm Ticket for Cashier & Kitchen) -->
+    <OrderReferenceSlipModal
+      :order="referenceSlipOrder"
+      done-label="View Orders"
+      @close="closeReferenceSlip"
+    />
   </div>
 </template>
 
@@ -329,7 +336,7 @@ import { useTablesStore } from '@/stores/tables'
 import { useCartStore } from '@/stores/cart'
 import { useOrdersStore } from '@/stores/orders'
 import { useToastStore } from '@/stores/toast'
-import type { MenuItem } from '@/types'
+import type { MenuItem, Order } from '@/types'
 import { formatCurrency, formatTableLabel, getManilaGreeting } from '@/utils/format'
 import { executeViewTransition } from '@/utils/transition'
 import BaseCombobox from '@/components/base/BaseCombobox.vue'
@@ -339,6 +346,7 @@ import BaseSheet from '@/components/base/BaseSheet.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 import MenuCard from '@/components/MenuCard.vue'
 import OrderPanel from '@/components/OrderPanel.vue'
+import OrderReferenceSlipModal from '@/components/OrderReferenceSlipModal.vue'
 import TableStatusStrip from '@/components/TableStatusStrip.vue'
 
 const router = useRouter()
@@ -352,6 +360,7 @@ const toastStore = useToastStore()
 const searchQuery = ref<string | number | null>('')
 const isMobileSheetOpen = ref(false)
 const orderPanelRef = ref<HTMLElement | null>(null)
+const referenceSlipOrder = ref<Order | null>(null)
 
 onMounted(async () => {
   await Promise.all([menuStore.fetchMenu(), tablesStore.fetchTables()])
@@ -426,12 +435,21 @@ const backToTables = () => {
 
 const switchToDineIn = () => {
   if (!cartStore.isTakeout) return
+  if (cartStore.isEditingUnpaid) {
+    cartStore.orderType = 'dine_in'
+    return
+  }
   cartStore.setTable(null, null, null)
 }
 
 const switchToTakeout = () => {
   if (cartStore.isTakeout) return
-  if (cartStore.items.length > 0 && (cartStore.isAddonMode || cartStore.isEditingUnpaid)) {
+  if (cartStore.isEditingUnpaid) {
+    cartStore.orderType = 'takeout'
+    cartStore.selectedTableId = null
+    return
+  }
+  if (cartStore.items.length > 0 && cartStore.isAddonMode) {
     cartStore.clearCart()
     toastStore.info('Order tray reset', 'Started a fresh tray for Takeout.')
   }
@@ -442,9 +460,15 @@ const onSelectTable = (opt: ComboboxOption) => {
   const tableId = Number(opt.value)
   if (!cartStore.isTakeout && tableId === cartStore.selectedTableId) return
 
+  if (cartStore.isEditingUnpaid) {
+    cartStore.orderType = 'dine_in'
+    cartStore.selectedTableId = tableId
+    return
+  }
+
   const hadTableSpecificDraft =
     cartStore.items.length > 0 &&
-    (cartStore.selectedTableId !== null || cartStore.isAddonMode || cartStore.isEditingUnpaid)
+    (cartStore.selectedTableId !== null || cartStore.isAddonMode)
   const existing = ordersStore.getOrderByTableId(tableId)
 
   // Prevent dishes drafted for one table from accidentally leaking onto another table
@@ -515,6 +539,7 @@ const handlePlaceOrder = async () => {
 
   try {
     let targetOrderId: number
+    let createdOrderForSlip: Order | null = null
 
     if (cartStore.isEditingUnpaid && cartStore.editingOrderId) {
       const updated = await ordersStore.updateUnpaidOrderItems(
@@ -522,6 +547,12 @@ const handlePlaceOrder = async () => {
         cartStore.items,
         cartStore.discountType,
         cartStore.promoDiscount,
+        {
+          orderType: cartStore.orderType,
+          tableId: cartStore.isTakeout ? null : cartStore.selectedTableId,
+          customerName: cartStore.isTakeout ? cartStore.customerName : null,
+          overrideReason: 'Overridden by cashier at counter',
+        },
       )
       targetOrderId = updated.id
       cartStore.clearCart()
@@ -552,6 +583,7 @@ const handlePlaceOrder = async () => {
         idempotencyKey: cartStore.draftIdempotencyKey,
       })
       targetOrderId = created.id
+      createdOrderForSlip = created
       cartStore.clearCart()
       if (isTakeout) {
         cartStore.setTakeout('')
@@ -561,8 +593,13 @@ const handlePlaceOrder = async () => {
     }
 
     isMobileSheetOpen.value = false
-    if (!authStore.canCollectPayment) {
-      toastStore.success('Order sent to Cashier', 'Collect counter payment to send dishes to the kitchen.')
+    if (!authStore.canCollectPayment && createdOrderForSlip) {
+      toastStore.success(
+        `Reference ${createdOrderForSlip.order_ref} ready`,
+        'Print this reference slip for the Cashier & Kitchen.',
+      )
+      referenceSlipOrder.value = createdOrderForSlip
+      return
     }
     executeViewTransition(() => {
       router.push(authStore.canCollectPayment ? `/payment/${targetOrderId}` : '/orders')
@@ -570,5 +607,12 @@ const handlePlaceOrder = async () => {
   } catch {
     // Error toast already shown by store
   }
+}
+
+const closeReferenceSlip = () => {
+  referenceSlipOrder.value = null
+  executeViewTransition(() => {
+    router.push('/orders')
+  })
 }
 </script>

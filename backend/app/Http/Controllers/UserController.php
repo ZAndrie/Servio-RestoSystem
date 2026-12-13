@@ -24,14 +24,14 @@ class UserController extends Controller
     {
         /** @var User|null $actor */
         $actor = $request->user();
+        $data = $request->validated();
 
-        if (! $actor || ! $actor->isOwner()) {
+        if (! $actor || ($data['role'] === User::ROLE_ADMIN && ! $actor->isOwner())) {
             return response()->json([
-                'message' => 'Forbidden. Only the Owner (System Admin) can create staff and admin accounts.',
+                'message' => 'Forbidden. Only the Owner (System Admin) can create Admin accounts.',
             ], Response::HTTP_FORBIDDEN);
         }
 
-        $data = $request->validated();
         $data['is_owner'] = false;
         $data['is_active'] = true;
         $data['must_change_password'] = true;

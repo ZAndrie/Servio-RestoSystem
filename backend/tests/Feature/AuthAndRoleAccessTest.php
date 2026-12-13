@@ -133,16 +133,27 @@ class AuthAndRoleAccessTest extends TestCase
             ->assertJsonPath('is_owner', false)
             ->assertJsonPath('created_by', $owner->id);
 
-        // Secondary non-owner admin CANNOT create new accounts or tamper with the Owner
+        // Secondary non-owner Admin (Manager) CAN create station staff (hostess/cashier/kitchen),
+        // but CANNOT create another Admin account or tamper with the Owner
         $secondaryAdmin = User::query()->findOrFail($createdAdmin->json('id'));
         $secondaryAdmin->update(['must_change_password' => false]);
         Sanctum::actingAs($secondaryAdmin);
 
         $this->postJson('/api/users', [
-            'name' => 'Unauthorized Hostess',
-            'email' => 'blocked@servio.local',
+            'name' => 'Manager Created Hostess',
+            'email' => 'manager.hostess@servio.local',
             'password' => 'temp1234',
             'role' => 'hostess',
+        ])->assertCreated()
+            ->assertJsonPath('role', 'hostess')
+            ->assertJsonPath('is_owner', false)
+            ->assertJsonPath('created_by', $secondaryAdmin->id);
+
+        $this->postJson('/api/users', [
+            'name' => 'Unauthorized Second Admin',
+            'email' => 'blocked.admin@servio.local',
+            'password' => 'temp1234',
+            'role' => 'admin',
         ])->assertForbidden();
 
         $this->putJson("/api/users/{$owner->id}", ['name' => 'Hijacked Owner'])->assertForbidden();

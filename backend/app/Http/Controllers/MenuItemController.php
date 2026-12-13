@@ -12,6 +12,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 class MenuItemController extends Controller
@@ -143,6 +144,12 @@ class MenuItemController extends Controller
         $nextAvailable = $request->has('is_available')
             ? $request->boolean('is_available')
             : ! $menuItem->is_available;
+
+        if ($nextAvailable && $menuItem->daily_stock !== null && $menuItem->daily_stock <= 0) {
+            throw ValidationException::withMessages([
+                'is_available' => ["Cannot mark {$menuItem->name} as available while daily stock is 0. Restock it or clear the daily stock limit first."],
+            ]);
+        }
 
         $menuItem->update([
             'is_available' => $nextAvailable,

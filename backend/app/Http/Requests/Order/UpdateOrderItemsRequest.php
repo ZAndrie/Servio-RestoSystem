@@ -19,6 +19,11 @@ class UpdateOrderItemsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'order_type' => ['sometimes', 'string', Rule::in(Order::ORDER_TYPES)],
+            'table_id' => ['sometimes', 'nullable', 'integer', 'exists:tables,id'],
+            'customer_name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'allow_occupied' => ['sometimes', 'boolean'],
+            'override_reason' => ['sometimes', 'nullable', 'string', 'max:255'],
             'discount_type' => ['sometimes', 'string', Rule::in(Order::DISCOUNT_TYPES)],
             'discount_amount' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:99999999.99'],
             'items' => ['required', 'array', 'min:1'],

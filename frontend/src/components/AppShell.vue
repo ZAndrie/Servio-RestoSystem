@@ -299,6 +299,13 @@ const navGroups = computed<NavGroup[]>(() => {
             icon: 'clock',
             badge: readyCount,
           },
+          {
+            label: 'Daily Audit',
+            shortLabel: 'Audit',
+            to: '/admin/operations',
+            matchPrefix: '/admin/operations',
+            icon: 'shield',
+          },
         ],
       },
     ]

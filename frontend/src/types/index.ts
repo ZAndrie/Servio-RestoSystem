@@ -329,6 +329,22 @@ export interface AuditEvent {
   reason: string
 }
 
+export interface CompletedAuditOrder {
+  id: number
+  order_ref: string
+  order_type: OrderType
+  table_label: string
+  customer_name: string | null
+  server_name: string
+  payment_method: PaymentMethod | null
+  item_count: number
+  total: number
+  paid_at: string | null
+  completed_at: string | null
+  completed_by_name: string
+  completed_by_role: string
+}
+
 export interface AuditReport {
   range: {
     start_date: string
@@ -341,6 +357,9 @@ export interface AuditReport {
     refund_amount: number
     cancellation_count: number
     force_clear_count: number
+    completed_orders_count: number
+    completed_orders_total: number
   }
   events: AuditEvent[]
+  completed_orders: CompletedAuditOrder[]
 }

@@ -259,13 +259,31 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
+    async lookupOrderByReference(orderRef: string): Promise<Order> {
+      const order = await orderService.getOrderByReference(orderRef)
+      const existingIndex = this.orders.findIndex((o) => o.id === order.id)
+      if (existingIndex !== -1) {
+        Object.assign(this.orders[existingIndex]!, order)
+      } else {
+        this.orders.unshift(order)
+      }
+      return order
+    },
+
     async updateUnpaidOrderItems(
       orderId: number,
       items: OrderItem[],
       discountType?: DiscountType,
       discountAmount?: number | null,
+      overrideOptions?: {
+        orderType?: 'dine_in' | 'takeout'
+        tableId?: number | null
+        customerName?: string | null
+        overrideReason?: string
+      },
     ): Promise<Order> {
       const toastStore = useToastStore()
+      const tablesStore = useTablesStore()
       this.isSubmitting = true
 
       try {
@@ -274,10 +292,15 @@ export const useOrdersStore = defineStore('orders', {
           items,
           discountType,
           discountAmount,
+          overrideOptions,
         )
         const existing = this.orders.find((o) => o.id === orderId)
         if (existing) Object.assign(existing, updated)
-        toastStore.info('Order updated', 'Ready to collect payment.')
+        else this.orders.unshift(updated)
+        if (overrideOptions?.orderType || overrideOptions?.tableId !== undefined) {
+          void tablesStore.fetchTables(true)
+        }
+        toastStore.info('Order overridden', 'Updated order is ready for payment.')
         return updated
       } catch (err: unknown) {
         const msg = extractApiErrorMessage(err, 'Could not update the unpaid order.')

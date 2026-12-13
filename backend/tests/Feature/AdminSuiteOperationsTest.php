@@ -271,6 +271,7 @@ class AdminSuiteOperationsTest extends TestCase
     {
         $admin = $this->createVerifiedUser(User::ROLE_ADMIN, 'admin@shift.test');
         $cashier = $this->createVerifiedUser(User::ROLE_CASHIER, 'cashier@shift.test');
+        $hostess = $this->createVerifiedUser(User::ROLE_HOSTESS, 'hostess@shift.test');
         $category = Category::query()->create(['name' => 'Drinks', 'slug' => 'drinks']);
         $drink = MenuItem::query()->create([
             'category_id' => $category->id,
@@ -279,8 +280,12 @@ class AdminSuiteOperationsTest extends TestCase
             'is_available' => true,
         ]);
 
-        Sanctum::actingAs($cashier);
+        // Hostess cannot access shift closeouts; Cashier CAN access daily shift closeouts
+        Sanctum::actingAs($hostess);
         $this->getJson('/api/shift-closeouts')->assertForbidden();
+
+        Sanctum::actingAs($cashier);
+        $this->getJson('/api/shift-closeouts')->assertOk();
 
         // Settle Cash 500 + GCash 300 + Card 200 across orders
         $oCash = $this->postJson('/api/orders', [
@@ -366,12 +371,12 @@ class AdminSuiteOperationsTest extends TestCase
             'amount_paid' => 350,
         ])->assertOk();
 
-        // Simulate kitchen transitions with realistic gaps
+        // Simulate kitchen transitions with realistic gaps from paid_at
         $order = Order::query()->findOrFail($orderId);
-        $created = Carbon::parse($order->created_at);
-        $order->recordStatusLog(Order::STATUS_PENDING, Order::STATUS_PREPARING, $kitchen->id, null, $created->copy()->addSeconds(30));
-        $order->recordStatusLog(Order::STATUS_PREPARING, Order::STATUS_READY, $kitchen->id, null, $created->copy()->addSeconds(150));
-        $order->recordStatusLog(Order::STATUS_READY, Order::STATUS_SERVED, $hostess->id, null, $created->copy()->addSeconds(210));
+        $paidAt = Carbon::parse($order->paid_at);
+        $order->recordStatusLog(Order::STATUS_PENDING, Order::STATUS_PREPARING, $kitchen->id, null, $paidAt->copy()->addSeconds(30));
+        $order->recordStatusLog(Order::STATUS_PREPARING, Order::STATUS_READY, $kitchen->id, null, $paidAt->copy()->addSeconds(150));
+        $order->recordStatusLog(Order::STATUS_READY, Order::STATUS_SERVED, $hostess->id, null, $paidAt->copy()->addSeconds(210));
 
         // Issue a partial refund and create+cancel another order
         $this->postJson("/api/orders/{$orderId}/refund", [
@@ -411,5 +416,229 @@ class AdminSuiteOperationsTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'events')
             ->assertJsonPath('events.0.type', 'refund');
+    }
+
+    public function test_pay_blocks_sold_out_untracked_dish_and_add_items_enforces_cumulative_daily_stock(): void
+    {
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN, 'admin@stockguard.test');
+        $cashier = $this->createVerifiedUser(User::ROLE_CASHIER, 'cashier@stockguard.test');
+        $category = Category::query()->create(['name' => 'Mains', 'slug' => 'mains-guard']);
+
+        $untrackedDish = MenuItem::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Kare-Kare',
+            'price' => '300.00',
+            'is_available' => true,
+            'daily_stock' => null,
+        ]);
+
+        $limitedDish = MenuItem::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Crispy Pata',
+            'price' => '650.00',
+            'is_available' => true,
+            'daily_stock' => 3,
+        ]);
+
+        Sanctum::actingAs($cashier);
+        $draftUntrackedId = $this->postJson('/api/orders', [
+            'order_type' => Order::TYPE_TAKEOUT,
+            'items' => [['menu_item_id' => $untrackedDish->id, 'quantity' => 1]],
+        ])->assertCreated()->json('id');
+
+        // Admin marks untracked dish Sold Out before cashier settles payment
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/menu-items/{$untrackedDish->id}/availability", [
+            'is_available' => false,
+        ])->assertOk();
+
+        Sanctum::actingAs($cashier);
+        $this->postJson("/api/orders/{$draftUntrackedId}/pay", [
+            'payment_method' => Order::PAYMENT_CASH,
+            'amount_paid' => 300,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['items']);
+
+        // Cumulative daily_stock check in addItems (existing 2 + adding 2 = 4 > 3 must fail)
+        $draftLimitedId = $this->postJson('/api/orders', [
+            'order_type' => Order::TYPE_TAKEOUT,
+            'items' => [['menu_item_id' => $limitedDish->id, 'quantity' => 2]],
+        ])->assertCreated()->json('id');
+
+        $this->postJson("/api/orders/{$draftLimitedId}/add-items", [
+            'items' => [['menu_item_id' => $limitedDish->id, 'quantity' => 2]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['items']);
+
+        // Adding 1 more (total 3 across 2 lines) succeeds and paying drops stock to 0
+        $this->postJson("/api/orders/{$draftLimitedId}/add-items", [
+            'items' => [['menu_item_id' => $limitedDish->id, 'quantity' => 1, 'notes' => 'Extra sauce']],
+        ])->assertOk();
+
+        $this->postJson("/api/orders/{$draftLimitedId}/pay", [
+            'payment_method' => Order::PAYMENT_CASH,
+            'amount_paid' => 1950,
+        ])->assertOk();
+
+        $limitedDish->refresh();
+        $this->assertSame(0, $limitedDish->daily_stock);
+        $this->assertFalse($limitedDish->is_available);
+
+        // Cannot toggle is_available=true while daily_stock is 0
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/menu-items/{$limitedDish->id}/availability", [
+            'is_available' => true,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['is_available']);
+
+        // Cancelling the multi-line paid order restores all 3 portions cleanly
+        $this->postJson("/api/orders/{$draftLimitedId}/cancel", [
+            'reason' => 'Kitchen equipment issue',
+        ])->assertOk();
+
+        $limitedDish->refresh();
+        $this->assertSame(3, $limitedDish->daily_stock);
+        $this->assertTrue($limitedDish->is_available);
+    }
+
+    public function test_orders_index_validates_date_ranges_and_escapes_search_wildcards(): void
+    {
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN, 'admin@filterguard.test');
+        $category = Category::query()->create(['name' => 'Sides', 'slug' => 'sides-guard']);
+        $dish = MenuItem::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Garlic Rice',
+            'price' => '60.00',
+            'is_available' => true,
+        ]);
+
+        Sanctum::actingAs($admin);
+        $this->postJson('/api/orders', [
+            'order_type' => Order::TYPE_TAKEOUT,
+            'customer_name' => 'Juan Dela Cruz',
+            'items' => [['menu_item_id' => $dish->id, 'quantity' => 1]],
+        ])->assertCreated();
+
+        // Reject incomplete, invalid calendar, and inverted date ranges
+        $this->getJson('/api/orders?start_date=2026-12-13')->assertUnprocessable();
+        $this->getJson('/api/orders?start_date=2026-02-31&end_date=2026-03-01')->assertUnprocessable();
+        $this->getJson('/api/orders?start_date=2026-12-14&end_date=2026-12-13')->assertUnprocessable();
+
+        // Wildcard characters must be treated literally, not match all orders
+        $this->getJson('/api/orders?search=%25')
+            ->assertOk()
+            ->assertJsonCount(0);
+
+        $this->getJson('/api/orders?search='.str_repeat('a', 101))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['search']);
+    }
+
+    public function test_shift_closeouts_validate_date_and_deduplicate_idempotency_key(): void
+    {
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN, 'admin@idemp-shift.test');
+        Sanctum::actingAs($admin);
+
+        $this->getJson('/api/shift-closeouts?shift_date=2026-02-31')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['shift_date']);
+
+        $today = Carbon::now('Asia/Manila')->toDateString();
+        $headers = ['Idempotency-Key' => 'closeout-key-001'];
+        $payload = [
+            'shift_date' => $today,
+            'opening_float' => 1000,
+            'actual_cash' => 1000,
+            'notes' => 'End of day Z-reading',
+        ];
+
+        $first = $this->postJson('/api/shift-closeouts', $payload, $headers)
+            ->assertCreated()
+            ->assertHeader('X-Idempotent-Replay', 'false');
+
+        $second = $this->postJson('/api/shift-closeouts', $payload, $headers)
+            ->assertOk()
+            ->assertHeader('X-Idempotent-Replay', 'true');
+
+        $this->assertSame($first->json('id'), $second->json('id'));
+        $this->assertDatabaseCount('shift_closeouts', 1);
+    }
+
+    public function test_insights_anchor_kitchen_metrics_on_paid_at_cancellations_on_cancelled_at_and_reports_include_bir_totals(): void
+    {
+        $owner = User::factory()->owner()->create(['email' => 'owner@metrics.test']);
+        $kitchen = $this->createVerifiedUser(User::ROLE_KITCHEN, 'kitchen@metrics.test');
+
+        $category = Category::query()->create(['name' => 'Specials', 'slug' => 'specials-metrics']);
+        $dish = MenuItem::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Bulalo',
+            'price' => '500.00',
+            'is_available' => true,
+        ]);
+        $table = Table::query()->create([
+            'table_number' => 'T-99',
+            'capacity' => 4,
+            'status' => Table::STATUS_AVAILABLE,
+        ]);
+
+        StoreSetting::current()->update([
+            'vat_enabled' => true,
+            'service_charge_rate' => 10.00,
+        ]);
+
+        Sanctum::actingAs($owner);
+
+        $orderId = $this->postJson('/api/orders', [
+            'order_type' => Order::TYPE_DINE_IN,
+            'table_id' => $table->id,
+            'items' => [['menu_item_id' => $dish->id, 'quantity' => 1]],
+        ])->assertCreated()->json('id');
+
+        $this->postJson("/api/orders/{$orderId}/pay", [
+            'payment_method' => Order::PAYMENT_CASH,
+            'amount_paid' => 600,
+        ])->assertOk();
+
+        // Simulate guest waiting 10 minutes at the counter before paying; kitchen starts 40s after paid_at
+        $order = Order::query()->findOrFail($orderId);
+        $paidAt = Carbon::parse($order->paid_at);
+        Order::query()->whereKey($orderId)->update([
+            'created_at' => $paidAt->copy()->subMinutes(10),
+        ]);
+        $order->recordStatusLog(Order::STATUS_PENDING, Order::STATUS_PREPARING, $kitchen->id, null, $paidAt->copy()->addSeconds(40));
+        $order->recordStatusLog(Order::STATUS_PREPARING, Order::STATUS_READY, $kitchen->id, null, $paidAt->copy()->addSeconds(160));
+
+        // Legacy/yesterday cancellation whose updated_at is today must NOT appear in today's insights or audit
+        Order::query()->create([
+            'order_ref' => 'ORD-OLD-CANCEL',
+            'order_type' => Order::TYPE_TAKEOUT,
+            'user_id' => $owner->id,
+            'status' => Order::STATUS_CANCELLED,
+            'payment_status' => Order::PAYMENT_UNPAID,
+            'subtotal' => '200.00',
+            'total' => '200.00',
+            'cancellation_reason' => 'Yesterday cancellation',
+            'cancelled_by' => $owner->id,
+            'cancelled_at' => Carbon::now('Asia/Manila')->subDay(),
+        ]);
+
+        $today = Carbon::now('Asia/Manila')->toDateString();
+
+        $this->getJson("/api/reports/insights?start_date={$today}&end_date={$today}")
+            ->assertOk()
+            ->assertJsonPath('kitchen_metrics.avg_wait_seconds', 40)
+            ->assertJsonPath('kitchen_metrics.avg_prep_seconds', 120)
+            ->assertJsonPath('kitchen_metrics.avg_total_seconds', 160)
+            ->assertJsonPath('staff_breakdown.0.is_owner', true)
+            ->assertJsonPath('staff_breakdown.0.cancelled_count', 0);
+
+        $this->getJson("/api/reports/audit?start_date={$today}&end_date={$today}")
+            ->assertOk()
+            ->assertJsonPath('summary.cancellation_count', 0);
+
+        $this->getJson("/api/reports/sales?start_date={$today}&end_date={$today}")
+            ->assertOk()
+            ->assertJsonPath('summary.subtotal_total', '500.00')
+            ->assertJsonPath('summary.service_charge_total', '50.00')
+            ->assertJsonPath('summary.vat_total', '53.57')
+            ->assertJsonPath('summary.total_sales', '550.00');
     }
 }

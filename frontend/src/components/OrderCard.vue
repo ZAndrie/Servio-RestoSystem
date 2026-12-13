@@ -29,10 +29,14 @@
               Takeout
             </span>
             <span
-              class="text-sm tabular-nums"
-              :class="kds ? 'text-[var(--color-kds-muted)]' : 'text-[var(--color-muted)]'"
+              class="font-mono font-bold tabular-nums px-2 py-0.5 rounded-[6px]"
+              :class="
+                kds
+                  ? 'text-base bg-[var(--color-kds-honey)]/20 text-[var(--color-kds-honey)] border border-[var(--color-kds-honey)]/40'
+                  : 'text-xs bg-[var(--color-surface-alt)] text-[var(--color-ink)] border border-[var(--color-line)]'
+              "
             >
-              #{{ order.order_ref.replace(/^#?ORD-?/i, '') }}
+              {{ order.order_ref }}
             </span>
           </div>
           <p

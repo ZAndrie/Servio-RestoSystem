@@ -34,15 +34,95 @@
         </p>
       </div>
 
-      <BaseButton
-        variant="outline"
-        size="md"
-        :icon="authStore.canManageTables ? 'table' : 'clock'"
-        @click="router.push(authStore.canManageTables ? '/tables' : '/orders')"
-      >
-        {{ authStore.canManageTables ? 'Back to Tables' : 'View Orders' }}
-      </BaseButton>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <BaseButton
+          variant="primary"
+          size="md"
+          icon="plus"
+          @click="startNewOrder"
+        >
+          New Order
+        </BaseButton>
+        <BaseButton
+          variant="outline"
+          size="md"
+          :icon="authStore.canManageTables ? 'table' : 'clock'"
+          @click="router.push(authStore.canManageTables ? '/tables' : '/orders')"
+        >
+          {{ authStore.canManageTables ? 'Back to Tables' : 'View Orders' }}
+        </BaseButton>
+      </div>
     </header>
+
+    <!-- Cashier Reference Number Lookup Bar -->
+    <section
+      aria-label="Find order by reference number"
+      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] shadow-[var(--shadow-card)] p-4 sm:p-5 space-y-3"
+    >
+      <form class="flex flex-col sm:flex-row sm:items-end gap-3" @submit.prevent="handleReferenceLookup">
+        <div class="flex-1 min-w-0 space-y-1.5">
+          <label
+            for="cashier-ref-lookup"
+            class="block text-xs font-semibold uppercase tracking-[0.08em] text-[var(--color-muted)]"
+          >
+            Enter Customer Order Reference Number
+          </label>
+          <div class="relative">
+            <input
+              id="cashier-ref-lookup"
+              v-model="refSearchInput"
+              type="text"
+              autocomplete="off"
+              placeholder="e.g. ORD-1001 or 1001"
+              class="w-full min-h-[46px] pl-4 pr-10 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base font-mono font-semibold text-[var(--color-ink)] uppercase placeholder:normal-case placeholder:font-sans placeholder:font-normal focus:border-[var(--color-accent)] focus:outline-none"
+              @input="refLookupFeedback = null"
+            />
+            <button
+              v-if="refSearchInput"
+              type="button"
+              aria-label="Clear reference search"
+              class="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-[var(--radius-input)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] inline-flex items-center justify-center cursor-pointer"
+              @click="refSearchInput = ''; refLookupFeedback = null"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+
+        <BaseButton
+          type="submit"
+          variant="dark"
+          size="md"
+          icon="search"
+          :loading="isLookingUpRef"
+          :disabled="!refSearchInput.trim()"
+        >
+          Find Order
+        </BaseButton>
+      </form>
+
+      <div
+        v-if="refLookupFeedback"
+        role="status"
+        class="px-3.5 py-2.5 rounded-[var(--radius-input)] border text-sm flex flex-wrap items-center justify-between gap-2"
+        :class="
+          refLookupFeedback.tone === 'error'
+            ? 'bg-[var(--color-berry-bg)] border-[var(--color-berry)]/40 text-[var(--color-berry-ink)] font-semibold'
+            : 'bg-[var(--color-honey-bg)] border-[var(--color-honey)]/45 text-[var(--color-honey-ink)] font-medium'
+        "
+      >
+        <span>{{ refLookupFeedback.message }}</span>
+        <BaseButton
+          v-if="refLookupFeedback.paidOrder"
+          variant="outline"
+          size="sm"
+          icon="printer"
+          @click="receiptOrder = refLookupFeedback.paidOrder"
+        >
+          View Receipt
+        </BaseButton>
+      </div>
+    </section>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <!-- Left Column: Unpaid Orders Awaiting Payment + Recent Paid Receipts -->
@@ -208,7 +288,7 @@
           <div class="px-6 py-5 bg-[var(--color-bg)] border-b border-[var(--color-line)] flex flex-wrap items-center justify-between gap-3">
             <div>
               <span class="label-tracked text-[var(--color-muted)]">
-                Amount to pay · {{ formatOrderTarget(selectedOrder) }}
+                Amount to pay · {{ selectedOrder.order_ref }} · {{ formatOrderTarget(selectedOrder) }}
               </span>
               <p class="mt-1 servio-total-numeral text-2xl font-bold text-[var(--color-accent)]">
                 {{ formatCurrency(selectedOrder.total) }}
@@ -234,13 +314,13 @@
             <div class="flex items-center justify-between gap-2 pb-2">
               <span class="label-tracked text-[var(--color-muted)]">Order items</span>
               <BaseButton
-                variant="ghost"
+                variant="outline"
                 size="sm"
                 icon="note"
                 :disabled="ordersStore.isSubmitting"
                 @click="editUnpaidOrder"
               >
-                Edit items
+                Override Order
               </BaseButton>
             </div>
             <ul class="divide-y divide-[var(--color-line)]/70">
@@ -719,6 +799,8 @@ import { useTablesStore } from '@/stores/tables'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
 import { useSettingsStore } from '@/stores/settings'
+import { useToastStore } from '@/stores/toast'
+import { extractApiErrorMessage } from '@/services/api'
 import { getPromos } from '@/services/promoService'
 import { formatCurrency, formatOrderTarget } from '@/utils/format'
 import { computeBirPricing, formatDiscountLabel } from '@/utils/pricing'
@@ -736,9 +818,13 @@ const tablesStore = useTablesStore()
 const authStore = useAuthStore()
 const cartStore = useCartStore()
 const settingsStore = useSettingsStore()
+const toastStore = useToastStore()
 
 const activePromos = ref<Promo[]>([])
 const selectedPromoId = ref<number | null>(null)
+const refSearchInput = ref('')
+const isLookingUpRef = ref(false)
+const refLookupFeedback = ref<{ tone: 'info' | 'error'; message: string; paidOrder?: Order } | null>(null)
 
 const selectedOrderId = ref<number | null>(null)
 const selectedMethod = ref<PaymentMethod | null>(null)
@@ -848,6 +934,47 @@ watch(selectedOrderId, () => {
 const selectOrder = (id: number) => {
   selectedOrderId.value = id
   router.replace(`/payment/${id}`)
+}
+
+const startNewOrder = () => {
+  cartStore.resetAll()
+  router.push('/pos')
+}
+
+const handleReferenceLookup = async () => {
+  const raw = refSearchInput.value.trim()
+  if (!raw || isLookingUpRef.value) return
+
+  isLookingUpRef.value = true
+  refLookupFeedback.value = null
+  try {
+    const found = await ordersStore.lookupOrderByReference(raw)
+    if (found.status === 'cancelled') {
+      refLookupFeedback.value = {
+        tone: 'info',
+        message: `${found.order_ref} was cancelled and cannot be paid.`,
+      }
+      return
+    }
+    if (found.payment_status === 'paid') {
+      refLookupFeedback.value = {
+        tone: 'info',
+        message: `${found.order_ref} is already paid (${found.status}).`,
+        paidOrder: found,
+      }
+      return
+    }
+    selectOrder(found.id)
+    refSearchInput.value = ''
+    toastStore.success(`Loaded ${found.order_ref}`, 'Order ready for payment or override.')
+  } catch (err: unknown) {
+    refLookupFeedback.value = {
+      tone: 'error',
+      message: extractApiErrorMessage(err, `No order found with reference number ${raw}.`),
+    }
+  } finally {
+    isLookingUpRef.value = false
+  }
 }
 
 const editUnpaidOrder = () => {

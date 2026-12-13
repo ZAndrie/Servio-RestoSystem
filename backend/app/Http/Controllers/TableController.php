@@ -81,23 +81,32 @@ class TableController extends Controller
 
     public function destroy(Table $table): JsonResponse
     {
-        if ($table->status === Table::STATUS_OCCUPIED || $table->activeOrder()->exists()) {
-            return response()->json([
-                'message' => 'Cannot remove an occupied table. Clear active guests first.',
-            ], Response::HTTP_CONFLICT);
-        }
-
-        if ($table->orders()->exists()) {
-            return response()->json([
-                'message' => 'Cannot delete this table because it has past order records.',
-            ], Response::HTTP_CONFLICT);
-        }
-
         try {
-            $table->delete();
+            $conflictMessage = DB::transaction(function () use ($table): ?string {
+                /** @var Table $lockedTable */
+                $lockedTable = Table::query()->lockForUpdate()->findOrFail($table->id);
+
+                if ($lockedTable->status === Table::STATUS_OCCUPIED || $lockedTable->activeOrder()->exists()) {
+                    return 'Cannot remove an occupied table. Clear active guests first.';
+                }
+
+                if ($lockedTable->orders()->exists()) {
+                    return 'Cannot delete this table because it has past order records.';
+                }
+
+                $lockedTable->delete();
+
+                return null;
+            });
         } catch (QueryException) {
             return response()->json([
                 'message' => 'Cannot delete this table because it is referenced by existing orders.',
+            ], Response::HTTP_CONFLICT);
+        }
+
+        if ($conflictMessage !== null) {
+            return response()->json([
+                'message' => $conflictMessage,
             ], Response::HTTP_CONFLICT);
         }
 

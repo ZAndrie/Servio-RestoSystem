@@ -110,24 +110,8 @@ class OrderController extends Controller
         }
 
         if ($request->filled('date')) {
-            $dateString = trim((string) $request->query('date'));
-            if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateString)) {
-                throw ValidationException::withMessages([
-                    'date' => ['The date filter must be in YYYY-MM-DD format.'],
-                ]);
-            }
-
             $timezone = (string) config('app.timezone', 'Asia/Manila');
-            try {
-                $parsedDate = Carbon::createFromFormat('!Y-m-d', $dateString, $timezone);
-                if (! $parsedDate || $parsedDate->format('Y-m-d') !== $dateString) {
-                    throw new \InvalidArgumentException('Invalid calendar date.');
-                }
-            } catch (Throwable) {
-                throw ValidationException::withMessages([
-                    'date' => ['The date filter is not a valid calendar date.'],
-                ]);
-            }
+            $parsedDate = $this->parseStrictDateFilter(trim((string) $request->query('date')), 'date', $timezone);
 
             $start = $parsedDate->copy()->startOfDay();
             $end = $parsedDate->copy()->endOfDay();
@@ -156,25 +140,58 @@ class OrderController extends Controller
                 && ! in_array(Order::STATUS_PAID, $statuses, true)
                 && ! in_array(Order::STATUS_CANCELLED, $statuses, true));
 
-        if ($request->filled('start_date') && $request->filled('end_date')) {
-            $timezone = (string) config('app.timezone', 'Asia/Manila');
-            $startDate = (string) $request->query('start_date');
-            $endDate = (string) $request->query('end_date');
-            if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $startDate) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $endDate)) {
-                $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $startDate, $timezone)->startOfDay();
-                $end = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $endDate, $timezone)->endOfDay();
-                $query->whereBetween('created_at', [$start, $end]);
+        if ($request->filled('start_date') || $request->filled('end_date')) {
+            if (! $request->filled('start_date') || ! $request->filled('end_date')) {
+                throw ValidationException::withMessages([
+                    'start_date' => ['Both start_date and end_date must be provided together.'],
+                ]);
             }
+
+            $timezone = (string) config('app.timezone', 'Asia/Manila');
+            $startDate = trim((string) $request->query('start_date'));
+            $endDate = trim((string) $request->query('end_date'));
+
+            $parsedStart = $this->parseStrictDateFilter($startDate, 'start_date', $timezone);
+            $parsedEnd = $this->parseStrictDateFilter($endDate, 'end_date', $timezone);
+
+            if ($parsedEnd->lt($parsedStart)) {
+                throw ValidationException::withMessages([
+                    'end_date' => ['The end_date must be on or after start_date.'],
+                ]);
+            }
+
+            if ($parsedStart->diffInDays($parsedEnd) > 366) {
+                throw ValidationException::withMessages([
+                    'end_date' => ['Date range cannot exceed 366 days.'],
+                ]);
+            }
+
+            $query->whereBetween('created_at', [
+                $parsedStart->copy()->startOfDay(),
+                $parsedEnd->copy()->endOfDay(),
+            ]);
         }
 
         if ($request->filled('search') && ! $isKitchen) {
             $search = trim((string) $request->query('search'));
-            $query->where(function ($sub) use ($search): void {
-                $sub->where('order_ref', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhereHas('table', fn ($t) => $t->where('table_number', 'like', "%{$search}%"))
-                    ->orWhereHas('payments', fn ($p) => $p->where('reference_no', 'like', "%{$search}%"));
-            });
+            if (mb_strlen($search) > 100) {
+                throw ValidationException::withMessages([
+                    'search' => ['The search query may not exceed 100 characters.'],
+                ]);
+            }
+
+            if ($search !== '') {
+                $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+                $likePattern = "%{$escaped}%";
+                $likeSql = fn (string $column): string => "{$column} LIKE ? ESCAPE '\\'";
+
+                $query->where(function ($sub) use ($likePattern, $likeSql): void {
+                    $sub->whereRaw($likeSql('order_ref'), [$likePattern])
+                        ->orWhereRaw($likeSql('customer_name'), [$likePattern])
+                        ->orWhereHas('table', fn ($t) => $t->whereRaw($likeSql('table_number'), [$likePattern]))
+                        ->orWhereHas('payments', fn ($p) => $p->whereRaw($likeSql('reference_no'), [$likePattern]));
+                });
+            }
         }
 
         if ($isActiveQueue) {
@@ -319,6 +336,28 @@ class OrderController extends Controller
         return response()->json($createOrder(), Response::HTTP_CREATED);
     }
 
+    public function findByReference(Request $request, string $orderRef): JsonResponse
+    {
+        $normalized = $this->normalizeOrderReference($orderRef);
+        if ($normalized === '') {
+            throw ValidationException::withMessages([
+                'order_ref' => ['Please enter a valid order reference number (e.g. ORD-1001 or 1001).'],
+            ]);
+        }
+
+        $order = Order::query()
+            ->whereRaw('UPPER(order_ref) = ?', [$normalized])
+            ->first();
+
+        if (! $order) {
+            return response()->json([
+                'message' => "No order found with reference number {$normalized}.",
+            ], Response::HTTP_NOT_FOUND);
+        }
+
+        return $this->show($request, $order);
+    }
+
     public function show(Request $request, Order $order): JsonResponse
     {
         if ($request->user()?->role === User::ROLE_KITCHEN) {
@@ -339,20 +378,66 @@ class OrderController extends Controller
     public function updateItems(UpdateOrderItemsRequest $request, Order $order): JsonResponse
     {
         $validated = $request->validated();
+        $actor = $request->user();
 
-        $updated = DB::transaction(function () use ($order, $validated): Order {
+        $updated = DB::transaction(function () use ($order, $validated, $actor): Order {
+            $requestedOrderType = array_key_exists('order_type', $validated)
+                ? (string) $validated['order_type']
+                : ($order->order_type ?? Order::TYPE_DINE_IN);
+            $requestedTableId = $requestedOrderType === Order::TYPE_TAKEOUT
+                ? null
+                : (array_key_exists('table_id', $validated) ? $validated['table_id'] : $order->table_id);
+
+            // Consistent lock hierarchy: lock involved tables in ascending ID order before locking the order.
+            $tableIdsToLock = array_values(array_unique(array_filter(
+                [$order->table_id, $requestedTableId],
+                fn ($id): bool => $id !== null
+            )));
+            sort($tableIdsToLock);
+
+            $lockedTables = $tableIdsToLock !== []
+                ? Table::query()->whereIn('id', $tableIdsToLock)->orderBy('id')->lockForUpdate()->get()->keyBy('id')
+                : collect();
+
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($lockedOrder->payment_status === Order::PAYMENT_PAID) {
                 throw ValidationException::withMessages([
-                    'status' => ['Paid orders cannot be edited. Create an Extra Food order instead.'],
+                    'status' => ['Paid orders cannot be edited. Cancel/refund or create a new order instead.'],
                 ]);
             }
 
             if ($lockedOrder->status === Order::STATUS_CANCELLED) {
                 throw ValidationException::withMessages([
                     'status' => ['Cancelled orders cannot be edited.'],
+                ]);
+            }
+
+            $oldTableId = $lockedOrder->table_id;
+            $nextOrderType = array_key_exists('order_type', $validated)
+                ? (string) $validated['order_type']
+                : ($lockedOrder->order_type ?? Order::TYPE_DINE_IN);
+            $nextTableId = $nextOrderType === Order::TYPE_TAKEOUT
+                ? null
+                : (array_key_exists('table_id', $validated) ? $validated['table_id'] : $oldTableId);
+
+            if ($nextOrderType === Order::TYPE_DINE_IN && $nextTableId === null) {
+                throw ValidationException::withMessages([
+                    'table_id' => ['A dining table is required for dine-in orders.'],
+                ]);
+            }
+
+            $allowOccupied = (bool) ($validated['allow_occupied'] ?? false);
+            /** @var Table|null $nextTable */
+            $nextTable = $nextTableId !== null ? $lockedTables->get((int) $nextTableId) : null;
+            if ($nextTableId !== null && $nextTable === null) {
+                $nextTable = Table::query()->lockForUpdate()->findOrFail((int) $nextTableId);
+            }
+
+            if ($nextTable !== null && (int) $nextTable->id !== (int) $oldTableId && ! $allowOccupied && $nextTable->status !== Table::STATUS_AVAILABLE) {
+                throw ValidationException::withMessages([
+                    'table_id' => ["Table {$nextTable->table_number} is currently occupied and cannot be assigned."],
                 ]);
             }
 
@@ -363,7 +448,13 @@ class OrderController extends Controller
                 ? ($validated['discount_amount'] !== null ? (float) $validated['discount_amount'] : null)
                 : ($discountType === Order::DISCOUNT_PROMO ? (float) $lockedOrder->discount_amount : null);
 
-            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $lockedOrder->order_type ?? Order::TYPE_DINE_IN);
+            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $nextOrderType);
+
+            $customerName = array_key_exists('customer_name', $validated)
+                ? (isset($validated['customer_name']) && trim((string) $validated['customer_name']) !== ''
+                    ? trim((string) $validated['customer_name'])
+                    : null)
+                : $lockedOrder->customer_name;
 
             $lockedOrder->items()->delete();
             foreach ($linePayloads as $payload) {
@@ -371,6 +462,9 @@ class OrderController extends Controller
             }
 
             $lockedOrder->update([
+                'order_type' => $nextOrderType,
+                'table_id' => $nextTable?->id,
+                'customer_name' => $customerName,
                 'subtotal' => $pricing['subtotal'],
                 'service_charge' => $pricing['service_charge'],
                 'discount_type' => $discountType,
@@ -378,6 +472,37 @@ class OrderController extends Controller
                 'vat_amount' => $pricing['vat_amount'],
                 'total' => $pricing['total'],
             ]);
+
+            if ($oldTableId !== null && (int) $oldTableId !== (int) ($nextTable?->id ?? 0)) {
+                /** @var Table|null $oldTable */
+                $oldTable = $lockedTables->get((int) $oldTableId);
+                if ($oldTable !== null) {
+                    $this->syncTableState($oldTable, $lockedOrder->id);
+                }
+            }
+
+            if ($nextTable !== null && (int) $nextTable->id !== (int) $oldTableId) {
+                $nextTable->update([
+                    'status' => Table::STATUS_OCCUPIED,
+                    'active_order_id' => $lockedOrder->id,
+                    'active_order_ref' => $lockedOrder->order_ref,
+                ]);
+            }
+
+            $overrideReason = isset($validated['override_reason']) && trim((string) $validated['override_reason']) !== ''
+                ? trim((string) $validated['override_reason'])
+                : null;
+            $actorRole = $actor?->role ?? 'staff';
+            $logNote = $overrideReason !== null
+                ? "Order overridden by {$actorRole}: {$overrideReason}"
+                : "Order overridden by {$actorRole}";
+
+            $lockedOrder->recordStatusLog(
+                $lockedOrder->status,
+                $lockedOrder->status,
+                $actor?->id,
+                $logNote
+            );
 
             return $lockedOrder->fresh($this->orderRelations());
         });
@@ -388,8 +513,9 @@ class OrderController extends Controller
     public function addItems(UpdateOrderItemsRequest $request, Order $order): JsonResponse
     {
         $validated = $request->validated();
+        $actor = $request->user();
 
-        $updated = DB::transaction(function () use ($order, $validated): Order {
+        $updated = DB::transaction(function () use ($order, $validated, $actor): Order {
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()->with('items')->lockForUpdate()->findOrFail($order->id);
 
@@ -405,12 +531,15 @@ class OrderController extends Controller
                 ]);
             }
 
-            [$linePayloads, $addedCents] = $this->prepareValidatedLines($validated['items']);
-
             $existingCents = 0;
+            $existingQtyByMenuItem = [];
             foreach ($lockedOrder->items as $existingItem) {
                 $existingCents += (int) round(((float) $existingItem->unit_price) * 100) * (int) $existingItem->quantity;
+                $mid = (int) $existingItem->menu_item_id;
+                $existingQtyByMenuItem[$mid] = ($existingQtyByMenuItem[$mid] ?? 0) + (int) $existingItem->quantity;
             }
+
+            [$linePayloads, $addedCents] = $this->prepareValidatedLines($validated['items'], $existingQtyByMenuItem);
 
             $subtotalCents = $existingCents + $addedCents;
             $discountType = (string) ($validated['discount_type'] ?? $lockedOrder->discount_type ?? Order::DISCOUNT_NONE);
@@ -432,6 +561,14 @@ class OrderController extends Controller
                 'vat_amount' => $pricing['vat_amount'],
                 'total' => $pricing['total'],
             ]);
+
+            $actorRole = $actor?->role ?? 'staff';
+            $lockedOrder->recordStatusLog(
+                $lockedOrder->status,
+                $lockedOrder->status,
+                $actor?->id,
+                "Order items added by {$actorRole}"
+            );
 
             return $lockedOrder->fresh($this->orderRelations());
         });
@@ -475,7 +612,7 @@ class OrderController extends Controller
                 Order::STATUS_PREPARING => [User::ROLE_KITCHEN, User::ROLE_ADMIN],
                 Order::STATUS_READY => [User::ROLE_KITCHEN, User::ROLE_ADMIN],
                 Order::STATUS_SERVED => [User::ROLE_HOSTESS, User::ROLE_CASHIER, User::ROLE_ADMIN],
-                Order::STATUS_PAID => [User::ROLE_CASHIER, User::ROLE_ADMIN],
+                Order::STATUS_PAID => [User::ROLE_HOSTESS, User::ROLE_CASHIER, User::ROLE_ADMIN],
             ];
 
             $allowedRoles = $allowedRolesByTarget[$targetStatus] ?? [];
@@ -559,6 +696,11 @@ class OrderController extends Controller
                     $menuItem = $lockedMenuItems->get($mid);
                     if (! $menuItem) {
                         continue;
+                    }
+                    if (! $menuItem->is_available) {
+                        throw ValidationException::withMessages([
+                            'items' => ["Cannot pay for sold out item: {$menuItem->name}."],
+                        ]);
                     }
                     if ($menuItem->daily_stock !== null) {
                         if ($menuItem->daily_stock < $neededQty) {
@@ -762,18 +904,34 @@ class OrderController extends Controller
                 'cancelled_at' => $now,
             ]);
 
-            // Record automatic refund ledger entries and restore limited stock when cancelling a paid order.
+            // Record automatic refund ledger entries and restore limited stock atomically in sorted lock order.
             if ($lockedOrder->payment_status === Order::PAYMENT_PAID) {
                 $lockedOrder->loadMissing('items');
+                $qtyByMenuItem = [];
                 foreach ($lockedOrder->items as $item) {
-                    $menuItem = MenuItem::query()->lockForUpdate()->find($item->menu_item_id);
-                    if ($menuItem && $menuItem->daily_stock !== null) {
-                        $wasZero = $menuItem->daily_stock <= 0;
-                        $menuItem->daily_stock = $menuItem->daily_stock + (int) $item->quantity;
-                        if ($wasZero && $menuItem->daily_stock > 0) {
-                            $menuItem->is_available = true;
+                    $mid = (int) $item->menu_item_id;
+                    $qtyByMenuItem[$mid] = ($qtyByMenuItem[$mid] ?? 0) + (int) $item->quantity;
+                }
+                if ($qtyByMenuItem !== []) {
+                    ksort($qtyByMenuItem);
+                    $lockedMenuItems = MenuItem::query()
+                        ->whereIn('id', array_keys($qtyByMenuItem))
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+
+                    foreach ($qtyByMenuItem as $mid => $restoredQty) {
+                        /** @var MenuItem|null $menuItem */
+                        $menuItem = $lockedMenuItems->get($mid);
+                        if ($menuItem && $menuItem->daily_stock !== null) {
+                            $wasZero = $menuItem->daily_stock <= 0;
+                            $menuItem->daily_stock = $menuItem->daily_stock + $restoredQty;
+                            if ($wasZero && $menuItem->daily_stock > 0) {
+                                $menuItem->is_available = true;
+                            }
+                            $menuItem->save();
                         }
-                        $menuItem->save();
                     }
                 }
                 $this->recordCancellationRefunds($lockedOrder, $actorId, $reason, $now);
@@ -1060,9 +1218,10 @@ class OrderController extends Controller
      * Validate menu item availability and compute snapshotted line items + server-side total in cents.
      *
      * @param  array<int, array<string, mixed>>  $items
+     * @param  array<int, int>  $existingQtyByMenuItem
      * @return array{0: list<array<string, mixed>>, 1: int}
      */
-    private function prepareValidatedLines(array $items): array
+    private function prepareValidatedLines(array $items, array $existingQtyByMenuItem = []): array
     {
         $menuItemIds = collect($items)
             ->pluck('menu_item_id')
@@ -1076,7 +1235,7 @@ class OrderController extends Controller
 
         $soldOutNames = [];
         $insufficientMessages = [];
-        $requestedTotalsByMenuItem = [];
+        $requestedTotalsByMenuItem = $existingQtyByMenuItem;
         $totalCents = 0;
         $linePayloads = [];
 
@@ -1134,6 +1293,49 @@ class OrderController extends Controller
             'items.menuItem.category',
             'payments',
         ];
+    }
+
+    private function normalizeOrderReference(string $raw): string
+    {
+        $clean = strtoupper(trim($raw));
+        $clean = ltrim($clean, '#');
+        $clean = preg_replace('/\s+/', '', $clean) ?? '';
+
+        if ($clean === '' || strlen($clean) > 32) {
+            return '';
+        }
+
+        if (preg_match('/^\d+$/', $clean)) {
+            return 'ORD-'.$clean;
+        }
+
+        if (preg_match('/^ORD(\d+)$/', $clean, $matches)) {
+            return 'ORD-'.$matches[1];
+        }
+
+        return $clean;
+    }
+
+    private function parseStrictDateFilter(string $dateString, string $field, string $timezone): Carbon
+    {
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateString)) {
+            throw ValidationException::withMessages([
+                $field => ["The {$field} filter must be in YYYY-MM-DD format."],
+            ]);
+        }
+
+        try {
+            $parsedDate = Carbon::createFromFormat('!Y-m-d', $dateString, $timezone);
+            if (! $parsedDate || $parsedDate->format('Y-m-d') !== $dateString) {
+                throw new \InvalidArgumentException('Invalid calendar date.');
+            }
+        } catch (Throwable) {
+            throw ValidationException::withMessages([
+                $field => ["The {$field} filter is not a valid calendar date."],
+            ]);
+        }
+
+        return $parsedDate;
     }
 
     /**

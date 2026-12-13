@@ -183,6 +183,14 @@
               Waiting at Cashier
             </span>
             <BaseButton
+              variant="outline"
+              size="md"
+              icon="printer"
+              @click="referenceSlipOrder = order"
+            >
+              Ref Slip
+            </BaseButton>
+            <BaseButton
               variant="ghost"
               size="md"
               icon="clock"
@@ -191,6 +199,7 @@
               Timeline
             </BaseButton>
             <BaseButton
+              v-if="authStore.canCollectPayment"
               variant="ghost"
               size="md"
               @click="orderToCancel = order"
@@ -230,11 +239,11 @@
               custom-class="flex-1"
               @click="ordersStore.clearTableAfterDining(order.table_id)"
             >
-              Clear Table (Guests Left)
+              Mark Done &amp; Clear Table
             </BaseButton>
 
             <BaseButton
-              v-if="authStore.canCollectPayment && order.order_type === 'takeout' && order.status === 'served'"
+              v-else-if="authStore.canTakeOrders && order.status === 'served'"
               variant="dark"
               size="md"
               icon="check"
@@ -242,7 +251,7 @@
               custom-class="flex-1"
               @click="completeTakeout(order)"
             >
-              Picked Up / Complete
+              Mark as Done
             </BaseButton>
 
             <BaseButton
@@ -287,7 +296,7 @@
             </BaseButton>
 
             <BaseButton
-              v-if="['pending', 'preparing'].includes(order.status)"
+              v-if="authStore.canCollectPayment && ['pending', 'preparing'].includes(order.status)"
               variant="ghost"
               size="md"
               @click="orderToCancel = order"
@@ -478,6 +487,11 @@
       @close="timelineOrder = null"
     />
 
+    <OrderReferenceSlipModal
+      :order="referenceSlipOrder"
+      @close="referenceSlipOrder = null"
+    />
+
     <RefundOrderModal
       :order="refundTarget"
       @close="refundTarget = null"
@@ -515,6 +529,7 @@ import { formatOrderTarget, getManilaDateISO } from '@/utils/format'
 import { executeViewTransition } from '@/utils/transition'
 import OrderCard from '@/components/OrderCard.vue'
 import CancelOrderModal from '@/components/CancelOrderModal.vue'
+import OrderReferenceSlipModal from '@/components/OrderReferenceSlipModal.vue'
 import OrderTimelineModal from '@/components/OrderTimelineModal.vue'
 import RefundOrderModal from '@/components/RefundOrderModal.vue'
 import ReceiptView from '@/components/ReceiptView.vue'
@@ -534,6 +549,7 @@ const activeFilter = ref<FilterKey>('all')
 const viewMode = ref<'active' | 'archive'>('active')
 const orderToCancel = ref<Order | null>(null)
 const timelineOrder = ref<Order | null>(null)
+const referenceSlipOrder = ref<Order | null>(null)
 const refundTarget = ref<Order | null>(null)
 const receiptOrder = ref<Order | null>(null)
 

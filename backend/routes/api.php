@@ -5,8 +5,11 @@ use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\MenuItemController;
 use App\Http\Controllers\OrderController;
+use App\Http\Controllers\PromoController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\SetupController;
+use App\Http\Controllers\ShiftCloseoutController;
+use App\Http\Controllers\StoreSettingController;
 use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
@@ -15,7 +18,7 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', HealthController::class)->middleware('throttle:60,1');
 Route::get('/setup/status', [SetupController::class, 'status'])->middleware('throttle:60,1');
 Route::post('/setup/admin', [SetupController::class, 'createAdmin'])->middleware('throttle:setup');
-Route::get('/settings', [\App\Http\Controllers\StoreSettingController::class, 'show'])->middleware('throttle:60,1');
+Route::get('/settings', [StoreSettingController::class, 'show'])->middleware('throttle:60,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
 // Protected API endpoints (Sanctum token + active staff account required)
@@ -27,7 +30,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
     // Operational API endpoints require temporary passwords to be changed first
     Route::middleware('password.changed')->group(function (): void {
-        // Staff & Users (Admin only)
+        // Staff & Users (Admin only; System Admin / Owner restrictions enforced in controller)
         Route::middleware('role:admin')->group(function (): void {
             Route::get('/users', [UserController::class, 'index']);
             Route::post('/users', [UserController::class, 'store']);
@@ -47,7 +50,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
         });
 
-        // Menu Items (GET: all authenticated roles; write & availability: Admin only)
+        // Menu Items (GET: all authenticated roles; write, availability & stock: Admin only)
         Route::get('/menu-items', [MenuItemController::class, 'index']);
         Route::get('/menu-items/{menuItem}', [MenuItemController::class, 'show']);
         Route::middleware('role:admin')->group(function (): void {
@@ -55,6 +58,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
             Route::put('/menu-items/{menuItem}', [MenuItemController::class, 'update']);
             Route::delete('/menu-items/{menuItem}', [MenuItemController::class, 'destroy']);
             Route::patch('/menu-items/{menuItem}/availability', [MenuItemController::class, 'updateAvailability']);
+            Route::patch('/menu-items/{menuItem}/stock', [MenuItemController::class, 'updateStock']);
         });
 
         // Tables & Floor Management (Hostess manages seating; Cashier reads tables for POS switcher; Admin creates/edits/deletes)
@@ -73,18 +77,20 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         // Orders (Pay-First, Dine-After + KDS)
         Route::get('/orders', [OrderController::class, 'index'])
             ->middleware('role:hostess,cashier,kitchen,admin');
+        Route::get('/orders/reference/{orderRef}', [OrderController::class, 'findByReference'])
+            ->middleware('role:hostess,cashier,kitchen,admin');
         Route::get('/orders/{order}', [OrderController::class, 'show'])
             ->middleware('role:hostess,cashier,kitchen,admin');
         Route::post('/orders', [OrderController::class, 'store'])
             ->middleware('role:hostess,cashier,admin');
         Route::put('/orders/{order}/items', [OrderController::class, 'updateItems'])
-            ->middleware('role:hostess,cashier,admin');
+            ->middleware('role:cashier,admin');
         Route::post('/orders/{order}/add-items', [OrderController::class, 'addItems'])
-            ->middleware('role:hostess,cashier,admin');
+            ->middleware('role:cashier,admin');
         Route::post('/orders/{order}/pay', [OrderController::class, 'pay'])
             ->middleware('role:cashier,admin');
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])
-            ->middleware('role:hostess,cashier,admin');
+            ->middleware('role:cashier,admin');
         Route::patch('/orders/{order}/status', [OrderController::class, 'updateStatus'])
             ->middleware('role:kitchen,hostess,cashier,admin');
         Route::get('/orders/{order}/payments', [OrderController::class, 'payments'])
@@ -94,7 +100,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('/orders/{order}/logs', [OrderController::class, 'logs'])
             ->middleware('role:hostess,cashier,kitchen,admin');
 
-        // Reports & Dashboard (Admin only per Rev 2.0 RBAC Matrix)
+        // Reports & Dashboard (Admin only for analytics/dashboard; Cashier & Admin for daily audit & shift closeouts)
         Route::get('/reports/daily', [ReportController::class, 'daily'])
             ->middleware('role:admin');
         Route::get('/reports/sales', [ReportController::class, 'sales'])
@@ -102,32 +108,26 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('/reports/insights', [ReportController::class, 'insights'])
             ->middleware('role:admin');
         Route::get('/reports/audit', [ReportController::class, 'audit'])
-            ->middleware('role:admin');
+            ->middleware('role:cashier,admin');
         Route::get('/dashboard', [ReportController::class, 'dashboard'])
             ->middleware('role:admin');
 
-        // Store settings & shift closeouts (Admin only)
-        Route::put('/settings', [\App\Http\Controllers\StoreSettingController::class, 'update'])
+        // Store settings (Admin only) & shift closeouts (Cashier daily audit + Admin)
+        Route::put('/settings', [StoreSettingController::class, 'update'])
             ->middleware('role:admin');
-        Route::get('/shift-closeouts', [\App\Http\Controllers\ShiftCloseoutController::class, 'index'])
-            ->middleware('role:admin');
-        Route::post('/shift-closeouts', [\App\Http\Controllers\ShiftCloseoutController::class, 'store'])
-            ->middleware('role:admin');
+        Route::get('/shift-closeouts', [ShiftCloseoutController::class, 'index'])
+            ->middleware('role:cashier,admin');
+        Route::post('/shift-closeouts', [ShiftCloseoutController::class, 'store'])
+            ->middleware('role:cashier,admin');
 
         // Preset promos (read for POS/Cashier, full CRUD for Admin)
-        Route::get('/promos', [\App\Http\Controllers\PromoController::class, 'index'])
+        Route::get('/promos', [PromoController::class, 'index'])
             ->middleware('role:hostess,cashier,admin');
-        Route::post('/promos', [\App\Http\Controllers\PromoController::class, 'store'])
-            ->middleware('role:admin');
-        Route::put('/promos/{promo}', [\App\Http\Controllers\PromoController::class, 'update'])
-            ->middleware('role:admin');
-        Route::patch('/promos/{promo}/toggle', [\App\Http\Controllers\PromoController::class, 'toggleActive'])
-            ->middleware('role:admin');
-        Route::delete('/promos/{promo}', [\App\Http\Controllers\PromoController::class, 'destroy'])
-            ->middleware('role:admin');
-
-        // Dish daily stock counter update (Admin only)
-        Route::patch('/menu-items/{menuItem}/stock', [\App\Http\Controllers\MenuItemController::class, 'updateStock'])
-            ->middleware('role:admin');
+        Route::middleware('role:admin')->group(function (): void {
+            Route::post('/promos', [PromoController::class, 'store']);
+            Route::put('/promos/{promo}', [PromoController::class, 'update']);
+            Route::patch('/promos/{promo}/toggle', [PromoController::class, 'toggleActive']);
+            Route::delete('/promos/{promo}', [PromoController::class, 'destroy']);
+        });
     });
 });

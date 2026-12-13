@@ -7,6 +7,7 @@ use App\Services\ReportInsightsService;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Table;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Carbon;
 
@@ -24,20 +25,7 @@ class ReportController extends Controller
 
     private function buildSalesReport(DailyReportRequest $request): JsonResponse
     {
-        $timezone = (string) config('app.timezone', 'Asia/Manila');
-        $validated = $request->validated();
-
-        if (! empty($validated['start_date']) && ! empty($validated['end_date'])) {
-            $startDate = (string) $validated['start_date'];
-            $endDate = (string) $validated['end_date'];
-        } else {
-            $singleDate = (string) ($validated['date'] ?? now($timezone)->toDateString());
-            $startDate = $singleDate;
-            $endDate = $singleDate;
-        }
-
-        $start = Carbon::createFromFormat('!Y-m-d', $startDate, $timezone)->startOfDay();
-        $end = Carbon::createFromFormat('!Y-m-d', $endDate, $timezone)->endOfDay();
+        [$startDate, $endDate, $start, $end, $timezone] = $this->resolveDateRange($request);
 
         $paidOrders = Order::query()
             ->with([
@@ -93,6 +81,9 @@ class ReportController extends Controller
             }
         }
 
+        $subtotalCents = 0;
+        $serviceChargeCents = 0;
+        $vatCents = 0;
         $totalSalesCents = 0;
         $discountsCents = 0;
         $byPaymentMethod = [];
@@ -114,8 +105,15 @@ class ReportController extends Controller
         $itemsSold = [];
 
         foreach ($paidOrders as $order) {
+            $orderSubtotalCents = (int) round(((float) ($order->subtotal ?? $order->total)) * 100);
+            $orderServiceChargeCents = (int) round(((float) ($order->service_charge ?? 0)) * 100);
+            $orderVatCents = (int) round(((float) ($order->vat_amount ?? 0)) * 100);
             $orderCents = (int) round(((float) $order->total) * 100);
             $orderDiscountCents = (int) round(((float) ($order->discount_amount ?? 0)) * 100);
+
+            $subtotalCents += $orderSubtotalCents;
+            $serviceChargeCents += $orderServiceChargeCents;
+            $vatCents += $orderVatCents;
             $totalSalesCents += $orderCents;
             $discountsCents += $orderDiscountCents;
 
@@ -215,6 +213,9 @@ class ReportController extends Controller
             'end_date' => $endDate,
             'timezone' => $timezone,
             'summary' => [
+                'subtotal_total' => number_format($subtotalCents / 100, 2, '.', ''),
+                'service_charge_total' => number_format($serviceChargeCents / 100, 2, '.', ''),
+                'vat_total' => number_format($vatCents / 100, 2, '.', ''),
                 'total_sales' => number_format($totalSalesCents / 100, 2, '.', ''),
                 'discounts_total' => number_format($discountsCents / 100, 2, '.', ''),
                 'refunds_total' => number_format($refundsCents / 100, 2, '.', ''),
@@ -312,37 +313,48 @@ class ReportController extends Controller
 
     public function insights(DailyReportRequest $request, ReportInsightsService $insightsService): JsonResponse
     {
-        $timezone = (string) config('app.timezone', 'Asia/Manila');
-        $validated = $request->validated();
-
-        if (! empty($validated['start_date']) && ! empty($validated['end_date'])) {
-            $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $validated['start_date'], $timezone)->startOfDay();
-            $end = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $validated['end_date'], $timezone)->endOfDay();
-        } else {
-            $date = $validated['date'] ?? \Illuminate\Support\Carbon::now($timezone)->toDateString();
-            $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $date, $timezone)->startOfDay();
-            $end = $start->copy()->endOfDay();
-        }
+        [, , $start, $end, $timezone] = $this->resolveDateRange($request);
 
         return response()->json($insightsService->buildInsights($start, $end, $timezone));
     }
 
     public function audit(DailyReportRequest $request, ReportInsightsService $insightsService): JsonResponse
     {
-        $timezone = (string) config('app.timezone', 'Asia/Manila');
-        $validated = $request->validated();
-
-        if (! empty($validated['start_date']) && ! empty($validated['end_date'])) {
-            $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $validated['start_date'], $timezone)->startOfDay();
-            $end = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $validated['end_date'], $timezone)->endOfDay();
+        if ($request->user()?->role === User::ROLE_CASHIER) {
+            // Cashiers handle daily audit for the current operating day in store timezone.
+            $timezone = (string) config('app.timezone', 'Asia/Manila');
+            $today = now($timezone);
+            $start = $today->copy()->startOfDay();
+            $end = $today->copy()->endOfDay();
         } else {
-            $date = $validated['date'] ?? \Illuminate\Support\Carbon::now($timezone)->toDateString();
-            $start = \Illuminate\Support\Carbon::createFromFormat('!Y-m-d', $date, $timezone)->startOfDay();
-            $end = $start->copy()->endOfDay();
+            [, , $start, $end] = $this->resolveDateRange($request);
         }
 
         $type = (string) $request->query('type', 'all');
 
         return response()->json($insightsService->buildAudit($start, $end, $type));
+    }
+
+    /**
+     * @return array{0: string, 1: string, 2: Carbon, 3: Carbon, 4: string}
+     */
+    private function resolveDateRange(DailyReportRequest $request): array
+    {
+        $timezone = (string) config('app.timezone', 'Asia/Manila');
+        $validated = $request->validated();
+
+        if (! empty($validated['start_date']) && ! empty($validated['end_date'])) {
+            $startDate = (string) $validated['start_date'];
+            $endDate = (string) $validated['end_date'];
+        } else {
+            $singleDate = (string) ($validated['date'] ?? now($timezone)->toDateString());
+            $startDate = $singleDate;
+            $endDate = $singleDate;
+        }
+
+        $start = Carbon::createFromFormat('!Y-m-d', $startDate, $timezone)->startOfDay();
+        $end = Carbon::createFromFormat('!Y-m-d', $endDate, $timezone)->endOfDay();
+
+        return [$startDate, $endDate, $start, $end, $timezone];
     }
 }

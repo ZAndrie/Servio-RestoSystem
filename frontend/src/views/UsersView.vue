@@ -7,18 +7,18 @@
           Staff &amp; Access
         </h1>
         <p class="text-sm text-[var(--color-muted)]">
-          {{ authStore.isSuperAdmin ? 'Create Manager (Admin) and station accounts, manage roles, or disable inactive team accounts.' : 'View staff accounts and manage station access. Only the System Admin (Super Admin) can create new accounts.' }}
+          {{ authStore.isSuperAdmin ? 'Create Admin (Manager) and station staff accounts, manage roles, or disable inactive team accounts.' : 'Create and manage Hostess, Cashier, and Kitchen accounts. Only the System Admin (Owner) can create or manage Admin accounts.' }}
         </p>
       </div>
 
       <BaseButton
-        v-if="authStore.isSuperAdmin"
+        v-if="authStore.isAdmin"
         variant="primary"
         size="sm"
         icon="plus"
         @click="openAddModal"
       >
-        Add Account
+        {{ authStore.isSuperAdmin ? 'Add Account' : 'Add Staff' }}
       </BaseButton>
     </header>
 
@@ -359,7 +359,7 @@
             <BaseSelect
               id="staff-role"
               v-model="newStaff.role"
-              :options="roleOptions"
+              :options="createRoleOptions"
               aria-label="Role"
             />
           </div>
@@ -648,6 +648,13 @@ const roleOptions: SelectOption<Role>[] = [
   { label: 'Kitchen', value: 'kitchen' },
   { label: 'Admin (Manager)', value: 'admin' },
 ]
+
+const createRoleOptions = computed<SelectOption<Role>[]>(() => {
+  if (authStore.isSuperAdmin) {
+    return roleOptions
+  }
+  return roleOptions.filter((opt) => opt.value !== 'admin')
+})
 
 const editRoleOptions = computed<SelectOption<Role>[]>(() => {
   if (authStore.isSuperAdmin || editTarget.value?.role === 'admin') {

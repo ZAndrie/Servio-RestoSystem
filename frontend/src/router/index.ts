@@ -166,9 +166,9 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/OperationsAuditView.vue'),
     meta: {
       requiresAuth: true,
-      roles: ['admin'],
-      title: 'Shift & Audit | Servio',
-      description: 'Cash drawer closeout reconciliation and manager audit trail.',
+      roles: ['cashier', 'admin'],
+      title: 'Shift & Daily Audit | Servio',
+      description: 'Daily done-orders audit, cash drawer closeout reconciliation, and activity log.',
       noindex: true,
     },
   },

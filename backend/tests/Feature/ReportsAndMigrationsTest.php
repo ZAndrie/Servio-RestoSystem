@@ -181,6 +181,9 @@ class ReportsAndMigrationsTest extends TestCase
             'order_items',
             'payments',
             'order_status_logs',
+            'store_settings',
+            'promos',
+            'shift_closeouts',
         ];
 
         foreach ($tables as $table) {

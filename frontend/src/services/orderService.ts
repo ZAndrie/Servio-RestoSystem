@@ -310,19 +310,59 @@ export const orderService = {
     return normalizeOrder(res.data)
   },
 
-  // Edit an unpaid order's line items or discount when stepping back or adjusting at checkout
+  // Lookup a specific order by its printed Reference Number (e.g. "ORD-1001" or "1001")
+  async getOrderByReference(orderRef: string): Promise<Order> {
+    const clean = orderRef.trim()
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 120))
+      const normalized = clean.replace(/^#/, '').replace(/\s+/g, '').toUpperCase()
+      const targetRef = /^\d+$/.test(normalized)
+        ? `ORD-${normalized}`
+        : /^ORD\d+$/.test(normalized)
+          ? `ORD-${normalized.slice(3)}`
+          : normalized
+      const found = memoryOrders.find((o) => o.order_ref.toUpperCase() === targetRef)
+      if (!found) {
+        throw new Error(`No order found with reference number ${targetRef || clean}.`)
+      }
+      return JSON.parse(JSON.stringify(found))
+    }
+
+    const res = await api.get(`/orders/reference/${encodeURIComponent(clean)}`)
+    return normalizeOrder(res.data)
+  },
+
+  // Edit / override an unpaid order's line items, service type/table, or discount at checkout
   async updateUnpaidOrderItems(
     orderId: number,
     items: OrderItem[],
     discountType?: DiscountType,
     discountAmount?: number | null,
+    overrideOptions?: {
+      orderType?: OrderType
+      tableId?: number | null
+      customerName?: string | null
+      overrideReason?: string
+    },
   ): Promise<Order> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 180))
       const order = memoryOrders.find((o) => o.id === orderId)
       if (!order) throw new Error('Order not found')
       if (order.payment_status === 'paid') {
-        throw new Error('Paid orders cannot be edited. Use Extra Food instead.')
+        throw new Error('Paid orders cannot be edited. Cancel/refund or create a new order instead.')
+      }
+      if (overrideOptions?.orderType) {
+        order.order_type = overrideOptions.orderType
+      }
+      if (overrideOptions?.orderType === 'takeout') {
+        order.table_id = null
+        order.table_number = 'Takeout'
+      } else if (overrideOptions?.tableId !== undefined) {
+        order.table_id = overrideOptions.tableId
+      }
+      if (overrideOptions?.customerName !== undefined) {
+        order.customer_name = overrideOptions.customerName
       }
       order.items = JSON.parse(JSON.stringify(items))
       const rawSubtotal = order.items.reduce((sum, i) => sum + i.unit_price * i.quantity, 0)
@@ -353,6 +393,18 @@ export const orderService = {
       if (discountType === 'promo' && discountAmount != null) {
         body.discount_amount = discountAmount
       }
+    }
+    if (overrideOptions?.orderType) {
+      body.order_type = overrideOptions.orderType
+    }
+    if (overrideOptions?.tableId !== undefined) {
+      body.table_id = overrideOptions.tableId
+    }
+    if (overrideOptions?.customerName !== undefined) {
+      body.customer_name = overrideOptions.customerName
+    }
+    if (overrideOptions?.overrideReason) {
+      body.override_reason = overrideOptions.overrideReason
     }
 
     const res = await api.put(`/orders/${orderId}/items`, body)

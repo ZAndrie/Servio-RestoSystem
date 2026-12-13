@@ -5,15 +5,15 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
         <div>
           <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--color-ink)]">
-            Shift &amp; Audit
+            {{ authStore.isCashier ? 'Daily Audit & Shift Closeout' : 'Shift & Audit' }}
           </h1>
           <p class="text-sm text-[var(--color-muted)]">
-            Daily cash drawer reconciliation and manager activity log · Manila (UTC+8)
+            {{ authStore.isCashier ? 'Marked-as-done orders, cash drawer closeout, and daily activity log · Today (Manila UTC+8)' : 'Marked-as-done orders, cash drawer reconciliation, and activity log · Manila (UTC+8)' }}
           </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
-          <div v-if="activeTab === 'closeout'" class="flex items-center gap-1.5">
+          <div v-if="activeTab === 'closeout' && authStore.isAdmin" class="flex items-center gap-1.5">
             <label for="closeout-shift-date" class="text-xs font-medium text-[var(--color-muted)]">
               Shift date
             </label>
@@ -25,6 +25,12 @@
               @change="loadCloseoutData"
             />
           </div>
+          <span
+            v-else-if="authStore.isCashier"
+            class="px-2.5 py-1.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs font-semibold tabular-nums text-[var(--color-muted)]"
+          >
+            Today · {{ todayIso }}
+          </span>
           <BaseButton
             variant="outline"
             size="sm"
@@ -37,12 +43,30 @@
         </div>
       </div>
 
-      <nav aria-label="Operations audit sections" class="-mb-px flex items-center gap-6" role="tablist">
+      <nav aria-label="Operations audit sections" class="-mb-px flex items-center gap-6 overflow-x-auto" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === 'done'"
+          class="py-2.5 text-sm font-semibold border-b-2 transition-ui cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
+          :class="
+            activeTab === 'done'
+              ? 'border-[var(--color-accent)] text-[var(--color-ink)]'
+              : 'border-transparent text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+          "
+          @click="switchToDoneTab"
+        >
+          <span>Done Orders (Audit)</span>
+          <span class="text-xs tabular-nums px-1.5 py-0.5 rounded bg-[var(--color-surface-alt)] text-[var(--color-muted)]">
+            {{ auditReport?.summary.completed_orders_count ?? 0 }}
+          </span>
+        </button>
+
         <button
           type="button"
           role="tab"
           :aria-selected="activeTab === 'closeout'"
-          class="py-2.5 text-sm font-semibold border-b-2 transition-ui cursor-pointer inline-flex items-center gap-2"
+          class="py-2.5 text-sm font-semibold border-b-2 transition-ui cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
           :class="
             activeTab === 'closeout'
               ? 'border-[var(--color-accent)] text-[var(--color-ink)]'
@@ -60,7 +84,7 @@
           type="button"
           role="tab"
           :aria-selected="activeTab === 'audit'"
-          class="py-2.5 text-sm font-semibold border-b-2 transition-ui cursor-pointer inline-flex items-center gap-2"
+          class="py-2.5 text-sm font-semibold border-b-2 transition-ui cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
           :class="
             activeTab === 'audit'
               ? 'border-[var(--color-accent)] text-[var(--color-ink)]'
@@ -73,8 +97,110 @@
       </nav>
     </header>
 
+    <!-- TAB 0: MARKED-AS-DONE ORDERS (FOR CASHIER & ADMIN AUDITING) -->
+    <section v-if="activeTab === 'done'" aria-label="Marked as done orders audit" class="space-y-4">
+      <div v-if="authStore.isAdmin" class="flex flex-wrap items-center justify-end gap-2">
+        <label for="done-start" class="text-xs font-medium text-[var(--color-muted)]">From</label>
+        <input
+          id="done-start"
+          v-model="auditStartDate"
+          type="date"
+          class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm tabular-nums text-[var(--color-ink)]"
+          @change="loadAuditData"
+        />
+        <label for="done-end" class="text-xs font-medium text-[var(--color-muted)]">To</label>
+        <input
+          id="done-end"
+          v-model="auditEndDate"
+          type="date"
+          class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm tabular-nums text-[var(--color-ink)]"
+          @change="loadAuditData"
+        />
+      </div>
+
+      <div class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden">
+        <div class="grid grid-cols-2 divide-x divide-[var(--color-line)] border-b border-[var(--color-line)] bg-[var(--color-bg)]/50">
+          <div class="px-4 py-3">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+              Marked as Done Orders
+            </p>
+            <p class="text-lg font-bold tabular-nums text-[var(--color-ink)]">
+              {{ auditReport?.summary.completed_orders_count ?? 0 }}
+            </p>
+          </div>
+          <div class="px-4 py-3">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+              Audited Total Value
+            </p>
+            <p class="text-lg font-bold tabular-nums text-[var(--color-accent)]">
+              {{ formatCurrency(auditReport?.summary.completed_orders_total ?? 0) }}
+            </p>
+          </div>
+        </div>
+
+        <div v-if="(auditReport?.completed_orders?.length ?? 0) === 0" class="px-6 py-10 text-center space-y-1">
+          <p class="text-sm font-semibold text-[var(--color-ink)]">No orders marked as done yet</p>
+          <p class="text-xs text-[var(--color-muted)]">
+            Once kitchen orders are cooked, served, and marked as done, they appear here for Cashier and Admin auditing.
+          </p>
+        </div>
+
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead>
+              <tr class="border-b border-[var(--color-line)] text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                <th class="py-2.5 px-4">Reference No.</th>
+                <th class="py-2.5 px-3">Table / Guest</th>
+                <th class="py-2.5 px-3 text-right">Items</th>
+                <th class="py-2.5 px-3">Payment</th>
+                <th class="py-2.5 px-3 text-right">Total</th>
+                <th class="py-2.5 px-3">Marked Done By</th>
+                <th class="py-2.5 px-4">Completed At</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--color-line)]">
+              <tr
+                v-for="done in auditReport?.completed_orders"
+                :key="`done-${done.id}`"
+                class="hover:bg-[var(--color-bg)]/40 transition-ui"
+              >
+                <td class="py-2.5 px-4 font-mono font-bold text-[var(--color-ink)] whitespace-nowrap">
+                  {{ done.order_ref }}
+                </td>
+                <td class="py-2.5 px-3 text-[var(--color-ink)] whitespace-nowrap">
+                  <span class="font-medium">{{ done.table_label }}</span>
+                  <span
+                    v-if="done.order_type === 'takeout'"
+                    class="ml-1.5 px-1.5 py-0.5 rounded bg-[var(--color-accent-subtle)] text-[var(--color-accent)] text-[11px] font-semibold"
+                  >
+                    Takeout
+                  </span>
+                </td>
+                <td class="py-2.5 px-3 text-right tabular-nums text-[var(--color-muted)]">
+                  {{ done.item_count }}
+                </td>
+                <td class="py-2.5 px-3 uppercase text-xs font-semibold text-[var(--color-muted)] whitespace-nowrap">
+                  {{ done.payment_method || 'Paid' }}
+                </td>
+                <td class="py-2.5 px-3 text-right tabular-nums font-semibold text-[var(--color-ink)] whitespace-nowrap">
+                  {{ formatCurrency(done.total) }}
+                </td>
+                <td class="py-2.5 px-3 whitespace-nowrap">
+                  <span class="font-medium text-[var(--color-ink)]">{{ done.completed_by_name }}</span>
+                  <span class="text-xs capitalize text-[var(--color-muted)] ml-1">({{ done.completed_by_role }})</span>
+                </td>
+                <td class="py-2.5 px-4 tabular-nums text-[var(--color-muted)] whitespace-nowrap">
+                  {{ done.completed_at ? formatDateTimePH(done.completed_at) : '—' }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- TAB 1: CASH DRAWER CLOSEOUT -->
-    <section v-if="activeTab === 'closeout'" aria-label="Cash drawer closeout" class="space-y-4">
+    <section v-else-if="activeTab === 'closeout'" aria-label="Cash drawer closeout" class="space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <!-- Left: Hairline Tender Strip + Ledger Breakdown -->
         <div class="lg:col-span-7 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden flex flex-col">
@@ -333,7 +459,7 @@
           </button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2">
+        <div v-if="authStore.isAdmin" class="flex flex-wrap items-center gap-2">
           <label for="audit-start" class="text-xs font-medium text-[var(--color-muted)]">From</label>
           <input
             id="audit-start"
@@ -446,6 +572,7 @@ import { ref, computed, onMounted } from 'vue'
 import { extractApiErrorMessage } from '@/services/api'
 import { reportService } from '@/services/reportService'
 import { createShiftCloseout, getShiftCloseouts } from '@/services/shiftService'
+import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import type { AuditReport, ShiftCloseout, ShiftCloseoutSummary } from '@/types'
 import { formatCurrency, formatDateTimePH, getManilaDateISO } from '@/utils/format'
@@ -453,6 +580,7 @@ import BaseButton from '@/components/base/BaseButton.vue'
 
 type AuditFilterType = 'all' | 'refunds' | 'cancellations' | 'force_clears'
 
+const authStore = useAuthStore()
 const toastStore = useToastStore()
 const todayIso = getManilaDateISO()
 const sevenDaysAgoIso = (() => {
@@ -461,7 +589,7 @@ const sevenDaysAgoIso = (() => {
   return getManilaDateISO(d)
 })()
 
-const activeTab = ref<'closeout' | 'audit'>('closeout')
+const activeTab = ref<'done' | 'closeout' | 'audit'>('done')
 
 const shiftDate = ref(todayIso)
 const isLoadingCloseout = ref(false)
@@ -506,7 +634,7 @@ const varianceTextClass = computed(() => {
   return cashVariance.value > 0 ? 'text-[var(--color-ink)]' : 'text-[var(--color-berry-ink)]'
 })
 
-const auditStartDate = ref(sevenDaysAgoIso)
+const auditStartDate = ref(authStore.isCashier ? todayIso : sevenDaysAgoIso)
 const auditEndDate = ref(todayIso)
 const auditType = ref<AuditFilterType>('all')
 const isLoadingAudit = ref(false)
@@ -562,6 +690,13 @@ const loadAuditData = async () => {
   }
 }
 
+const switchToDoneTab = () => {
+  activeTab.value = 'done'
+  if (!auditReport.value) {
+    void loadAuditData()
+  }
+}
+
 const switchToAuditTab = () => {
   activeTab.value = 'audit'
   if (!auditReport.value) {
@@ -570,6 +705,6 @@ const switchToAuditTab = () => {
 }
 
 onMounted(() => {
-  void loadCloseoutData()
+  void Promise.all([loadCloseoutData(), loadAuditData()])
 })
 </script>

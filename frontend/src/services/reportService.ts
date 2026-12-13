@@ -349,8 +349,11 @@ export const reportService = {
           refund_amount: 0,
           cancellation_count: 0,
           force_clear_count: 0,
+          completed_orders_count: 0,
+          completed_orders_total: 0,
         },
         events: [],
+        completed_orders: [],
       }
     }
 

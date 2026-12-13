@@ -158,7 +158,7 @@
                   custom-class="w-full"
                   @click="ordersStore.updateStatus(order.id, 'ready')"
                 >
-                  Mark ready for pickup
+                  Ready to Serve
                 </BaseButton>
               </template>
             </OrderCard>
@@ -169,11 +169,11 @@
       <!-- Quiet Ready Shelf at bottom for pass verification -->
       <section
         v-if="ordersStore.kdsReadyOrders.length > 0"
-        aria-label="Waiting at pickup pass"
+        aria-label="Ready to serve"
         class="pt-4 border-t border-[var(--color-kds-line)] space-y-3"
       >
         <h2 class="label-tracked text-[var(--color-kds-leaf)]">
-          Ready at the counter · waiting for waiter
+          Ready to serve · waiting for Hostess / Counter
         </h2>
         <div class="flex flex-wrap gap-3">
           <div
@@ -181,6 +181,9 @@
             :key="order.id"
             class="px-4 py-3 rounded-[var(--radius-card)] bg-[var(--color-kds-surface)] border border-[var(--color-kds-leaf)]/50 flex items-center gap-3"
           >
+            <span class="font-mono text-sm font-bold px-2 py-0.5 rounded-[6px] bg-[var(--color-kds-leaf)]/15 text-[var(--color-kds-leaf)]">
+              {{ order.order_ref }}
+            </span>
             <span class="font-display text-lg font-bold text-[var(--color-kds-leaf)] tabular-nums">
               {{ formatOrderTarget(order) }}
             </span>
