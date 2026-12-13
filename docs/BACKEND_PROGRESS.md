@@ -11,13 +11,13 @@
 
 | Category | Progress | Status | Notes |
 | :--- | :---: | :---: | :--- |
-| **Core & Extended REST API** | **100%** | Complete | 54 endpoints covering Auth, Setup, Users, Categories, Menu/Stock, Tables, Orders/Reference Lookup/Overrides/KDS, Split Pay/Refunds, Promos, Store Settings, Shift Closeouts, Sales/Insights/Audit Reports, Dashboard & Health |
+| **Core & Extended REST API** | **100%** | Complete | 56 endpoints covering Auth/Sessions, Setup, Users, Categories, Menu/Stock, Tables, Orders/Reference Lookup/Overrides/KDS, Split Pay/Refunds, Promos, Store Settings, Shift Closeouts, Sales/Insights/Audit Reports, Dashboard & Health |
 | **Database Schema & Migrations** | **100%** | Complete | 11 domain tables + Sanctum tokens across 20 migrations with FKs, operational composite indexes & MariaDB 10.4 / MySQL 8 / SQLite compatibility |
 | **Security, Auth & Role Hierarchy** | **100%** | Complete | Email auth, no public self-registration, locked `/setup/admin`, env-driven `SystemAdminSeeder`, System Admin (`is_owner`) vs. Admin (Manager) + Hostess/Cashier/Kitchen RBAC, login throttling, token TTL, `KitchenOrderResource` privacy |
 | **Pay-First Invariants & Concurrency** | **100%** | Complete | Server-side integer-cent pricing & snapshots, `tables → orders → menu_items (id ASC)` lock hierarchy, `pay()` availability re-check, cumulative `add-items` stock check, `Idempotency-Key` on orders & shift closeouts |
 | **Commercial POS & Admin Suite** | **100%** | Complete | Takeout orders, dynamic Store Settings (VAT/service charge/TIN), preset Promos, Daily Stock auto-86 & restore, Split Payments/Refunds, Shift Closeouts (Z-reading), 24h Peak Insights, `paid_at`-anchored KDS speed & `cancelled_at`-anchored Audit Log |
 | **Offline LAN Wi-Fi Cutover Readiness** | **100%** | Complete | RFC-1918 LAN CORS (`CORS_ALLOW_LAN=true`), dynamic LAN photo URLs, public `/api/health` DB check, `<placeholder>` `.env.example` templates |
-| **Automated Test Suite** | **100%** | Complete | **45 / 45 tests passing (768 assertions)** across 8 suites, including full `migrate:reset` + `migrate` round-trip |
+| **Automated Test Suite** | **100%** | Complete | **47 / 47 tests passing (823 assertions)** across 8 suites, including full `migrate:reset` + `migrate` round-trip & security hardening tests |
 | **Local Live Cutover** | **Ready** | Active | Running live against local MySQL 8 (`servio-db`) + Vue SPA (`VITE_USE_MOCK=false`) |
 
 > **Overall Backend Implementation Status: 100% Complete (Production-Hardened)** — All Rev 2.0 specification requirements, Admin Suite extensions, access-governance rules, and deep concurrency/financial bug fixes are implemented and verified by 44 automated tests.
@@ -52,8 +52,14 @@
 
 ---
 
-## 4. Operational Checklist (Local & LAN Deployment)
+## 4. Operational Checklist & Frontend Alignment Notes
 
+### Local & LAN Deployment
 - [ ] Run `php artisan migrate` inside `backend/` on your local MySQL server to apply `2026_12_13_000002_add_operational_query_indexes.php`.
 - [ ] Start backend for Wi-Fi tablets (`php artisan serve --host=0.0.0.0 --port=8000`) and verify `GET http://<LAN-IP>:8000/api/health`.
 - [ ] For production / restaurant LAN deployment: keep `APP_DEBUG=false`, set `CORS_ALLOW_LAN=true` only on trusted private Wi-Fi, and keep `SYSTEM_ADMIN_*` credentials exclusively inside the untracked `backend/.env` file.
+
+### Frontend Follow-Up Notes (Not Touched in Backend-Only Phase 6)
+- [ ] Sync password input `minlength="8"` and letters+numbers client-side hints/validation in `frontend/src/views/LoginView.vue`, `frontend/src/views/SetupView.vue`, and `frontend/src/views/UsersView.vue` to match the backend `Password::min(8)->letters()->numbers()` + no-reuse rule.
+- [ ] Optionally add a **"Sign out all devices"** / active sessions UI wired to `GET /api/sessions` and `POST /api/logout-all`.
+- [ ] Optionally display/handle `expires_at` returned by `/api/login` and `/api/setup/admin` and surface `429 Too Many Requests` rate-limit messages cleanly.

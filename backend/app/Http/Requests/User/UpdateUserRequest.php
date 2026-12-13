@@ -5,6 +5,7 @@ namespace App\Http\Requests\User;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UpdateUserRequest extends FormRequest
 {
@@ -40,7 +41,7 @@ class UpdateUserRequest extends FormRequest
                 'max:120',
                 Rule::unique('users', 'email')->ignore($targetUser?->id),
             ],
-            'password' => ['sometimes', 'nullable', 'string', 'min:6', 'max:255'],
+            'password' => ['sometimes', 'nullable', 'string', 'max:255', Password::min(8)->letters()->numbers()],
             'role' => ['sometimes', 'required', Rule::in(User::ROLES)],
         ];
     }

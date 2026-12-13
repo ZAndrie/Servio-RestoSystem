@@ -23,7 +23,7 @@ class UpdateMenuItemRequest extends FormRequest
         $menuItem = $this->route('menuItem');
 
         $imageRules = $this->hasFile('image')
-            ? ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120']
+            ? ['file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120', 'dimensions:max_width=4096,max_height=4096']
             : ['sometimes', 'nullable', 'string', 'max:255', $this->safeImageStringRule($menuItem)];
 
         return [

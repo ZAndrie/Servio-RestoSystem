@@ -2,7 +2,7 @@
 
 **Document Scope:** Complete technical reference for the Servio Laravel 12 REST API (`backend/`), aligned with the *Servio Project Analysis & Technical Specification Report (Rev 2.0)* and extended commercial Admin Suite operations.  
 **Date:** December 13, 2026  
-**Verification Baseline:** **45 / 45 PHPUnit tests passing (768 assertions)** across 8 test suites; all 20 migrations verified for clean `migrate:reset` and `migrate` round-trip.
+**Verification Baseline:** **47 / 47 PHPUnit tests passing (823 assertions)** across 8 test suites; all 20 migrations verified for clean `migrate:reset` and `migrate` round-trip.
 
 ---
 
@@ -211,19 +211,21 @@ erDiagram
 | **Cashier** | `role = 'cashier'` | Input Reference Number (`GET /orders/reference/{orderRef}`) to pull up orders for payment, settle single/split payments, override unpaid orders (`PUT /orders/{id}/items`), cancel orders, create new orders (`POST /orders`), mark served orders Done, and perform **daily audit & shift closeouts** (`GET /reports/audit` including Done Orders, `GET/POST /shift-closeouts` scoped to today). |
 | **Kitchen** | `role = 'kitchen'` | Read-only scoped KDS feed (`payment_status = 'paid'` & `pending|preparing|ready` via `KitchenOrderResource` with financials/PII stripped), advancing `pending → preparing → ready`, reading menu/categories & order logs. |
 
-### Security Middleware Stack (`routes/api.php`)
-1. `throttle:login` (`10/min`), `throttle:setup` (`5/min`), `throttle:60,1` on public read endpoints (`/health`, `/setup/status`, `/settings`).
-2. `auth:sanctum` with `SANCTUM_EXPIRATION` token TTL (`720` min default in config).
-3. `active` (`EnsureUserIsActive`) — immediately rejects deactivated staff even with an existing token.
-4. `password.changed` (`EnsurePasswordChanged`) — forces temporary-password users to hit `/api/change-password` before accessing any operational route.
-5. `role:...` (`RoleMiddleware`) — route-level role allowlisting.
+### Security Middleware Stack (`routes/api.php` & `bootstrap/app.php`)
+1. `SecurityHeaders` (global on `api` stack) — `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `Cache-Control: no-store, private` on authenticated/auth endpoints, removes `X-Powered-By`.
+2. Multi-layer Rate Limiters — `login` (`5/min` per `email|ip` + `20/min` per IP), `setup` (`5/min` per IP), `password-change` (`5/min` per user/IP), `sensitive-write` (`30/min` per user/IP), `api` (`180/min` per user/IP), `60/min` on public reads.
+3. `auth:sanctum` with role-scoped token abilities (`role:<role>`, `owner`), explicit `expires_at` (`SANCTUM_EXPIRATION`, default `720` min), auto-pruning of expired tokens, `GET /api/sessions`, and `POST /api/logout-all`.
+4. `active` (`EnsureUserIsActive`) — immediately rejects deactivated staff and purges all lingering tokens.
+5. `password.changed` (`EnsurePasswordChanged`) — forces temporary-password users to set a new password (`min:8`, letters + numbers, no reuse) before accessing operational routes.
+6. `role:...` (`RoleMiddleware`) — route-level role allowlisting + structured `security` channel audit logging (`storage/logs/security-*.log`) on auth, RBAC denials, and user mutations.
+7. Safe API error handling — `redirectGuestsTo(fn () => null)` prevents `Route [login] not defined` `500`s when `Accept: */*`, and `ModelNotFoundException` maps to generic `404 Resource not found.` without leaking Eloquent model classes.
 
 ---
 
-## 4. API Surface Summary (54 Routes)
+## 4. API Surface Summary (56 Routes)
 
 - **Public (5):** `GET /health`, `GET /setup/status`, `POST /setup/admin`, `GET /settings`, `POST /login`
-- **Auth Session (3):** `POST /logout`, `GET /me`, `POST /change-password`
+- **Auth & Session Management (5):** `POST /logout`, `POST /logout-all`, `GET /sessions`, `GET /me`, `POST /change-password`
 - **Users (7 — Admin; Owner rules in controller):** `GET/POST /users`, `GET/PUT/DELETE /users/{user}`, `PATCH /users/{user}/toggle-active`, `POST /users/{user}/reset-password`
 - **Categories (5):** `GET /categories`, `GET /categories/{category}`, `POST/PUT/DELETE /categories` (Admin)
 - **Menu Items & Daily Stock (7):** `GET /menu-items`, `GET /menu-items/{menuItem}`, `POST/PUT/DELETE /menu-items`, `PATCH /menu-items/{menuItem}/availability`, `PATCH /menu-items/{menuItem}/stock` (Admin)
@@ -242,7 +244,8 @@ erDiagram
 | **Phase 3A** | `payments` split-pay & refund ledger, `order_status_logs` KDS audit trail, Takeout orders (`table_id` nullable), BIR Senior/PWD & promo discount engine, MariaDB 10.4 circular-FK safe migration. |
 | **Phase 3B** | `KitchenOrderResource`, Admin-only `/api/dashboard`, multi-day `Asia/Manila` `/api/reports/sales` + `daily_breakdown`, RFC-1918 LAN CORS (`CORS_ALLOW_LAN`), `/api/health`, `Idempotency-Key` on `POST /orders`, persisted `orders.change_amount`. |
 | **Phase 4 (Admin Suite & Access Governance)** | Email auth + 4-role matrix (`hostess`, `cashier`, `kitchen`, `admin`), `store_settings`, `promos`, `shift_closeouts`, `menu_items.daily_stock` + auto-86, Table CRUD, `ReportInsightsService`, removal of public `/api/register`, `users.is_owner` + `created_by` System Admin hierarchy, env-driven `SystemAdminSeeder` + `servio:ensure-system-admin`, sanitized `<placeholder>` `.env.example` templates. |
-| **Phase 5 (Deep Backend Bug Fixes)** | Sorted batch `menu_items` locking in `OrderController::cancel()` (eliminates deadlock risk), `is_available` re-check inside `OrderController::pay()`, cumulative `daily_stock` validation in `addItems()`, zero-stock guard in `MenuItemController::updateAvailability()`, strict `start_date`/`end_date` calendar validation + escaped `LIKE` wildcards in `OrderController::index()`, integer-cent math + `Idempotency-Key` + strict date validation in `ShiftCloseoutController`, `cancelled_at`-anchored cancellations + `paid_at`-anchored kitchen speed metrics + `is_owner` + integer cents in `ReportInsightsService`, BIR `subtotal_total`/`service_charge_total`/`vat_total` in `ReportController`, locked `TableController::destroy()`, operational indexes on `orders.created_at`, `shift_closeouts`, and `promos.is_active`. |
+| **Phase 5 (Deep Backend Bug Fixes)** | Sorted `menu_items` locking in `cancel()`, `pay()` availability check, cumulative `add-items` stock check, zero-stock guards in `MenuItemController`, ANSI `ESCAPE '!'` MySQL 8 search fix, Kitchen `/logs` Pay-First & privacy guard, completion-log anchored Done Orders + exact override matching in `ReportInsightsService`, `409 Conflict` idempotency lock timeouts, operational query indexes. |
+| **Phase 6 (Authentication & Security Hardening)** | `SecurityHeaders` middleware, safe `401` guest handling & generic `404` model responses, timing-safe dummy bcrypt login + `max:255` cap, `min:8` + letters/numbers + no-reuse password policy, role-scoped Sanctum tokens with explicit `expires_at` + auto-pruning, `GET /api/sessions` & `POST /api/logout-all`, lingering token purge in `EnsureUserIsActive`, multi-layer rate limiters (`login` 5/20, `setup` 5, `password-change` 5, `sensitive-write` 30, `api` 180), dedicated rotating `security` audit log channel, explicit CORS allowlists, upload max dimensions (`4096×4096`). |
 
 ---
 
@@ -258,3 +261,21 @@ erDiagram
 | `ReportsAndMigrationsTest` | 4 | Daily report & dashboard accuracy, idempotent table/menu seeders with 0 default users, full `migrate:reset` + `migrate` round-trip across all 11 domain tables, constant-query `GET /tables` |
 | `TakeoutDiscountsPaymentsAndLogsTest` | 2 | Takeout orders + BIR Senior/PWD/promo discounts, split payments + partial/full Admin refunds + automatic cancellation refunds |
 | `ExampleTest` (Feature + Unit) | 2 | Application smoke check & unit baseline |
+
+---
+
+## 7. Frontend Alignment Notes (For Future Frontend Updates)
+
+To keep backend changes isolated from `frontend/`, the following frontend UI updates are noted for the frontend developer when syncing with Phase 6 Authentication & Security Hardening:
+
+1. **Password Policy UI Sync (`min:8` + Letters & Numbers + No Reuse):**
+   - Update `minlength="6"` → `minlength="8"`, placeholder text (`"At least 8 characters (letters & numbers)"`), and client-side validation checks (`length >= 8`, `/[a-zA-Z]/`, `/\d/`) in:
+     - `frontend/src/views/LoginView.vue` (forced password change modal)
+     - `frontend/src/views/SetupView.vue` (first-run System Admin setup form)
+     - `frontend/src/views/UsersView.vue` (Create Staff / Admin & Reset Temporary Password dialogs)
+   - Note: The backend already enforces this authoritatively and returns clear `422` validation messages if a weaker or reused password is submitted.
+2. **Multi-Device Session Management (Optional UI Enhancement):**
+   - Wire `GET /api/sessions` (list active sessions with `abilities`, `last_used_at`, `expires_at`, `is_current`) and `POST /api/logout-all` (**"Sign out all devices"**) into staff/admin account controls.
+3. **Token Expiry & Rate-Limit Feedback:**
+   - `POST /api/login` and `POST /api/setup/admin` now return `expires_at` (ISO-8601).
+   - Rate-limited responses (`429 Too Many Requests`) return a user-friendly `message` field that existing toast/error handlers can display directly.

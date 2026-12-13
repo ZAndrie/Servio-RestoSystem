@@ -641,4 +641,127 @@ class AdminSuiteOperationsTest extends TestCase
             ->assertJsonPath('summary.vat_total', '53.57')
             ->assertJsonPath('summary.total_sales', '550.00');
     }
+
+    public function test_kitchen_logs_privacy_zero_stock_update_guard_cancelled_refund_guard_and_exact_audit_matching(): void
+    {
+        $admin = $this->createVerifiedUser(User::ROLE_ADMIN, 'admin@hardening.test');
+        $cashier = $this->createVerifiedUser(User::ROLE_CASHIER, 'cashier@hardening.test');
+        $kitchen = $this->createVerifiedUser(User::ROLE_KITCHEN, 'kitchen@hardening.test');
+
+        $category = Category::query()->create(['name' => 'Specials', 'slug' => 'specials-hardening']);
+        $dish = MenuItem::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Bicol Express',
+            'price' => '280.00',
+            'is_available' => true,
+            'daily_stock' => 5,
+        ]);
+        $zeroStockDish = MenuItem::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Sold Out Dish',
+            'price' => '150.00',
+            'is_available' => false,
+            'daily_stock' => 0,
+        ]);
+
+        // 1. PUT /api/menu-items/{id} cannot set is_available=true when existing daily_stock is 0
+        Sanctum::actingAs($admin);
+        $this->putJson("/api/menu-items/{$zeroStockDish->id}", [
+            'is_available' => true,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['is_available']);
+
+        // 2. Unpaid order logs blocked for Kitchen; paid order logs strip email & refund entries
+        Sanctum::actingAs($cashier);
+        $orderId = $this->postJson('/api/orders', [
+            'order_type' => Order::TYPE_TAKEOUT,
+            'customer_name' => 'Privacy Test',
+            'items' => [['menu_item_id' => $dish->id, 'quantity' => 1]],
+        ])->assertCreated()->json('id');
+
+        Sanctum::actingAs($kitchen);
+        $this->getJson("/api/orders/{$orderId}/logs")->assertForbidden();
+
+        // Cashier overrides unpaid order (must appear in audit force_clears/overrides!) then settles
+        Sanctum::actingAs($cashier);
+        $this->putJson("/api/orders/{$orderId}/items", [
+            'override_reason' => 'Guest wanted 2 orders',
+            'items' => [['menu_item_id' => $dish->id, 'quantity' => 2]],
+        ])->assertOk();
+
+        $this->postJson("/api/orders/{$orderId}/pay", [
+            'payment_method' => Order::PAYMENT_CASH,
+            'amount_paid' => 600,
+        ])->assertOk();
+
+        // Admin issues refund whose reason contains the word "force" (must NOT double-count as force_clear!)
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/orders/{$orderId}/refund", [
+            'payment_method' => Order::PAYMENT_CASH,
+            'amount' => 50,
+            'reason' => 'Guest was forced to wait long',
+        ])->assertCreated();
+
+        Sanctum::actingAs($kitchen);
+        $kitchenLogs = $this->getJson("/api/orders/{$orderId}/logs")
+            ->assertOk()
+            ->json('logs');
+        $this->assertNotEmpty($kitchenLogs);
+        foreach ($kitchenLogs as $log) {
+            $this->assertStringNotContainsString('Refund issued', (string) ($log['notes'] ?? ''));
+            if (is_array($log['changed_by'] ?? null)) {
+                $this->assertArrayNotHasKey('email', $log['changed_by']);
+            }
+        }
+
+        // 3. Refund on a cancelled order (even legacy with no payment rows) is rejected with 422
+        $legacyCancelled = Order::query()->create([
+            'order_ref' => 'ORD-LEGACY-CANCEL',
+            'order_type' => Order::TYPE_TAKEOUT,
+            'user_id' => $cashier->id,
+            'status' => Order::STATUS_CANCELLED,
+            'payment_status' => Order::PAYMENT_PAID,
+            'subtotal' => '280.00',
+            'total' => '280.00',
+            'paid_at' => now(),
+            'cancelled_at' => now(),
+        ]);
+
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/orders/{$legacyCancelled->id}/refund", [
+            'payment_method' => Order::PAYMENT_CASH,
+            'amount' => 50,
+            'reason' => 'Duplicate refund attempt',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['order']);
+
+        // 4. Yesterday Done order touched today must NOT inflate today's completed_orders audit
+        $yesterdayDone = Order::query()->create([
+            'order_ref' => 'ORD-YESTERDAY-DONE',
+            'order_type' => Order::TYPE_TAKEOUT,
+            'user_id' => $cashier->id,
+            'status' => Order::STATUS_PAID,
+            'payment_status' => Order::PAYMENT_PAID,
+            'subtotal' => '500.00',
+            'total' => '500.00',
+            'paid_at' => Carbon::now('Asia/Manila')->subDay(),
+        ]);
+        $yesterdayDone->recordStatusLog(
+            Order::STATUS_SERVED,
+            Order::STATUS_PAID,
+            $cashier->id,
+            'Table cleared after dining',
+            Carbon::now('Asia/Manila')->subDay()
+        );
+        // Touch updated_at today
+        $yesterdayDone->touch();
+
+        $today = Carbon::now('Asia/Manila')->toDateString();
+        $this->getJson("/api/reports/audit?start_date={$today}&end_date={$today}&type=all")
+            ->assertOk()
+            ->assertJsonPath('summary.refund_count', 1)
+            ->assertJsonPath('summary.force_clear_count', 1) // Only the real Cashier override, NOT the "forced to wait" refund!
+            ->assertJsonPath('summary.completed_orders_count', 0);
+
+        // 5. Literal ! and % search characters work cleanly with ANSI ESCAPE '!'
+        $this->getJson('/api/orders?search=!')->assertOk()->assertJsonCount(0);
+    }
 }

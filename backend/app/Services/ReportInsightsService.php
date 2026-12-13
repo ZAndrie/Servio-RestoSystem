@@ -345,13 +345,12 @@ class ReportInsightsService
             }
         }
 
-        // 3. Manager Table Overrides / Force Clears (exclude normal "Table cleared after dining")
+        // 3. Manager Table Overrides / Force Clears & Cashier Order Overrides (exact prefixes prevent false-matches)
         $overrides = OrderStatusLog::query()
             ->whereBetween('changed_at', [$start, $end])
             ->where(function ($query): void {
-                $query->where('notes', 'like', '%force%')
-                    ->orWhere('notes', 'like', '%Force%')
-                    ->orWhere('notes', 'like', '%override%');
+                $query->where('notes', 'Table force-cleared')
+                    ->orWhere('notes', 'like', 'Order overridden by %');
             })
             ->with([
                 'order:id,order_ref,customer_name,table_id,total',
@@ -384,13 +383,19 @@ class ReportInsightsService
             }
         }
 
-        // 4. Marked-as-Done Orders (completed from Kitchen -> Served -> Done) for Cashier & Admin auditing
+        // 4. Marked-as-Done Orders anchored on completion log changed_at (with paid_at fallback for legacy rows)
         $doneOrders = Order::query()
             ->where('status', Order::STATUS_PAID)
             ->where('payment_status', Order::PAYMENT_PAID)
             ->where(function ($query) use ($start, $end): void {
-                $query->whereBetween('paid_at', [$start, $end])
-                    ->orWhereBetween('updated_at', [$start, $end]);
+                $query->whereHas('statusLogs', function ($logQuery) use ($start, $end): void {
+                    $logQuery->where('to_status', Order::STATUS_PAID)
+                        ->whereBetween('changed_at', [$start, $end]);
+                })->orWhere(function ($legacyQuery) use ($start, $end): void {
+                    $legacyQuery->whereDoesntHave('statusLogs', function ($logQuery): void {
+                        $logQuery->where('to_status', Order::STATUS_PAID);
+                    })->whereBetween('paid_at', [$start, $end]);
+                });
             })
             ->with([
                 'table:id,table_number',

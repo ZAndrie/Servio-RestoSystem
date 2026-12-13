@@ -21,24 +21,26 @@ Route::post('/setup/admin', [SetupController::class, 'createAdmin'])->middleware
 Route::get('/settings', [StoreSettingController::class, 'show'])->middleware('throttle:60,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
-// Protected API endpoints (Sanctum token + active staff account required)
-Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
-    // Auth endpoints remain reachable even when must_change_password is true
+// Protected API endpoints (Sanctum token + active staff account + general API rate ceiling)
+Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function (): void {
+    // Auth & session endpoints remain reachable even when must_change_password is true
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/logout-all', [AuthController::class, 'logoutAll'])->middleware('throttle:sensitive-write');
+    Route::get('/sessions', [AuthController::class, 'sessions']);
     Route::get('/me', [AuthController::class, 'me']);
-    Route::post('/change-password', [AuthController::class, 'changePassword']);
+    Route::post('/change-password', [AuthController::class, 'changePassword'])->middleware('throttle:password-change');
 
     // Operational API endpoints require temporary passwords to be changed first
     Route::middleware('password.changed')->group(function (): void {
         // Staff & Users (Admin only; System Admin / Owner restrictions enforced in controller)
         Route::middleware('role:admin')->group(function (): void {
             Route::get('/users', [UserController::class, 'index']);
-            Route::post('/users', [UserController::class, 'store']);
+            Route::post('/users', [UserController::class, 'store'])->middleware('throttle:sensitive-write');
             Route::get('/users/{user}', [UserController::class, 'show']);
-            Route::put('/users/{user}', [UserController::class, 'update']);
-            Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive']);
-            Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword']);
-            Route::delete('/users/{user}', [UserController::class, 'destroy']);
+            Route::put('/users/{user}', [UserController::class, 'update'])->middleware('throttle:sensitive-write');
+            Route::patch('/users/{user}/toggle-active', [UserController::class, 'toggleActive'])->middleware('throttle:sensitive-write');
+            Route::post('/users/{user}/reset-password', [UserController::class, 'resetPassword'])->middleware('throttle:sensitive-write');
+            Route::delete('/users/{user}', [UserController::class, 'destroy'])->middleware('throttle:sensitive-write');
         });
 
         // Categories (GET: all authenticated roles; write: Admin only)
@@ -96,7 +98,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
         Route::get('/orders/{order}/payments', [OrderController::class, 'payments'])
             ->middleware('role:cashier,admin');
         Route::post('/orders/{order}/refund', [OrderController::class, 'refund'])
-            ->middleware('role:admin');
+            ->middleware(['role:admin', 'throttle:sensitive-write']);
         Route::get('/orders/{order}/logs', [OrderController::class, 'logs'])
             ->middleware('role:hostess,cashier,kitchen,admin');
 
@@ -114,7 +116,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function (): void {
 
         // Store settings (Admin only) & shift closeouts (Cashier daily audit + Admin)
         Route::put('/settings', [StoreSettingController::class, 'update'])
-            ->middleware('role:admin');
+            ->middleware(['role:admin', 'throttle:sensitive-write']);
         Route::get('/shift-closeouts', [ShiftCloseoutController::class, 'index'])
             ->middleware('role:cashier,admin');
         Route::post('/shift-closeouts', [ShiftCloseoutController::class, 'store'])

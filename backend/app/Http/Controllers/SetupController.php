@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\SetupAdminRequest;
 use App\Models\User;
+use App\Support\SecurityLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -27,10 +28,14 @@ class SetupController extends Controller
     {
         $data = $request->validated();
 
-        return Cache::lock('servio_initial_admin_setup', 10)->block(5, function () use ($data): JsonResponse {
-            return DB::transaction(function () use ($data): JsonResponse {
+        return Cache::lock('servio_initial_admin_setup', 10)->block(5, function () use ($request, $data): JsonResponse {
+            return DB::transaction(function () use ($request, $data): JsonResponse {
                 // Re-verify inside the lock + transaction so concurrent requests cannot race a second initial admin.
                 if ($this->hasAdminAccount()) {
+                    SecurityLogger::record('auth.setup.blocked', $request, [
+                        'email' => $data['email'],
+                    ], 'warning');
+
                     return response()->json([
                         'message' => SetupAdminRequest::LOCKED_MESSAGE,
                     ], Response::HTTP_FORBIDDEN);
@@ -47,11 +52,19 @@ class SetupController extends Controller
                     'created_by' => null,
                 ]);
 
-                $token = $user->createToken('servio-api-token')->plainTextToken;
+                $ttlMinutes = max(1, (int) config('sanctum.expiration', 720));
+                $expiresAt = now()->addMinutes($ttlMinutes);
+                $token = $user->createToken('servio-api-token', ['role:admin', 'owner'], $expiresAt)->plainTextToken;
+
+                SecurityLogger::record('auth.setup.completed', $request, [
+                    'user_id' => $user->id,
+                    'email' => $user->email,
+                ]);
 
                 return response()->json([
                     'token' => $token,
                     'token_type' => 'Bearer',
+                    'expires_at' => $expiresAt->toIso8601String(),
                     'user' => $user->fresh(),
                 ], Response::HTTP_CREATED);
             });

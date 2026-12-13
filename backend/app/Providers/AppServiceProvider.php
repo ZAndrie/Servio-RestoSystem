@@ -22,24 +22,60 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        RateLimiter::for('login', function (Request $request): Limit {
+        RateLimiter::for('login', function (Request $request): array {
             $email = strtolower(trim((string) $request->input('email', '')));
+            $tooMany = static fn () => response()->json([
+                'message' => 'Too many sign-in attempts. Please wait a minute and try again.',
+            ], 429);
 
-            return Limit::perMinute(10)
-                ->by($email.'|'.$request->ip())
-                ->response(function () {
-                    return response()->json([
-                        'message' => 'Too many sign-in attempts. Please wait a minute and try again.',
-                    ], 429);
-                });
+            return [
+                Limit::perMinute(5)->by($email.'|'.$request->ip())->response($tooMany),
+                Limit::perMinute(20)->by('ip|'.$request->ip())->response($tooMany),
+            ];
         });
 
         RateLimiter::for('setup', function (Request $request): Limit {
-            return Limit::perMinute(10)
+            return Limit::perMinute(5)
                 ->by($request->ip())
                 ->response(function () {
                     return response()->json([
                         'message' => 'Too many setup attempts. Please wait a minute and try again.',
+                    ], 429);
+                });
+        });
+
+        RateLimiter::for('password-change', function (Request $request): Limit {
+            $key = ($request->user()?->id ?? 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(5)
+                ->by($key)
+                ->response(function () {
+                    return response()->json([
+                        'message' => 'Too many password change attempts. Please wait a minute and try again.',
+                    ], 429);
+                });
+        });
+
+        RateLimiter::for('sensitive-write', function (Request $request): Limit {
+            $key = ($request->user()?->id ?? 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(30)
+                ->by($key)
+                ->response(function () {
+                    return response()->json([
+                        'message' => 'Too many sensitive requests. Please slow down and try again.',
+                    ], 429);
+                });
+        });
+
+        RateLimiter::for('api', function (Request $request): Limit {
+            $key = ($request->user()?->id ?? 'guest').'|'.$request->ip();
+
+            return Limit::perMinute(180)
+                ->by($key)
+                ->response(function () {
+                    return response()->json([
+                        'message' => 'Too many requests. Please wait a moment and try again.',
                     ], 429);
                 });
         });

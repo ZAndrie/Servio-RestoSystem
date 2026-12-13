@@ -124,7 +124,6 @@ class Order extends Model
         'cancelled_by',
         'cancelled_at',
         'paid_at',
-        'created_at',
     ];
 
     /**

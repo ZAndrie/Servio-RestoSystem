@@ -6,6 +6,7 @@ use App\Http\Requests\User\ResetPasswordRequest;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
 use App\Models\User;
+use App\Support\SecurityLogger;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,12 @@ class UserController extends Controller
         $data = $request->validated();
 
         if (! $actor || ($data['role'] === User::ROLE_ADMIN && ! $actor->isOwner())) {
+            SecurityLogger::record('rbac.forbidden', $request, [
+                'user_id' => $actor?->id,
+                'role' => $actor?->role,
+                'action' => 'create_admin_account',
+            ], 'warning');
+
             return response()->json([
                 'message' => 'Forbidden. Only the Owner (System Admin) can create Admin accounts.',
             ], Response::HTTP_FORBIDDEN);
@@ -38,6 +45,12 @@ class UserController extends Controller
         $data['created_by'] = $actor->id;
 
         $user = User::query()->create($data);
+
+        SecurityLogger::record('admin.user.created', $request, [
+            'actor_id' => $actor->id,
+            'target_user_id' => $user->id,
+            'target_role' => $user->role,
+        ]);
 
         return response()->json($user->fresh(), Response::HTTP_CREATED);
     }
@@ -125,6 +138,12 @@ class UserController extends Controller
             $user->tokens()->delete();
         }
 
+        SecurityLogger::record('admin.user.status_changed', $request, [
+            'actor_id' => $actor?->id,
+            'target_user_id' => $user->id,
+            'is_active' => $nextActive,
+        ]);
+
         return response()->json($user->fresh());
     }
 
@@ -152,6 +171,11 @@ class UserController extends Controller
 
         // Revoke active sessions so the user must sign in with the temporary password.
         $user->tokens()->delete();
+
+        SecurityLogger::record('admin.user.password_reset', $request, [
+            'actor_id' => $actor?->id,
+            'target_user_id' => $user->id,
+        ]);
 
         return response()->json([
             'message' => 'Temporary password set. The staff member must change it on next sign-in.',
@@ -190,6 +214,12 @@ class UserController extends Controller
                 'message' => 'Cannot delete user because they are associated with existing orders.',
             ], Response::HTTP_CONFLICT);
         }
+
+        SecurityLogger::record('admin.user.deleted', $request, [
+            'actor_id' => $actor?->id,
+            'target_user_id' => $user->id,
+            'target_role' => $user->role,
+        ]);
 
         return response()->json([
             'message' => 'User deleted successfully.',

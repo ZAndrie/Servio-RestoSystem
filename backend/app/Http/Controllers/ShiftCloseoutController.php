@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\ShiftCloseout;
 use App\Models\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -113,24 +114,30 @@ class ShiftCloseoutController extends Controller
             $cacheKey = 'servio:idempotency:shift-closeout:'.$user->id.':'.hash('sha256', $idempotencyKey);
             $lock = Cache::lock($cacheKey.':lock', 10);
 
-            return $lock->block(5, function () use ($cacheKey, $createCloseout): JsonResponse {
-                $existingId = Cache::get($cacheKey);
-                if (is_numeric($existingId)) {
-                    $existing = ShiftCloseout::query()
-                        ->with('closedByUser:id,name,email,role,is_owner')
-                        ->find((int) $existingId);
-                    if ($existing !== null) {
-                        return response()->json($existing, Response::HTTP_OK)
-                            ->header('X-Idempotent-Replay', 'true');
+            try {
+                return $lock->block(5, function () use ($cacheKey, $createCloseout): JsonResponse {
+                    $existingId = Cache::get($cacheKey);
+                    if (is_numeric($existingId)) {
+                        $existing = ShiftCloseout::query()
+                            ->with('closedByUser:id,name,email,role,is_owner')
+                            ->find((int) $existingId);
+                        if ($existing !== null) {
+                            return response()->json($existing, Response::HTTP_OK)
+                                ->header('X-Idempotent-Replay', 'true');
+                        }
                     }
-                }
 
-                $closeout = $createCloseout();
-                Cache::put($cacheKey, $closeout->id, now()->addMinutes(10));
+                    $closeout = $createCloseout();
+                    Cache::put($cacheKey, $closeout->id, now()->addMinutes(10));
 
-                return response()->json($closeout, Response::HTTP_CREATED)
-                    ->header('X-Idempotent-Replay', 'false');
-            });
+                    return response()->json($closeout, Response::HTTP_CREATED)
+                        ->header('X-Idempotent-Replay', 'false');
+                });
+            } catch (LockTimeoutException) {
+                return response()->json([
+                    'message' => 'A matching shift closeout request is already being processed. Please wait a moment and retry.',
+                ], Response::HTTP_CONFLICT);
+            }
         }
 
         return response()->json($createCloseout(), Response::HTTP_CREATED);

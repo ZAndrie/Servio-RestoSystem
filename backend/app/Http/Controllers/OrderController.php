@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Table;
 use App\Models\User;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -181,9 +182,9 @@ class OrderController extends Controller
             }
 
             if ($search !== '') {
-                $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search);
+                $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search);
                 $likePattern = "%{$escaped}%";
-                $likeSql = fn (string $column): string => "{$column} LIKE ? ESCAPE '\\'";
+                $likeSql = fn (string $column): string => "{$column} LIKE ? ESCAPE '!'";
 
                 $query->where(function ($sub) use ($likePattern, $likeSql): void {
                     $sub->whereRaw($likeSql('order_ref'), [$likePattern])
@@ -315,22 +316,28 @@ class OrderController extends Controller
             $cacheKey = 'servio:idempotency:order:'.$user->id.':'.hash('sha256', $idempotencyKey);
             $lock = Cache::lock($cacheKey.':lock', 10);
 
-            return $lock->block(5, function () use ($cacheKey, $createOrder): JsonResponse {
-                $existingOrderId = Cache::get($cacheKey);
-                if (is_numeric($existingOrderId)) {
-                    $existing = Order::query()->with($this->orderRelations())->find((int) $existingOrderId);
-                    if ($existing !== null) {
-                        return response()->json($existing, Response::HTTP_OK)
-                            ->header('X-Idempotent-Replay', 'true');
+            try {
+                return $lock->block(5, function () use ($cacheKey, $createOrder): JsonResponse {
+                    $existingOrderId = Cache::get($cacheKey);
+                    if (is_numeric($existingOrderId)) {
+                        $existing = Order::query()->with($this->orderRelations())->find((int) $existingOrderId);
+                        if ($existing !== null) {
+                            return response()->json($existing, Response::HTTP_OK)
+                                ->header('X-Idempotent-Replay', 'true');
+                        }
                     }
-                }
 
-                $order = $createOrder();
-                Cache::put($cacheKey, $order->id, now()->addMinutes(10));
+                    $order = $createOrder();
+                    Cache::put($cacheKey, $order->id, now()->addMinutes(10));
 
-                return response()->json($order, Response::HTTP_CREATED)
-                    ->header('X-Idempotent-Replay', 'false');
-            });
+                    return response()->json($order, Response::HTTP_CREATED)
+                        ->header('X-Idempotent-Replay', 'false');
+                });
+            } catch (LockTimeoutException) {
+                return response()->json([
+                    'message' => 'A matching order request is already being processed. Please wait a moment and retry.',
+                ], Response::HTTP_CONFLICT);
+            }
         }
 
         return response()->json($createOrder(), Response::HTTP_CREATED);
@@ -516,6 +523,11 @@ class OrderController extends Controller
         $actor = $request->user();
 
         $updated = DB::transaction(function () use ($order, $validated, $actor): Order {
+            // Consistent lock hierarchy: lock parent table (when dine-in) before locking the order.
+            if ($order->table_id !== null) {
+                Table::query()->lockForUpdate()->findOrFail($order->table_id);
+            }
+
             /** @var Order $lockedOrder */
             $lockedOrder = Order::query()->with('items')->lockForUpdate()->findOrFail($order->id);
 
@@ -1003,6 +1015,12 @@ class OrderController extends Controller
                 ]);
             }
 
+            if ($lockedOrder->status === Order::STATUS_CANCELLED) {
+                throw ValidationException::withMessages([
+                    'order' => ['Cancelled orders have already been refunded and cannot be refunded again.'],
+                ]);
+            }
+
             $refundCents = (int) round(((float) $validated['amount']) * 100);
             $chargedCents = 0;
             $refundedCents = 0;
@@ -1061,16 +1079,49 @@ class OrderController extends Controller
         return response()->json($payment, Response::HTTP_CREATED);
     }
 
-    public function logs(Order $order): JsonResponse
+    public function logs(Request $request, Order $order): JsonResponse
     {
+        $isKitchen = $request->user()?->role === User::ROLE_KITCHEN;
+        if ($isKitchen && $order->payment_status !== Order::PAYMENT_PAID) {
+            return response()->json([
+                'message' => 'Forbidden. Unpaid orders are not visible to kitchen staff.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
         $logs = $order->statusLogs()
-            ->with('changedBy:id,name,email,role')
+            ->with($isKitchen ? 'changedBy:id,name,role' : 'changedBy:id,name,email,role,is_owner')
             ->get();
 
         $preparingAt = $logs->firstWhere('to_status', Order::STATUS_PREPARING)?->changed_at;
         $readyAt = $logs->firstWhere('to_status', Order::STATUS_READY)?->changed_at;
         $servedAt = $logs->firstWhere('to_status', Order::STATUS_SERVED)?->changed_at;
         $paidAt = $order->paid_at;
+
+        $serializedLogs = $isKitchen
+            ? $logs
+                ->reject(fn ($log): bool => is_string($log->notes) && str_starts_with($log->notes, 'Refund issued'))
+                ->map(function ($log): array {
+                    $note = $log->notes;
+                    if (is_string($note) && str_starts_with($note, 'Payment settled')) {
+                        $note = 'Payment settled';
+                    }
+
+                    return [
+                        'id' => $log->id,
+                        'order_id' => $log->order_id,
+                        'from_status' => $log->from_status,
+                        'to_status' => $log->to_status,
+                        'notes' => $note,
+                        'changed_at' => $log->changed_at?->toISOString(),
+                        'changed_by' => $log->relationLoaded('changedBy') && $log->changedBy ? [
+                            'id' => $log->changedBy->id,
+                            'name' => $log->changedBy->name,
+                            'role' => $log->changedBy->role,
+                        ] : null,
+                    ];
+                })
+                ->values()
+            : $logs;
 
         return response()->json([
             'order_id' => $order->id,
@@ -1086,7 +1137,7 @@ class OrderController extends Controller
                     ? max(0, (int) $paidAt->diffInSeconds($servedAt, false))
                     : null,
             ],
-            'logs' => $logs,
+            'logs' => $serializedLogs,
         ]);
     }
 

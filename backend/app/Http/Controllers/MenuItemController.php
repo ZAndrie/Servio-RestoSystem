@@ -75,7 +75,16 @@ class MenuItemController extends Controller
     public function update(UpdateMenuItemRequest $request, MenuItem $menuItem): JsonResponse
     {
         $data = $request->validated();
-        if (array_key_exists('daily_stock', $data) && $data['daily_stock'] !== null && (int) $data['daily_stock'] <= 0) {
+        $effectiveStock = array_key_exists('daily_stock', $data)
+            ? $data['daily_stock']
+            : $menuItem->daily_stock;
+
+        if ($effectiveStock !== null && (int) $effectiveStock <= 0) {
+            if (! array_key_exists('daily_stock', $data) && array_key_exists('is_available', $data) && (bool) $data['is_available'] === true) {
+                throw ValidationException::withMessages([
+                    'is_available' => ["Cannot mark {$menuItem->name} as available while daily stock is 0. Restock it or clear the daily stock limit first."],
+                ]);
+            }
             $data['is_available'] = false;
         }
         $removeImage = (bool) ($data['remove_image'] ?? false);

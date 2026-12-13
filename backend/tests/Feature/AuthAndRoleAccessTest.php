@@ -216,6 +216,7 @@ class AuthAndRoleAccessTest extends TestCase
         $this->getJson('/api/categories')->assertUnauthorized();
         $this->getJson('/api/menu-items')->assertUnauthorized();
         $this->getJson('/api/tables')->assertUnauthorized();
+        $this->get('/api/tables')->assertUnauthorized()->assertJson(['message' => 'Unauthenticated.']);
         $this->getJson('/api/orders')->assertUnauthorized();
         $this->getJson('/api/dashboard')->assertUnauthorized();
         $this->getJson('/api/reports/daily')->assertUnauthorized();
@@ -381,28 +382,33 @@ class AuthAndRoleAccessTest extends TestCase
         // Simulate deactivation without token revocation
         $hostess->update(['is_active' => false]);
 
+        // First request returns 403 and immediately revokes all lingering tokens for the deactivated account
         $this->withToken($token)->getJson('/api/me')->assertForbidden();
-        $this->withToken($token)->getJson('/api/categories')->assertForbidden();
-        $this->withToken($token)->getJson('/api/menu-items')->assertForbidden();
+        $this->assertSame(0, $hostess->tokens()->count());
+
+        // Fresh request lifecycle rejects the deleted token with 401 Unauthenticated
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/categories')->assertUnauthorized();
+        $this->withToken($token)->getJson('/api/menu-items')->assertUnauthorized();
     }
 
     public function test_login_endpoint_is_rate_limited(): void
     {
         User::factory()->hostess()->create([
             'email' => 'throttled@servio.local',
-            'password' => 'correctpass',
+            'password' => 'correctpass1',
         ]);
 
-        for ($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < 5; $i++) {
             $this->postJson('/api/login', [
                 'email' => 'throttled@servio.local',
-                'password' => 'wrongpass',
+                'password' => 'wrongpass1',
             ])->assertUnauthorized();
         }
 
         $this->postJson('/api/login', [
             'email' => 'throttled@servio.local',
-            'password' => 'wrongpass',
+            'password' => 'wrongpass1',
         ])->assertTooManyRequests();
     }
 
@@ -443,5 +449,75 @@ class AuthAndRoleAccessTest extends TestCase
             'password' => 'supersecret123',
         ])->assertOk()
             ->assertJsonPath('user.is_owner', true);
+    }
+
+    public function test_security_headers_safe_404_password_policy_and_multi_device_session_revocation(): void
+    {
+        $owner = User::factory()->owner()->create([
+            'email' => 'sec.owner@servio.local',
+            'password' => 'OwnerPass123',
+        ]);
+
+        // 1. Login emits strict security headers, no-store caching, expires_at, and role/owner abilities
+        $loginA = $this->postJson('/api/login', [
+            'email' => 'sec.owner@servio.local',
+            'password' => 'OwnerPass123',
+        ]);
+
+        $loginA->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('X-Frame-Options', 'DENY')
+            ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertJsonStructure(['token', 'token_type', 'expires_at', 'user']);
+
+        $this->assertStringContainsString('no-store', (string) $loginA->headers->get('Cache-Control'));
+
+        $tokenA = $loginA->json('token');
+
+        $loginB = $this->postJson('/api/login', [
+            'email' => 'sec.owner@servio.local',
+            'password' => 'OwnerPass123',
+        ])->assertOk();
+        $tokenB = $loginB->json('token');
+
+        // 2. Missing Eloquent model returns safe generic 404 without leaking PHP namespace
+        $notFound = $this->withToken($tokenA)->getJson('/api/orders/999999')
+            ->assertNotFound()
+            ->assertJson(['message' => 'Resource not found.']);
+        $this->assertStringNotContainsString('App\\Models', $notFound->getContent());
+
+        // 3. Password policy enforces min:8 + letters + numbers and blocks reusing current password
+        $this->withToken($tokenA)->postJson('/api/users', [
+            'name' => 'Weak Password Staff',
+            'email' => 'weak@servio.local',
+            'role' => 'hostess',
+            'password' => '12345678',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['password']);
+
+        $this->withToken($tokenA)->postJson('/api/users', [
+            'name' => 'Letters Only Staff',
+            'email' => 'letters@servio.local',
+            'role' => 'hostess',
+            'password' => 'abcdefgh',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['password']);
+
+        $this->withToken($tokenA)->postJson('/api/change-password', [
+            'current_password' => 'OwnerPass123',
+            'password' => 'OwnerPass123',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['password']);
+
+        // 4. GET /api/sessions lists both active sessions with scoped abilities; POST /api/logout-all revokes both
+        $this->withToken($tokenA)->getJson('/api/sessions')
+            ->assertOk()
+            ->assertJsonCount(2, 'sessions')
+            ->assertJsonPath('sessions.0.abilities', ['role:admin', 'owner']);
+
+        $this->withToken($tokenA)->postJson('/api/logout-all')
+            ->assertOk()
+            ->assertJsonPath('revoked_sessions', 2);
+
+        $this->assertSame(0, $owner->tokens()->count());
+        $this->app['auth']->forgetGuards();
+        $this->withToken($tokenB)->getJson('/api/me')->assertUnauthorized();
     }
 }
