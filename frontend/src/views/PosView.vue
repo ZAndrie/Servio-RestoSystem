@@ -257,7 +257,6 @@
     >
       <OrderPanel
         :table-number="selectedTable?.table_number"
-        :service-charge="selectedTableActiveOrder?.service_charge"
         @place-order="handlePlaceOrder"
         @cancel-edit="handleCancelEdit"
       />
@@ -312,7 +311,6 @@
       <OrderPanel
         hide-header
         :table-number="selectedTable?.table_number"
-        :service-charge="selectedTableActiveOrder?.service_charge"
         @place-order="handlePlaceOrder"
         @cancel-edit="handleCancelEdit"
       />

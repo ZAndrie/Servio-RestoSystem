@@ -243,7 +243,11 @@
             </BaseButton>
 
             <BaseButton
-              v-else-if="authStore.canTakeOrders && order.status === 'served'"
+              v-else-if="
+                authStore.canTakeOrders &&
+                order.order_type === 'takeout' &&
+                order.status === 'served'
+              "
               variant="dark"
               size="md"
               icon="check"
@@ -296,7 +300,7 @@
             </BaseButton>
 
             <BaseButton
-              v-if="authStore.canCollectPayment && ['pending', 'preparing'].includes(order.status)"
+              v-if="authStore.isAdmin && ['pending', 'preparing'].includes(order.status)"
               variant="ghost"
               size="md"
               @click="orderToCancel = order"

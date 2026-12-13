@@ -13,7 +13,7 @@
           src="/dining-room-bg.jpg"
           alt=""
           aria-hidden="true"
-          class="absolute inset-0 w-full h-full object-cover object-center scale-[1.01] select-none pointer-events-none"
+          class="absolute inset-0 w-full h-full object-cover object-[35%_48%] select-none pointer-events-none"
           loading="eager"
           decoding="async"
         />
@@ -78,7 +78,10 @@
               <img
                 :src="dish.image"
                 :alt="dish.alt"
-                :class="['w-full h-full object-cover saturate-[0.90] brightness-[0.95] transition-transform duration-500 ease-out group-hover:scale-[1.03]', dish.position || 'object-center']"
+                :class="[
+                  'w-full h-full object-cover transition-transform duration-500 ease-out',
+                  dish.imgClass || 'object-center group-hover:scale-[1.03]',
+                ]"
                 loading="eager"
               />
               <div
@@ -354,12 +357,12 @@
       </section>
 
       <!-- 5. OFFICIAL RESTAURANT BANNER -->
-      <section class="w-full bg-white border-t border-[var(--color-line)] overflow-hidden">
-        <div class="w-full max-w-7xl mx-auto">
+      <section class="w-full bg-white border-t border-[var(--color-line)] py-4 sm:py-6 overflow-hidden">
+        <div class="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <img
             src="/servio-banner.jpg"
             alt="Servio Restaurant banner"
-            class="w-full aspect-[4.2/1] block object-cover object-center select-none"
+            class="w-full h-auto max-h-[260px] sm:max-h-[320px] block mx-auto object-contain select-none"
             loading="lazy"
             decoding="async"
           />
@@ -401,37 +404,38 @@ interface RestaurantHighlight {
   category: string
   image: string
   alt: string
-  position?: string
+  imgClass?: string
 }
 
+// Curated from the sharpest, highest-resolution authentic photos in public/ so the hero stays crisp on large displays
 const restaurantHighlights: RestaurantHighlight[] = [
   {
-    title: 'Pork Kare-Kare',
+    title: 'Sinigang na Baboy',
     category: 'Mains',
-    image: '/Dishes/Pork Belly Kare-Kare.jpg',
-    alt: 'Plated crispy pork belly kare-kare with peanut sauce and fresh greens on the kitchen pass',
-    position: 'object-[center_65%]',
+    image: '/Dishes/Sinigang na Baboy.jpg',
+    alt: 'Tender pork ribs simmered in tamarind broth with kangkong, radish, and okra',
+    imgClass: 'object-center group-hover:scale-[1.03]',
+  },
+  {
+    title: 'Chicken Adobo',
+    category: 'Mains',
+    image: '/Dishes/Chicken Adobo.jpg',
+    alt: 'Braised chicken adobo glazed in soy sauce, vinegar, garlic, and bay leaves',
+    imgClass: 'object-center group-hover:scale-[1.03]',
   },
   {
     title: 'Chicken Inasal',
     category: 'Grill',
     image: '/Dishes/Chicken Inasal.jpg',
-    alt: 'Charcoal-grilled chicken inasal served over banana leaf with calamansi',
-    position: 'object-center',
+    alt: 'Charcoal-grilled chicken inasal served over banana leaf with calamansi and chili',
+    imgClass: 'object-[46%_46%] scale-[1.16] group-hover:scale-[1.20]',
   },
   {
-    title: 'Pancit Canton',
-    category: 'Noodles',
-    image: '/Dishes/Pancit Canton.jpg',
-    alt: 'Stir-fried pancit canton noodles with shrimp and vegetables on a dark wood table',
-    position: 'object-[center_65%]',
-  },
-  {
-    title: 'Halo-Halo',
+    title: 'Flan de Queso',
     category: 'Desserts',
-    image: '/Drinks/HaloHalo.jpg',
-    alt: 'Layered Filipino halo-halo dessert with ube ice cream and leche flan',
-    position: 'object-[center_35%]',
+    image: '/Desserts/Flan de Queso.jpg',
+    alt: 'Creamy baked custard flan topped with glossy golden caramel syrup',
+    imgClass: 'object-[center_62%] group-hover:scale-[1.03]',
   },
 ]
 

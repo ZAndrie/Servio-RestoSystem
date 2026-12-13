@@ -2,12 +2,12 @@
   <main class="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-12 bg-[var(--color-bg)]">
     <!-- Left Restaurant Interior Showcase (Desktop 50/50 Split, full-height sticky) -->
     <aside class="hidden lg:flex lg:col-span-6 lg:sticky lg:top-0 lg:h-[100dvh] flex-col justify-between bg-[#0C0D0F] text-white border-r border-[var(--color-line)] p-8 xl:p-11 relative overflow-hidden">
-      <!-- Self-Hosted Dining Room Photo As Homepage (Natural Warm Lighting Kept As-Is) -->
+      <!-- Self-Hosted Dining Room Photo Focused on Warm Bar & Dining Lounge -->
       <img
         src="/dining-room-bg.jpg"
         alt=""
         aria-hidden="true"
-        class="absolute inset-0 w-full h-full object-cover object-center scale-[1.01] select-none pointer-events-none"
+        class="absolute inset-0 w-full h-full object-cover object-[36%_45%] select-none pointer-events-none"
         loading="eager"
         decoding="async"
       />

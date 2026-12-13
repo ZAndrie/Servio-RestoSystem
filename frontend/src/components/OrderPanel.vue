@@ -302,12 +302,12 @@
         </div>
 
         <div
-          v-if="displayedServiceCharge > 0"
+          v-if="cartStore.pricing.service_charge > 0"
           class="flex items-center justify-between text-sm text-[var(--color-muted)]"
         >
           <span>Service charge{{ settingsStore.serviceChargeRate > 0 ? ` (${settingsStore.serviceChargeRate}%)` : '' }}</span>
           <span class="tabular-nums font-semibold text-[var(--color-ink)] text-right">
-            {{ formatCurrency(displayedServiceCharge) }}
+            {{ formatCurrency(cartStore.pricing.service_charge) }}
           </span>
         </div>
 
@@ -316,7 +316,7 @@
             Total to Pay
           </span>
           <span class="servio-total-numeral text-xl font-bold text-[var(--color-accent)] text-right">
-            {{ formatCurrency(displayedTotal) }}
+            {{ formatCurrency(cartStore.pricing.total) }}
           </span>
         </div>
 
@@ -372,12 +372,10 @@ import DishArtwork from '@/components/base/DishArtwork.vue'
 const props = withDefaults(
   defineProps<{
     tableNumber?: string
-    serviceCharge?: number | null
     hideHeader?: boolean
   }>(),
   {
     tableNumber: '',
-    serviceCharge: null,
     hideHeader: false,
   },
 )
@@ -392,18 +390,6 @@ const cartStore = useCartStore()
 const ordersStore = useOrdersStore()
 const settingsStore = useSettingsStore()
 
-const displayedServiceCharge = computed(() =>
-  props.serviceCharge !== null && props.serviceCharge !== undefined && props.serviceCharge > 0
-    ? props.serviceCharge
-    : cartStore.pricing.service_charge,
-)
-
-const displayedTotal = computed(() => {
-  if (props.serviceCharge !== null && props.serviceCharge !== undefined && props.serviceCharge > 0) {
-    return Number((cartStore.pricing.total - cartStore.pricing.service_charge + props.serviceCharge).toFixed(2))
-  }
-  return cartStore.pricing.total
-})
 const takeoutInputId = `takeout-guest-${useId()}`
 const openNotes = reactive<Record<string, boolean>>({})
 const showDiscounts = ref(cartStore.discountType !== 'none')

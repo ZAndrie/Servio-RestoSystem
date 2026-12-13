@@ -16,6 +16,7 @@
       decoding="async"
       class="w-full h-full object-cover transition-opacity duration-200"
       :class="[
+        imageFramingClass,
         imgLoaded ? 'opacity-100' : 'opacity-0',
         desaturated ? 'grayscale opacity-60' : '',
       ]"
@@ -70,6 +71,30 @@ const props = withDefaults(
 
 const imgLoaded = ref(false)
 const imgFailed = ref(false)
+
+// Per-photo optical framing so original authentic photos crop out clutter/watermarks/box edges cleanly without zooming low-res photos
+const imageFramingClass = computed(() => {
+  const src = (props.image || '').toLowerCase()
+  if (src.includes('kare-kare')) return 'object-[center_60%] scale-[1.08]'
+  if (src.includes('inasal')) return 'object-[46%_46%] scale-[1.16]'
+  if (src.includes('sisig')) return 'object-[center_58%]'
+  if (src.includes('bistek')) return 'object-[44%_42%] scale-[1.12]'
+  if (src.includes('tinolang')) return 'object-[55%_44%] scale-[1.08]'
+  if (src.includes('chicken curry')) return 'object-center scale-[1.10]'
+  if (src.includes('lasagna')) return 'object-[center_36%]'
+  if (src.includes('halohalo')) return 'object-[center_38%]'
+  if (src.includes('flan de queso')) return 'object-[center_62%]'
+  if (src.includes('kakanin')) return 'object-[54%_56%] scale-[1.15]'
+  if (src.includes('pancakes')) return 'object-[center_38%]'
+  if (src.includes('brownies')) return 'object-[52%_52%] scale-[1.08]'
+  if (src.includes('tarts')) return 'object-[center_58%] scale-[1.06]'
+  if (src.includes('calamansi')) return 'object-[28%_45%] scale-[1.14]'
+  if (src.includes('evening special')) return 'object-[center_44%]'
+  if (src.includes('mango sago')) return 'object-[center_42%]'
+  if (src.includes('iced tea')) return 'object-[center_34%]'
+  if (src.includes('taho')) return 'object-[center_48%]'
+  return 'object-center'
+})
 
 watch(
   () => props.image,

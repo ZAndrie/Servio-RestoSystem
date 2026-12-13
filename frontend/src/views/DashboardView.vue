@@ -1476,8 +1476,15 @@ const visibleTopDishes = computed(() =>
 )
 
 const csvCell = (val: unknown): string => {
-  const s = String(val ?? '')
-  return `"${s.replace(/"/g, '""')}"`
+  if (typeof val === 'number') {
+    return `"${val}"`
+  }
+  const raw = String(val ?? '')
+  const safe =
+    /^[=+\-@\t\r]/.test(raw) && !/^-\d+(\.\d+)?$/.test(raw)
+      ? `'${raw}`
+      : raw
+  return `"${safe.replace(/"/g, '""')}"`
 }
 
 const exportSalesCsv = () => {

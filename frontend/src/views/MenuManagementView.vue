@@ -414,8 +414,13 @@
             v-if="imagePreviewUrl"
             class="rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-bg)] overflow-hidden"
           >
-            <div class="aspect-[4/3] w-full max-h-44 overflow-hidden bg-[var(--color-surface-alt)]">
-              <img :src="imagePreviewUrl" :alt="form.name || 'Dish preview'" class="w-full h-full object-cover" />
+            <div class="p-3 bg-[var(--color-surface-alt)]/60 flex items-center justify-center">
+              <div class="w-full max-w-[260px] rounded-[var(--radius-input)] overflow-hidden border border-[var(--color-line)]">
+                <DishArtwork
+                  :name="form.name || 'Dish preview'"
+                  :image="imagePreviewUrl"
+                />
+              </div>
             </div>
             <div class="px-3.5 py-2 flex items-center justify-between gap-2 border-t border-[var(--color-line)]">
               <span class="text-xs text-[var(--color-muted)] truncate">{{ selectedFileName || 'Current dish photo' }}</span>
