@@ -55,7 +55,7 @@
           </div>
           <div>
             <dt class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent-bright)]">Admin</dt>
-            <dd class="mt-0.5 text-xs font-semibold text-white">Sales &amp; Staff</dd>
+            <dd class="mt-0.5 text-xs font-semibold text-white">Managers &amp; Sales</dd>
           </div>
         </dl>
       </div>
@@ -91,7 +91,7 @@
 
       <!-- Bottom Station Help Anchor Matching Left Showcase Rail -->
       <footer class="w-full pt-2 border-t border-[var(--color-line)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)] shrink-0">
-        <span>Need access? Ask your manager to enable it.</span>
+        <span>Need an account? Ask the System Admin (Super Admin).</span>
         <span class="inline-flex items-center gap-1.5 font-semibold text-[var(--color-ink)]">
           <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
           <span>Cash · GCash · Card Ready</span>

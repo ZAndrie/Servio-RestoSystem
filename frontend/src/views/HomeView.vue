@@ -353,42 +353,16 @@
         </div>
       </section>
 
-      <!-- 5. CLOSING STAFF PORTAL CALLOUT WITH OFFICIAL RESTAURANT BANNER -->
-      <section class="py-10 sm:py-12 bg-[var(--color-bg)] border-t border-[var(--color-line)]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-center">
-            <div class="lg:col-span-6 bg-white p-4 sm:p-6 flex items-center justify-center border-b lg:border-b-0 lg:border-r border-[var(--color-line)]">
-              <img
-                src="/servio-banner.jpg"
-                alt="Servio Restaurant banner"
-                class="w-full max-w-[500px] h-auto object-contain rounded-[6px] select-none"
-                loading="lazy"
-                decoding="async"
-              />
-            </div>
-
-            <div class="lg:col-span-6 p-6 sm:p-8 flex flex-col sm:flex-row lg:flex-col xl:flex-row sm:items-center lg:items-start xl:items-center justify-between gap-5">
-              <div class="space-y-1.5 max-w-md">
-                <p class="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-                  Ready for Service
-                </p>
-                <h2 class="site-display-md text-[var(--color-ink)]">
-                  Open your station for today’s shift.
-                </h2>
-                <p class="text-sm text-[var(--color-muted)] leading-relaxed">
-                  Sign in with your assigned Hostess, Cashier, Kitchen, or Admin account to keep tables, orders, and receipts moving together.
-                </p>
-              </div>
-
-              <router-link
-                :to="authStore.isAuthenticated ? workspacePath : '/login'"
-                class="min-h-[44px] px-5 rounded-[var(--radius-input)] bg-[var(--color-accent)] hover:bg-[var(--color-accent-hover)] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 shadow-[var(--shadow-card)] transition-ui"
-              >
-                <span>{{ authStore.isAuthenticated ? `Open ${workspaceLabel}` : 'Staff Sign In' }}</span>
-                <BaseIcon name="chevron-right" :size="15" />
-              </router-link>
-            </div>
-          </div>
+      <!-- 5. OFFICIAL RESTAURANT BANNER -->
+      <section class="w-full bg-white border-t border-[var(--color-line)] overflow-hidden">
+        <div class="w-full max-w-7xl mx-auto">
+          <img
+            src="/servio-banner.jpg"
+            alt="Servio Restaurant banner"
+            class="w-full aspect-[4.2/1] block object-cover object-center select-none"
+            loading="lazy"
+            decoding="async"
+          />
         </div>
       </section>
     </main>

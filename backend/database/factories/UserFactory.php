@@ -23,14 +23,27 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'password' => static::$password ??= Hash::make('password'),
             'role' => User::ROLE_HOSTESS,
+            'is_owner' => false,
             'is_active' => true,
             'must_change_password' => false,
+            'created_by' => null,
         ];
+    }
+
+    public function owner(): static
+    {
+        return $this->state(fn () => [
+            'role' => User::ROLE_ADMIN,
+            'is_owner' => true,
+        ]);
     }
 
     public function admin(): static
     {
-        return $this->state(fn () => ['role' => User::ROLE_ADMIN]);
+        return $this->state(fn () => [
+            'role' => User::ROLE_ADMIN,
+            'is_owner' => false,
+        ]);
     }
 
     public function hostess(): static

@@ -5,8 +5,10 @@ export interface User {
   name: string
   email: string
   role: Role
+  is_owner?: boolean
   is_active: boolean
   must_change_password: boolean
+  created_by?: number | null
   created_at?: string
 }
 

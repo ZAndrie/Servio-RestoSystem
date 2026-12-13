@@ -31,10 +31,10 @@ class MenuAndUserCrudTest extends TestCase
 
     public function test_admin_can_manage_staff_toggle_active_and_reset_password(): void
     {
-        $admin = User::factory()->admin()->create();
-        Sanctum::actingAs($admin);
+        $owner = User::factory()->owner()->create();
+        Sanctum::actingAs($owner);
 
-        // Creating a staff member defaults is_active=true and must_change_password=true
+        // Creating a staff member defaults is_active=true, must_change_password=true, is_owner=false, created_by=owner
         $createResponse = $this->postJson('/api/users', [
             'name' => 'New Hostess',
             'email' => 'hostess_new@servio.local',
@@ -45,6 +45,8 @@ class MenuAndUserCrudTest extends TestCase
         $createResponse->assertCreated()
             ->assertJsonPath('email', 'hostess_new@servio.local')
             ->assertJsonPath('role', 'hostess')
+            ->assertJsonPath('is_owner', false)
+            ->assertJsonPath('created_by', $owner->id)
             ->assertJsonPath('is_active', true)
             ->assertJsonPath('must_change_password', true)
             ->assertJsonMissingPath('password');
@@ -64,7 +66,7 @@ class MenuAndUserCrudTest extends TestCase
         $this->assertSame(0, $staff->fresh()->tokens()->count());
 
         // Self-deactivation blocked
-        $this->patchJson("/api/users/{$admin->id}/toggle-active")->assertUnprocessable();
+        $this->patchJson("/api/users/{$owner->id}/toggle-active")->assertUnprocessable();
 
         // Re-activate staff member
         $this->patchJson("/api/users/{$userId}/toggle-active")
@@ -82,7 +84,7 @@ class MenuAndUserCrudTest extends TestCase
         $this->assertNotEmpty($staffToken);
 
         // Self-delete blocked; deleting other user works
-        $this->deleteJson("/api/users/{$admin->id}")->assertUnprocessable();
+        $this->deleteJson("/api/users/{$owner->id}")->assertUnprocessable();
         $this->deleteJson("/api/users/{$userId}")->assertOk();
         $this->assertDatabaseMissing('users', ['id' => $userId]);
     }

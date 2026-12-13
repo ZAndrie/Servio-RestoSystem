@@ -28,7 +28,7 @@
               Restaurant
             </p>
             <p class="text-xs font-medium text-[var(--color-sidebar-muted)] truncate leading-tight">
-              {{ authStore.isAdmin ? 'Admin Console' : 'Staff Portal' }}
+              {{ authStore.isSuperAdmin ? 'System Admin' : authStore.isAdmin ? 'Admin (Manager)' : 'Staff Portal' }}
             </p>
           </div>
         </router-link>
@@ -103,8 +103,8 @@
             <p class="text-sm font-semibold text-white truncate leading-tight">
               {{ discreetStaffName }}
             </p>
-            <p class="text-xs text-[var(--color-sidebar-muted)] capitalize">
-              {{ authStore.role || 'station' }}
+            <p class="text-xs text-[var(--color-sidebar-muted)] truncate">
+              {{ authStore.roleLabel }}
             </p>
           </div>
         </div>

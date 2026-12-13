@@ -2,16 +2,16 @@
   <AuthShowcaseShell heading-id="setup-heading">
     <header class="space-y-0.5">
       <p class="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-        First-Time Store Setup
+        First-Time System Setup
       </p>
       <h1
         id="setup-heading"
         class="font-display text-2xl font-bold text-[var(--color-ink)] tracking-tight"
       >
-        Create Owner Account
+        Create System Admin Account
       </h1>
       <p class="text-sm text-[var(--color-muted)] leading-snug text-pretty">
-        Create your store's first Admin account to manage menus, approve staff, and view daily sales.
+        Create the owner's System Admin (Super Admin) account. Only the System Admin can create Manager (Admin), Hostess, Cashier, and Kitchen accounts.
       </p>
     </header>
 
@@ -43,7 +43,7 @@
         </span>
         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[var(--radius-pill)] bg-[var(--color-accent-subtle)] text-[var(--color-accent)] text-xs font-semibold">
           <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
-          Admin · Store Owner
+          System Admin (Super Admin)
         </span>
       </div>
 
@@ -164,13 +164,13 @@
           :loading="authStore.isLoading"
           custom-class="w-full"
         >
-          {{ authStore.isLoading ? 'Setting up store...' : 'Create Owner Account' }}
+          {{ authStore.isLoading ? 'Setting up System Admin...' : 'Create System Admin Account' }}
         </BaseButton>
       </div>
     </form>
 
     <p class="pt-0.5 text-center text-xs text-[var(--color-muted)]">
-      Staff sign up later at Register, and you can add more Admins inside Staff.
+      Only the System Admin (Super Admin) can create Manager (Admin) and staff accounts inside Staff &amp; Access.
     </p>
   </AuthShowcaseShell>
 </template>
@@ -235,7 +235,7 @@ const handleSetup = async () => {
   })
 
   if (res.success) {
-    toastStore.success('Welcome to Servio', 'Your Admin account is ready.')
+    toastStore.success('Welcome to Servio', 'Your System Admin (Super Admin) account is ready.')
     await router.replace('/admin/dashboard')
     return
   }

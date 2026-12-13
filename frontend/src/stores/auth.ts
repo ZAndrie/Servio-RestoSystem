@@ -27,6 +27,7 @@ function toMinimalSessionUser(raw: Partial<User>): User {
     name: String(raw.name || 'Staff'),
     email: '',
     role: raw.role as Role,
+    is_owner: Boolean(raw.is_owner),
     is_active: raw.is_active !== false,
     must_change_password: Boolean(raw.must_change_password),
   }
@@ -81,6 +82,7 @@ function persistMinimalSession(token: string, user: User) {
       id: user.id,
       name: user.name,
       role: user.role,
+      is_owner: Boolean(user.is_owner),
       is_active: user.is_active,
       must_change_password: user.must_change_password,
     }),
@@ -105,7 +107,18 @@ export const useAuthStore = defineStore('auth', {
   getters: {
     isAuthenticated: (state) => !!state.token && !!state.user,
     role: (state): Role | null => state.user?.role || null,
+    isSuperAdmin: (state) => state.user?.role === 'admin' && Boolean(state.user?.is_owner),
     isAdmin: (state) => state.user?.role === 'admin',
+    roleLabel: (state): string => {
+      if (!state.user) return 'Station'
+      if (state.user.role === 'admin') {
+        return state.user.is_owner ? 'System Admin' : 'Admin (Manager)'
+      }
+      if (state.user.role === 'hostess') return 'Hostess'
+      if (state.user.role === 'cashier') return 'Cashier'
+      if (state.user.role === 'kitchen') return 'Kitchen'
+      return 'Station'
+    },
     isHostess: (state) => state.user?.role === 'hostess',
     isCashier: (state) => state.user?.role === 'cashier',
     isKitchen: (state) => state.user?.role === 'kitchen',

@@ -28,8 +28,8 @@ const routes: RouteRecordRaw[] = [
     meta: {
       guestOnly: true,
       fullScreen: true,
-      title: 'Store Owner Setup | Servio',
-      description: 'Create the first store owner Admin account for Servio.',
+      title: 'System Admin Setup | Servio',
+      description: 'Create the owner System Admin (Super Admin) account for Servio.',
       noindex: true,
     },
   },
@@ -47,15 +47,7 @@ const routes: RouteRecordRaw[] = [
   },
   {
     path: '/register',
-    name: 'register',
-    component: () => import('@/views/RegisterView.vue'),
-    meta: {
-      guestOnly: true,
-      fullScreen: true,
-      title: 'Create Account | Servio',
-      description: 'Register a Hostess, Cashier, or Kitchen staff account for Servio.',
-      noindex: true,
-    },
+    redirect: '/login',
   },
   {
     path: '/tables',

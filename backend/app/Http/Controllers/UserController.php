@@ -22,9 +22,20 @@ class UserController extends Controller
 
     public function store(StoreUserRequest $request): JsonResponse
     {
+        /** @var User|null $actor */
+        $actor = $request->user();
+
+        if (! $actor || ! $actor->isOwner()) {
+            return response()->json([
+                'message' => 'Forbidden. Only the Owner (System Admin) can create staff and admin accounts.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
         $data = $request->validated();
+        $data['is_owner'] = false;
         $data['is_active'] = true;
         $data['must_change_password'] = true;
+        $data['created_by'] = $actor->id;
 
         $user = User::query()->create($data);
 
@@ -38,19 +49,36 @@ class UserController extends Controller
 
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
+        /** @var User|null $actor */
+        $actor = $request->user();
         $data = $request->validated();
 
         if (array_key_exists('password', $data) && ($data['password'] === null || $data['password'] === '')) {
             unset($data['password']);
         }
 
-        $isSelf = $request->user()?->id === $user->id;
+        $isSelf = $actor?->id === $user->id;
         $roleChanged = array_key_exists('role', $data) && $data['role'] !== $user->role;
 
         if ($isSelf && $roleChanged) {
             return response()->json([
                 'message' => 'You cannot change your own account role.',
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if (! $isSelf && $user->isOwner()) {
+            return response()->json([
+                'message' => 'Forbidden. The Owner (System Admin) account cannot be modified by another user.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
+        $targetsAdmin = $user->role === User::ROLE_ADMIN
+            || (array_key_exists('role', $data) && $data['role'] === User::ROLE_ADMIN);
+
+        if (! $isSelf && $targetsAdmin && ! $actor?->isOwner()) {
+            return response()->json([
+                'message' => 'Forbidden. Only the Owner (System Admin) can manage admin accounts.',
+            ], Response::HTTP_FORBIDDEN);
         }
 
         $passwordChanged = array_key_exists('password', $data);
@@ -69,10 +97,25 @@ class UserController extends Controller
 
     public function toggleActive(Request $request, User $user): JsonResponse
     {
-        if ($request->user()?->id === $user->id && $user->is_active) {
+        /** @var User|null $actor */
+        $actor = $request->user();
+
+        if ($actor?->id === $user->id && $user->is_active) {
             return response()->json([
                 'message' => 'You cannot deactivate your own account.',
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($user->isOwner()) {
+            return response()->json([
+                'message' => 'Forbidden. The Owner (System Admin) account cannot be deactivated.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
+        if ($user->role === User::ROLE_ADMIN && ! $actor?->isOwner()) {
+            return response()->json([
+                'message' => 'Forbidden. Only the Owner (System Admin) can deactivate admin accounts.',
+            ], Response::HTTP_FORBIDDEN);
         }
 
         $nextActive = ! $user->is_active;
@@ -87,6 +130,21 @@ class UserController extends Controller
 
     public function resetPassword(ResetPasswordRequest $request, User $user): JsonResponse
     {
+        /** @var User|null $actor */
+        $actor = $request->user();
+
+        if ($actor?->id !== $user->id && $user->isOwner()) {
+            return response()->json([
+                'message' => 'Forbidden. The Owner (System Admin) password cannot be reset by another user.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
+        if ($actor?->id !== $user->id && $user->role === User::ROLE_ADMIN && ! $actor?->isOwner()) {
+            return response()->json([
+                'message' => 'Forbidden. Only the Owner (System Admin) can reset admin passwords.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
         $user->update([
             'password' => $request->validated('password'),
             'must_change_password' => true,
@@ -103,10 +161,25 @@ class UserController extends Controller
 
     public function destroy(Request $request, User $user): JsonResponse
     {
-        if ($request->user()?->id === $user->id) {
+        /** @var User|null $actor */
+        $actor = $request->user();
+
+        if ($actor?->id === $user->id) {
             return response()->json([
                 'message' => 'You cannot delete your own account.',
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($user->isOwner()) {
+            return response()->json([
+                'message' => 'Forbidden. The Owner (System Admin) account cannot be deleted.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
+        if ($user->role === User::ROLE_ADMIN && ! $actor?->isOwner()) {
+            return response()->json([
+                'message' => 'Forbidden. Only the Owner (System Admin) can delete admin accounts.',
+            ], Response::HTTP_FORBIDDEN);
         }
 
         try {

@@ -41,8 +41,10 @@ class SetupController extends Controller
                     'email' => $data['email'],
                     'password' => $data['password'],
                     'role' => User::ROLE_ADMIN,
+                    'is_owner' => true,
                     'is_active' => true,
                     'must_change_password' => false,
+                    'created_by' => null,
                 ]);
 
                 $token = $user->createToken('servio-api-token')->plainTextToken;

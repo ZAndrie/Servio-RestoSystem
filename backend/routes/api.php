@@ -11,13 +11,12 @@ use App\Http\Controllers\TableController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-// Public health check, initial owner setup, store settings, & authentication endpoints
+// Public health check, initial System Admin (Owner) setup, store settings, & login endpoints
 Route::get('/health', HealthController::class)->middleware('throttle:60,1');
 Route::get('/setup/status', [SetupController::class, 'status'])->middleware('throttle:60,1');
 Route::post('/setup/admin', [SetupController::class, 'createAdmin'])->middleware('throttle:setup');
 Route::get('/settings', [\App\Http\Controllers\StoreSettingController::class, 'show'])->middleware('throttle:60,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
-Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
 
 // Protected API endpoints (Sanctum token + active staff account required)
 Route::middleware(['auth:sanctum', 'active'])->group(function (): void {

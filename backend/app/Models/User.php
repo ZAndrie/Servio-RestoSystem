@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -37,8 +38,10 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'is_owner',
         'is_active',
         'must_change_password',
+        'created_by',
     ];
 
     /**
@@ -55,6 +58,7 @@ class User extends Authenticatable
     {
         return [
             'password' => 'hashed',
+            'is_owner' => 'boolean',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
         ];
@@ -63,6 +67,16 @@ class User extends Authenticatable
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'created_by');
+    }
+
+    public function isOwner(): bool
+    {
+        return $this->role === self::ROLE_ADMIN && (bool) $this->is_owner;
     }
 
     public function hasRole(string ...$roles): bool

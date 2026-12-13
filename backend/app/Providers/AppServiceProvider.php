@@ -34,18 +34,6 @@ class AppServiceProvider extends ServiceProvider
                 });
         });
 
-        RateLimiter::for('register', function (Request $request): Limit {
-            $email = strtolower(trim((string) $request->input('email', '')));
-
-            return Limit::perMinute(5)
-                ->by($email.'|'.$request->ip())
-                ->response(function () {
-                    return response()->json([
-                        'message' => 'Too many sign-up requests. Please wait a minute and try again.',
-                    ], 429);
-                });
-        });
-
         RateLimiter::for('setup', function (Request $request): Limit {
             return Limit::perMinute(10)
                 ->by($request->ip())

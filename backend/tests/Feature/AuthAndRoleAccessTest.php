@@ -93,73 +93,62 @@ class AuthAndRoleAccessTest extends TestCase
         ])->assertUnauthorized();
     }
 
-    public function test_email_registration_creates_inactive_pending_account_until_manager_approves(): void
+    public function test_public_registration_is_removed_and_only_owner_can_create_accounts(): void
     {
-        $admin = User::factory()->admin()->create();
-
-        // Attempting admin self-registration via public endpoint must be rejected (RBAC)
+        // Public self-registration endpoint no longer exists
         $this->postJson('/api/register', [
-            'name' => 'Attacker Admin',
-            'email' => 'attacker@servio.local',
-            'password' => 'staffpass123',
-            'role' => 'admin',
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors('role');
-
-        // Kitchen registration works cleanly while ignoring any injected is_active flag
-        $registerResponse = $this->postJson('/api/register', [
             'name' => 'Marco Villanueva',
-            'email' => 'Marco@Servio.Local',
+            'email' => 'marco@servio.local',
             'password' => 'staffpass123',
             'role' => 'kitchen',
-            'is_active' => true,
+        ])->assertNotFound();
+
+        $owner = User::factory()->owner()->create([
+            'name' => 'Elena Reyes',
+            'email' => 'owner@servio.local',
         ]);
 
-        $registerResponse->assertCreated()
-            ->assertJsonPath('status', 'pending_approval')
-            ->assertJsonPath('user.email', 'marco@servio.local')
-            ->assertJsonPath('user.role', 'kitchen')
-            ->assertJsonPath('user.is_active', false)
-            ->assertJsonPath('user.must_change_password', false)
-            ->assertJsonMissingPath('token');
+        // Owner (System Admin) can create hostess, cashier, kitchen, and secondary admin accounts
+        Sanctum::actingAs($owner);
 
-        // Duplicate email registration returns 422
-        $this->postJson('/api/register', [
-            'name' => 'Duplicate Marco',
-            'email' => 'marco@servio.local',
-            'password' => 'staffpass123',
+        $createdAdmin = $this->postJson('/api/users', [
+            'name' => 'Branch Admin',
+            'email' => 'branch.admin@servio.local',
+            'password' => 'temp1234',
+            'role' => 'admin',
+        ])->assertCreated()
+            ->assertJsonPath('role', 'admin')
+            ->assertJsonPath('is_owner', false)
+            ->assertJsonPath('created_by', $owner->id)
+            ->assertJsonPath('is_active', true)
+            ->assertJsonPath('must_change_password', true);
+
+        $this->postJson('/api/users', [
+            'name' => 'Kitchen Cook',
+            'email' => 'cook@servio.local',
+            'password' => 'temp1234',
+            'role' => 'kitchen',
+        ])->assertCreated()
+            ->assertJsonPath('role', 'kitchen')
+            ->assertJsonPath('is_owner', false)
+            ->assertJsonPath('created_by', $owner->id);
+
+        // Secondary non-owner admin CANNOT create new accounts or tamper with the Owner
+        $secondaryAdmin = User::query()->findOrFail($createdAdmin->json('id'));
+        $secondaryAdmin->update(['must_change_password' => false]);
+        Sanctum::actingAs($secondaryAdmin);
+
+        $this->postJson('/api/users', [
+            'name' => 'Unauthorized Hostess',
+            'email' => 'blocked@servio.local',
+            'password' => 'temp1234',
             'role' => 'hostess',
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors('email');
-
-        // Login blocked with 403 until manager activates the account
-        $this->postJson('/api/login', [
-            'email' => 'marco@servio.local',
-            'password' => 'staffpass123',
         ])->assertForbidden();
 
-        // Manager activates account using real Bearer token (avoids persisting Sanctum::actingAs guard across requests)
-        $registeredId = $registerResponse->json('user.id');
-        $adminToken = $admin->createToken('test-admin')->plainTextToken;
-        $this->withToken($adminToken)
-            ->patchJson("/api/users/{$registeredId}/toggle-active")
-            ->assertOk()
-            ->assertJsonPath('is_active', true);
-
-        // Now staff member can sign in and receives a token restricted to their approved Kitchen role
-        $this->app['auth']->forgetGuards();
-        $loginResponse = $this->postJson('/api/login', [
-            'email' => 'marco@servio.local',
-            'password' => 'staffpass123',
-        ])->assertOk()
-            ->assertJsonPath('user.email', 'marco@servio.local')
-            ->assertJsonPath('user.role', 'kitchen');
-
-        $token = $loginResponse->json('token');
-        $this->app['auth']->forgetGuards();
-        $this->withToken($token)->getJson('/api/orders')->assertOk();
-        $this->withToken($token)->getJson('/api/users')->assertForbidden();
-        $this->withToken($token)->getJson('/api/dashboard')->assertForbidden();
+        $this->putJson("/api/users/{$owner->id}", ['name' => 'Hijacked Owner'])->assertForbidden();
+        $this->patchJson("/api/users/{$owner->id}/toggle-active")->assertForbidden();
+        $this->postJson("/api/users/{$owner->id}/reset-password", ['password' => 'hacked123'])->assertForbidden();
+        $this->deleteJson("/api/users/{$owner->id}")->assertForbidden();
     }
 
     public function test_first_run_setup_creates_initial_admin_and_locks_permanently(): void
@@ -185,10 +174,11 @@ class AuthAndRoleAccessTest extends TestCase
             ->assertJsonStructure([
                 'token',
                 'token_type',
-                'user' => ['id', 'name', 'email', 'role', 'is_active', 'must_change_password'],
+                'user' => ['id', 'name', 'email', 'role', 'is_owner', 'is_active', 'must_change_password'],
             ])
             ->assertJsonPath('user.email', 'owner@bistromanila.ph')
             ->assertJsonPath('user.role', 'admin')
+            ->assertJsonPath('user.is_owner', true)
             ->assertJsonPath('user.is_active', true)
             ->assertJsonPath('user.must_change_password', false);
 
@@ -403,5 +393,44 @@ class AuthAndRoleAccessTest extends TestCase
             'email' => 'throttled@servio.local',
             'password' => 'wrongpass',
         ])->assertTooManyRequests();
+    }
+
+    public function test_env_driven_system_admin_seeder_ignores_placeholders_and_provisions_owner_idempotently(): void
+    {
+        // Template placeholders must never create a user
+        config()->set('servio.system_admin', [
+            'name' => '<system_admin_name>',
+            'email' => '<system_admin_email>',
+            'password' => '<system_admin_password>',
+        ]);
+
+        $this->seed(\Database\Seeders\SystemAdminSeeder::class);
+        $this->assertSame(0, User::query()->count());
+
+        // Real untracked .env credentials provision an active Owner (System Admin) idempotently
+        config()->set('servio.system_admin', [
+            'name' => 'Servio Super Admin',
+            'email' => 'SuperAdmin@Servio.Local',
+            'password' => 'supersecret123',
+        ]);
+
+        $this->seed(\Database\Seeders\SystemAdminSeeder::class);
+        $this->seed(\Database\Seeders\SystemAdminSeeder::class);
+
+        $this->assertSame(1, User::query()->count());
+        $owner = User::query()->firstOrFail();
+        $this->assertSame('superadmin@servio.local', $owner->email);
+        $this->assertSame(User::ROLE_ADMIN, $owner->role);
+        $this->assertTrue($owner->is_owner);
+        $this->assertTrue($owner->is_active);
+        $this->assertFalse($owner->must_change_password);
+
+        // Setup is now locked and the provisioned System Admin can sign in immediately
+        $this->getJson('/api/setup/status')->assertOk()->assertJson(['needs_setup' => false]);
+        $this->postJson('/api/login', [
+            'email' => 'superadmin@servio.local',
+            'password' => 'supersecret123',
+        ])->assertOk()
+            ->assertJsonPath('user.is_owner', true);
     }
 }

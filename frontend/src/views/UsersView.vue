@@ -7,12 +7,18 @@
           Staff &amp; Access
         </h1>
         <p class="text-sm text-[var(--color-muted)]">
-          Approve pending sign-ups, manage roles, or disable inactive team accounts.
+          {{ authStore.isSuperAdmin ? 'Create Manager (Admin) and station accounts, manage roles, or disable inactive team accounts.' : 'View staff accounts and manage station access. Only the System Admin (Super Admin) can create new accounts.' }}
         </p>
       </div>
 
-      <BaseButton variant="primary" size="sm" icon="plus" @click="openAddModal">
-        Add Staff
+      <BaseButton
+        v-if="authStore.isSuperAdmin"
+        variant="primary"
+        size="sm"
+        icon="plus"
+        @click="openAddModal"
+      >
+        Add Account
       </BaseButton>
     </header>
 
@@ -49,7 +55,7 @@
               {{ applicant.name }}
             </p>
             <p class="text-xs text-[var(--color-muted)] truncate">
-              {{ formatRoleLabel(applicant.role) }} · {{ maskEmail(applicant.email) }}
+              {{ formatUserRoleLabel(applicant) }} · {{ maskEmail(applicant.email) }}
             </p>
           </div>
           <BaseButton
@@ -150,27 +156,28 @@
               </div>
             </div>
             <span
-              class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] text-[var(--color-ink)] border border-[var(--color-line)] text-sm font-medium shrink-0"
+              class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-medium shrink-0 border"
+              :class="staff.is_owner ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/30 font-semibold' : 'bg-[var(--color-surface-alt)] text-[var(--color-ink)] border-[var(--color-line)]'"
             >
-              {{ formatRoleLabel(staff.role) }}
+              {{ formatUserRoleLabel(staff) }}
             </span>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <BaseSwitch
               :model-value="staff.is_active"
-              :label="staff.is_active ? 'Approved' : 'Needs approval / Off'"
-              :disabled="staff.id === authStore.user?.id"
+              :label="staff.is_active ? 'Active' : 'Inactive'"
+              :disabled="staff.id === authStore.user?.id || !canManageUser(staff)"
               @update:model-value="handleToggleActive(staff)"
             />
             <div class="flex flex-wrap items-center gap-1.5">
-              <BaseButton variant="ghost" size="sm" @click="openEditModal(staff)">
+              <BaseButton v-if="canManageUser(staff)" variant="ghost" size="sm" @click="openEditModal(staff)">
                 Edit
               </BaseButton>
-              <BaseButton variant="outline" size="sm" @click="openResetModal(staff)">
+              <BaseButton v-if="canManageUser(staff)" variant="outline" size="sm" @click="openResetModal(staff)">
                 Reset password
               </BaseButton>
               <BaseButton
-                v-if="staff.id !== authStore.user?.id"
+                v-if="staff.id !== authStore.user?.id && canManageUser(staff)"
                 variant="ghost"
                 size="sm"
                 icon="trash"
@@ -223,25 +230,27 @@
               </td>
               <td class="py-4 px-4">
                 <span
-                  class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] text-[var(--color-ink)] border border-[var(--color-line)] text-sm font-medium"
+                  class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-medium border"
+                  :class="staff.is_owner ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/30 font-semibold' : 'bg-[var(--color-surface-alt)] text-[var(--color-ink)] border-[var(--color-line)]'"
                 >
-                  {{ formatRoleLabel(staff.role) }}
+                  {{ formatUserRoleLabel(staff) }}
                 </span>
               </td>
               <td class="py-4 px-4">
                 <BaseSwitch
                   :model-value="staff.is_active"
-                  :label="staff.is_active ? 'Approved' : 'Needs approval / Off'"
-                  :disabled="staff.id === authStore.user?.id"
+                  :label="staff.is_active ? 'Active' : 'Inactive'"
+                  :disabled="staff.id === authStore.user?.id || !canManageUser(staff)"
                   @update:model-value="handleToggleActive(staff)"
                 />
               </td>
               <td class="py-4 px-5 text-right">
                 <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                  <BaseButton variant="ghost" size="sm" @click="openEditModal(staff)">
+                  <BaseButton v-if="canManageUser(staff)" variant="ghost" size="sm" @click="openEditModal(staff)">
                     Edit
                   </BaseButton>
                   <BaseButton
+                    v-if="canManageUser(staff)"
                     variant="outline"
                     size="sm"
                     @click="openResetModal(staff)"
@@ -249,7 +258,7 @@
                     Reset password
                   </BaseButton>
                   <BaseButton
-                    v-if="staff.id !== authStore.user?.id"
+                    v-if="staff.id !== authStore.user?.id && canManageUser(staff)"
                     variant="ghost"
                     size="sm"
                     icon="trash"
@@ -560,7 +569,7 @@
           <BaseSelect
             id="edit-staff-role"
             v-model="editForm.role"
-            :options="roleOptions"
+            :options="editRoleOptions"
             :disabled="editTarget?.id === authStore.user?.id"
             aria-label="Staff role"
           />
@@ -637,8 +646,15 @@ const roleOptions: SelectOption<Role>[] = [
   { label: 'Hostess', value: 'hostess' },
   { label: 'Cashier', value: 'cashier' },
   { label: 'Kitchen', value: 'kitchen' },
-  { label: 'Admin', value: 'admin' },
+  { label: 'Admin (Manager)', value: 'admin' },
 ]
+
+const editRoleOptions = computed<SelectOption<Role>[]>(() => {
+  if (authStore.isSuperAdmin || editTarget.value?.role === 'admin') {
+    return roleOptions
+  }
+  return roleOptions.filter((opt) => opt.value !== 'admin')
+})
 
 type StaffFilter = 'all' | 'pending' | 'active' | Role
 const staffFilter = ref<StaffFilter>('all')
@@ -763,10 +779,22 @@ const toggleRevealEmail = (id: number) => {
 }
 
 const formatRoleLabel = (role: Role): string => {
-  if (role === 'admin') return 'Admin'
+  if (role === 'admin') return 'Admin (Manager)'
   if (role === 'kitchen') return 'Kitchen'
   if (role === 'cashier') return 'Cashier'
   return 'Hostess'
+}
+
+const formatUserRoleLabel = (user: User): string => {
+  if (user.role === 'admin' && user.is_owner) return 'System Admin (Super Admin)'
+  return formatRoleLabel(user.role)
+}
+
+const canManageUser = (target: User): boolean => {
+  if (authStore.isSuperAdmin) return true
+  if (target.id === authStore.user?.id) return true
+  if (target.is_owner || target.role === 'admin') return false
+  return true
 }
 
 const handleToggleActive = async (staff: User) => {

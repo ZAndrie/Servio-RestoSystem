@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SetupAdminRequest extends FormRequest
 {
-    public const LOCKED_MESSAGE = 'Store setup is already complete. Please sign in or ask an existing Admin to add your account.';
+    public const LOCKED_MESSAGE = 'System Admin setup is already complete. Please sign in or ask the Owner to create your account.';
 
     public function authorize(): bool
     {

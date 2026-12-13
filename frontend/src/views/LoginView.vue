@@ -104,7 +104,7 @@
           Welcome back
         </h1>
         <p class="text-sm text-[var(--color-muted)] leading-snug text-pretty">
-          Enter the email and password approved by your restaurant manager.
+          Enter the email and password issued by your System Admin (Super Admin).
         </p>
       </header>
 
@@ -208,17 +208,6 @@
           </BaseButton>
         </div>
       </form>
-
-      <p class="pt-1 text-center text-sm text-[var(--color-muted)]">
-        New to the team?
-        <router-link
-          to="/register"
-          class="font-semibold text-[var(--color-accent)] hover:underline ml-1"
-          @click="authStore.error = null"
-        >
-          Create an account
-        </router-link>
-      </p>
 
       <!-- Progressive Disclosure Demo Access (Strictly compiled only when USE_MOCK is true) -->
       <div v-if="isMockMode" class="pt-2.5 border-t border-[var(--color-line)] space-y-2">
