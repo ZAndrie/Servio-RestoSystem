@@ -1,10 +1,10 @@
 <template>
-  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+  <main class="servio-page servio-stack">
     <!-- Unified Header & Underline Tabs -->
     <header class="border-b border-[var(--color-line)]">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
-        <div>
-          <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--color-ink)]">
+        <div class="min-w-0">
+          <h1 class="servio-page-title text-[var(--color-ink)]">
             {{ authStore.isCashier ? 'Daily Audit & Shift Closeout' : 'Shift & Audit' }}
           </h1>
           <p class="text-sm text-[var(--color-muted)]">

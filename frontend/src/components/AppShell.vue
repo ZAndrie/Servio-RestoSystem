@@ -9,20 +9,24 @@
       Skip to main content
     </a>
 
-    <!-- Desktop (224px) & Tablet (72px icon rail) Midnight Obsidian Sidebar -->
+    <!-- Desktop (244px-260px) & Tablet (72px icon rail) Midnight Obsidian Sidebar -->
     <aside
       v-if="showNavigation"
       aria-label="Primary navigation"
-      class="hidden md:flex flex-col justify-between shrink-0 w-[72px] xl:w-[224px] bg-[var(--color-sidebar)] text-[var(--color-sidebar-ink)] border-r border-[var(--color-sidebar-line)] sticky top-0 h-[100dvh] py-5 px-2.5 xl:px-3.5 no-print transition-ui"
+      class="hidden md:flex flex-col justify-between shrink-0 w-[72px] xl:w-[244px] 2xl:w-[260px] bg-[var(--color-sidebar)] text-[var(--color-sidebar-ink)] border-r border-[var(--color-sidebar-line)] sticky top-0 h-[100dvh] py-2.5 px-2 xl:px-3.5 no-print transition-ui"
     >
-      <div class="space-y-5 min-h-0 flex-1 overflow-y-auto pr-0.5">
+      <div class="space-y-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
         <router-link
           :to="homeRoute"
-          class="flex items-center justify-center xl:justify-start gap-3 px-1.5 py-0.5 rounded-[var(--radius-input)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent-soft)]"
+          class="flex items-center justify-center xl:justify-start gap-2.5 px-1 py-0.5 rounded-[var(--radius-input)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent-soft)]"
           aria-label="Servio home"
         >
-          <ServioLogo dark variant="icon" size="md" class="xl:hidden" alt="Servio" />
-          <ServioLogo dark size="sm" class="hidden xl:inline-flex" alt="Servio" />
+          <span class="xl:hidden inline-flex">
+            <ServioLogo dark variant="icon" size="md" alt="Servio" />
+          </span>
+          <span class="hidden xl:inline-flex">
+            <ServioLogo dark size="sm" alt="Servio" />
+          </span>
           <div class="hidden xl:block min-w-0">
             <p class="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-accent-bright)] leading-tight">
               Restaurant
@@ -33,26 +37,26 @@
           </div>
         </router-link>
 
-        <nav class="space-y-4" aria-label="Workspace screens">
+        <nav class="space-y-2" aria-label="Workspace screens">
           <div
             v-for="(group, groupIdx) in navGroups"
             :key="group.heading || `g-${groupIdx}`"
-            :class="groupIdx > 0 ? 'pt-3 border-t border-white/[0.08]' : ''"
+            :class="groupIdx > 0 ? 'pt-2 border-t border-white/[0.08]' : ''"
           >
             <p
               v-if="group.heading"
-              class="hidden xl:block px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-sidebar-muted)]/75"
+              class="hidden xl:block px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--color-sidebar-muted)]/75"
             >
               {{ group.heading }}
             </p>
-            <div class="flex flex-col gap-1">
+            <div class="flex flex-col gap-0.5">
               <router-link
                 v-for="item in group.items"
                 :key="item.to"
                 :to="item.to"
                 :title="item.label"
                 :aria-label="item.badge && item.badge > 0 ? `${item.label} (${item.badge})` : item.label"
-                class="group relative flex items-center justify-center xl:justify-start gap-2.5 min-h-[40px] px-2.5 xl:px-3 rounded-[var(--radius-input)] text-sm font-medium border transition-ui"
+                class="group relative flex items-center justify-center xl:justify-start gap-2.5 min-h-[35px] px-2.5 xl:px-3 rounded-[var(--radius-input)] text-sm font-medium border transition-ui"
                 :class="
                   isNavActive(item)
                     ? 'bg-white/[0.09] text-white border-white/10 shadow-xs font-semibold'
@@ -96,8 +100,8 @@
       </div>
 
       <!-- Staff Shift Card + Sign Out -->
-      <div class="pt-3 border-t border-[var(--color-sidebar-line)] space-y-2">
-        <div class="hidden xl:flex items-center gap-2.5 px-2.5 py-2 rounded-[var(--radius-input)] bg-white/[0.03] border border-white/[0.06]">
+      <div class="pt-2 border-t border-[var(--color-sidebar-line)] space-y-1 shrink-0">
+        <div class="hidden xl:flex items-center gap-2.5 px-2.5 py-1.5 rounded-[var(--radius-input)] bg-white/[0.03] border border-white/[0.06]">
           <span class="w-2 h-2 rounded-full bg-[var(--color-kds-leaf)] shrink-0" aria-hidden="true" />
           <div class="min-w-0">
             <p class="text-sm font-semibold text-white truncate leading-tight">
@@ -111,7 +115,7 @@
 
         <button
           type="button"
-          class="w-full min-h-[42px] px-2.5 xl:px-3 rounded-[var(--radius-input)] flex items-center justify-center xl:justify-start gap-2.5 text-sm font-medium text-[var(--color-sidebar-muted)] hover:text-white hover:bg-white/[0.05] transition-ui cursor-pointer"
+          class="w-full min-h-[36px] px-2.5 xl:px-3 rounded-[var(--radius-input)] flex items-center justify-center xl:justify-start gap-2.5 text-sm font-medium text-[var(--color-sidebar-muted)] hover:text-white hover:bg-white/[0.05] transition-ui cursor-pointer"
           aria-label="Sign out"
           title="Sign out"
           @click="handleLogout"
@@ -351,7 +355,11 @@ const isNavActive = (item: NavItem) => {
 const handleLogout = async () => {
   ordersStore.clearSessionData()
   cartStore.resetAll()
-  await authStore.logout()
-  router.push('/login')
+  authStore.loggingOut = true
+  try {
+    await router.replace('/login')
+  } finally {
+    void authStore.logout()
+  }
 }
 </script>

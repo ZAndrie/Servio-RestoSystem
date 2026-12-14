@@ -1,9 +1,9 @@
 <template>
-  <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-6">
+  <main class="servio-page servio-stack">
     <!-- Compact Architectural Header -->
-    <header class="border-b border-[var(--color-line)] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
-        <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--color-ink)]">
+    <header class="border-b border-[var(--color-line)] pb-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="servio-page-title text-[var(--color-ink)]">
           Staff &amp; Access
         </h1>
         <p class="text-sm text-[var(--color-muted)]">
@@ -289,16 +289,16 @@
       title="Register staff member"
       subtitle="New accounts prompt for a password change on first sign-in."
     >
-      <form id="staff-create-form" novalidate class="space-y-4" @submit.prevent="handleCreateUser">
+      <form id="staff-create-form" novalidate class="space-y-2.5" @submit.prevent="handleCreateUser">
         <div
           v-if="createErrors.server"
           role="alert"
-          class="px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/45 text-sm font-semibold text-[var(--color-berry-ink)]"
+          class="px-3.5 py-2 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/45 text-sm font-semibold text-[var(--color-berry-ink)]"
         >
           {{ createErrors.server }}
         </div>
 
-        <div class="space-y-1.5">
+        <div class="space-y-1">
           <label for="staff-name" class="block text-sm font-medium text-[var(--color-ink)]">
             Full name
           </label>
@@ -310,7 +310,7 @@
             placeholder="e.g. Marco Villanueva"
             :aria-invalid="createErrors.name ? 'true' : undefined"
             :aria-describedby="createErrors.name ? 'staff-name-error' : undefined"
-            class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            class="w-full min-h-[40px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
             :class="createErrors.name ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
             @input="createErrors.name = ''; createErrors.server = ''"
           />
@@ -324,8 +324,8 @@
           </p>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div class="space-y-1.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
             <label for="staff-email" class="block text-sm font-medium text-[var(--color-ink)]">
               Email address
             </label>
@@ -338,7 +338,7 @@
               placeholder="e.g. marco@yourrestaurant.com"
               :aria-invalid="createErrors.email ? 'true' : undefined"
               :aria-describedby="createErrors.email ? 'staff-email-error' : undefined"
-              class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              class="w-full min-h-[40px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
               :class="createErrors.email ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
               @input="createErrors.email = ''; createErrors.server = ''"
             />
@@ -352,7 +352,7 @@
             </p>
           </div>
 
-          <div class="space-y-1.5">
+          <div class="space-y-1">
             <label for="staff-role" class="block text-sm font-medium text-[var(--color-ink)]">
               Role
             </label>
@@ -365,14 +365,14 @@
           </div>
         </div>
 
-        <div class="space-y-1.5">
+        <div class="space-y-1">
           <div class="flex items-center justify-between gap-2">
             <label for="staff-pass" class="block text-sm font-medium text-[var(--color-ink)]">
               Temporary password
             </label>
             <button
               type="button"
-              class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
+              class="min-h-[32px] px-2.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
               @click="fillGeneratedCreatePassword"
             >
               Generate strong password
@@ -389,13 +389,13 @@
               placeholder="Enter or generate at least 6 characters"
               :aria-invalid="createErrors.password ? 'true' : undefined"
               :aria-describedby="createErrors.password ? 'staff-pass-error' : undefined"
-              class="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base font-mono text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              class="flex-1 min-w-0 min-h-[40px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base font-mono text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
               :class="createErrors.password ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
               @input="createErrors.password = ''; createErrors.server = ''"
             />
             <button
               type="button"
-              class="min-h-[44px] px-3.5 rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
+              class="min-h-[40px] px-3.5 rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
               :aria-pressed="showCreatePassword"
               @click="showCreatePassword = !showCreatePassword"
             >
@@ -515,19 +515,19 @@
       :model-value="Boolean(editTarget)"
       title="Edit staff member"
       :subtitle="editTarget ? `Update profile or role for ${editTarget.name}` : ''"
-      max-width="sm"
+      max-width="md"
       @update:model-value="(open) => { if (!open) editTarget = null }"
     >
-      <form id="staff-edit-form" novalidate class="space-y-4" @submit.prevent="handleUpdateUser">
+      <form id="staff-edit-form" novalidate class="space-y-2.5" @submit.prevent="handleUpdateUser">
         <div
           v-if="editErrors.server"
           role="alert"
-          class="px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/45 text-sm font-semibold text-[var(--color-berry-ink)]"
+          class="px-3.5 py-2 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/45 text-sm font-semibold text-[var(--color-berry-ink)]"
         >
           {{ editErrors.server }}
         </div>
 
-        <div class="space-y-1.5">
+        <div class="space-y-1">
           <label for="edit-staff-name" class="block text-sm font-medium text-[var(--color-ink)]">
             Full name
           </label>
@@ -536,7 +536,7 @@
             v-model="editForm.name"
             type="text"
             required
-            class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            class="w-full min-h-[40px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
             @input="editErrors.name = ''; editErrors.server = ''"
           />
           <p v-if="editErrors.name" role="alert" class="text-sm font-semibold text-[var(--color-berry-ink)]">
@@ -544,38 +544,40 @@
           </p>
         </div>
 
-        <div class="space-y-1.5">
-          <label for="edit-staff-email" class="block text-sm font-medium text-[var(--color-ink)]">
-            Email address
-          </label>
-          <input
-            id="edit-staff-email"
-            v-model="editForm.email"
-            type="email"
-            required
-            autocomplete="off"
-            class="w-full min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-            @input="editErrors.email = ''; editErrors.server = ''"
-          />
-          <p v-if="editErrors.email" role="alert" class="text-sm font-semibold text-[var(--color-berry-ink)]">
-            {{ editErrors.email }}
-          </p>
-        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-1">
+            <label for="edit-staff-email" class="block text-sm font-medium text-[var(--color-ink)]">
+              Email address
+            </label>
+            <input
+              id="edit-staff-email"
+              v-model="editForm.email"
+              type="email"
+              required
+              autocomplete="off"
+              class="w-full min-h-[40px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              @input="editErrors.email = ''; editErrors.server = ''"
+            />
+            <p v-if="editErrors.email" role="alert" class="text-sm font-semibold text-[var(--color-berry-ink)]">
+              {{ editErrors.email }}
+            </p>
+          </div>
 
-        <div class="space-y-1.5">
-          <label for="edit-staff-role" class="block text-sm font-medium text-[var(--color-ink)]">
-            Role
-          </label>
-          <BaseSelect
-            id="edit-staff-role"
-            v-model="editForm.role"
-            :options="editRoleOptions"
-            :disabled="editTarget?.id === authStore.user?.id"
-            aria-label="Staff role"
-          />
-          <p v-if="editTarget?.id === authStore.user?.id" class="text-xs text-[var(--color-muted)]">
-            You cannot change your own admin role while signed in.
-          </p>
+          <div class="space-y-1">
+            <label for="edit-staff-role" class="block text-sm font-medium text-[var(--color-ink)]">
+              Role
+            </label>
+            <BaseSelect
+              id="edit-staff-role"
+              v-model="editForm.role"
+              :options="editRoleOptions"
+              :disabled="editTarget?.id === authStore.user?.id"
+              aria-label="Staff role"
+            />
+            <p v-if="editTarget?.id === authStore.user?.id" class="text-xs text-[var(--color-muted)]">
+              You cannot change your own admin role while signed in.
+            </p>
+          </div>
         </div>
       </form>
 

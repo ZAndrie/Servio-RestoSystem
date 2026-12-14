@@ -2,29 +2,29 @@
   <!-- Kitchen Display: Full-screen, NO sidebar, dark warm-espresso palette (>= 7:1 contrast, >= 20px text) -->
   <div class="min-h-[100dvh] bg-[var(--color-kds-bg)] text-[var(--color-kds-ink)] flex flex-col">
     <!-- Top Kitchen Status Bar -->
-    <header class="px-5 sm:px-6 py-4 border-b border-[var(--color-kds-line)] flex flex-wrap items-center justify-between gap-4 safe-pt">
+    <header class="px-[clamp(0.875rem,2vw,2rem)] py-3 sm:py-4 border-b border-[var(--color-kds-line)] flex flex-wrap items-center justify-between gap-3 safe-pt">
       <div class="flex items-center gap-3">
         <ServioLogo dark variant="icon" size="md" alt="Servio" />
         <div>
-          <h1 class="font-display text-xl font-bold text-[var(--color-kds-ink)]">
+          <h1 class="font-display text-lg sm:text-xl font-bold text-[var(--color-kds-ink)]">
             Kitchen Board
           </h1>
-          <p class="text-sm text-[var(--color-kds-muted)] tabular-nums">
+          <p class="text-xs sm:text-sm text-[var(--color-kds-muted)] tabular-nums">
             {{ lastSyncedText }}
           </p>
         </div>
       </div>
 
       <!-- Ticket Counts + Staff Actions -->
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="flex items-center gap-2 text-sm font-bold tabular-nums">
-          <span class="px-3.5 py-2 rounded-[var(--radius-input)] bg-[var(--color-kds-honey)]/15 text-[var(--color-kds-honey)] border border-[var(--color-kds-honey)]/35">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-bold tabular-nums">
+          <span class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-[var(--radius-input)] bg-[var(--color-kds-honey)]/15 text-[var(--color-kds-honey)] border border-[var(--color-kds-honey)]/35">
             {{ ordersStore.kdsPendingOrders.length }} New
           </span>
-          <span class="px-3.5 py-2 rounded-[var(--radius-input)] bg-[var(--color-kds-pot)]/15 text-[var(--color-kds-pot)] border border-[var(--color-kds-pot)]/35">
+          <span class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-[var(--radius-input)] bg-[var(--color-kds-pot)]/15 text-[var(--color-kds-pot)] border border-[var(--color-kds-pot)]/35">
             {{ ordersStore.kdsPreparingOrders.length }} Cooking
           </span>
-          <span class="px-3.5 py-2 rounded-[var(--radius-input)] bg-[var(--color-kds-leaf)]/15 text-[var(--color-kds-leaf)] border border-[var(--color-kds-leaf)]/35">
+          <span class="px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-[var(--radius-input)] bg-[var(--color-kds-leaf)]/15 text-[var(--color-kds-leaf)] border border-[var(--color-kds-leaf)]/35">
             {{ ordersStore.kdsReadyOrders.length }} Ready
           </span>
         </div>
@@ -32,7 +32,7 @@
         <button
           v-if="authStore.isAdmin"
           type="button"
-          class="min-h-[48px] px-4 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border border-[var(--color-kds-line)] text-[var(--color-kds-ink)] text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
+          class="min-h-[42px] sm:min-h-[48px] px-3 sm:px-4 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border border-[var(--color-kds-line)] text-[var(--color-kds-ink)] text-sm sm:text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
           @click="router.push('/admin/dashboard')"
         >
           <BaseIcon name="arrow-left" :size="18" />
@@ -41,7 +41,7 @@
 
         <button
           type="button"
-          class="min-h-[48px] px-4 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border border-[var(--color-kds-line)] text-[var(--color-kds-ink)] text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
+          class="min-h-[42px] sm:min-h-[48px] px-3 sm:px-4 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border border-[var(--color-kds-line)] text-[var(--color-kds-ink)] text-sm sm:text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
           @click="handleLogout"
         >
           <BaseIcon name="logout" :size="18" />
@@ -50,8 +50,8 @@
       </div>
     </header>
 
-    <!-- Main Preparation Board (2 Primary Columns: Pending | Preparing) -->
-    <main class="flex-1 p-5 sm:p-6 safe-pb space-y-6">
+    <!-- Main Preparation Board (Fluid Columns Across Tablets to Wall KDS Displays) -->
+    <main class="flex-1 w-full max-w-[1840px] mx-auto px-[clamp(0.875rem,2vw,2rem)] py-[clamp(0.75rem,2dvh,1.5rem)] safe-pb space-y-5">
       <!-- Error State -->
       <div
         v-if="ordersStore.error"
@@ -94,7 +94,7 @@
             </p>
           </div>
 
-          <div v-else class="space-y-4">
+          <div v-else class="grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start">
             <OrderCard
               v-for="order in ordersStore.kdsPendingOrders"
               :key="order.id"
@@ -143,7 +143,7 @@
             </p>
           </div>
 
-          <div v-else class="space-y-4">
+          <div v-else class="grid grid-cols-1 2xl:grid-cols-2 gap-4 items-start">
             <OrderCard
               v-for="order in ordersStore.kdsPreparingOrders"
               :key="order.id"
@@ -239,7 +239,11 @@ const lastSyncedText = computed(() =>
 
 const handleLogout = async () => {
   ordersStore.clearSessionData()
-  await authStore.logout()
-  router.push('/login')
+  authStore.loggingOut = true
+  try {
+    await router.replace('/login')
+  } finally {
+    void authStore.logout()
+  }
 }
 </script>

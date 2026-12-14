@@ -1,10 +1,10 @@
 <template>
-  <main class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4">
+  <main class="servio-page servio-stack">
     <!-- Unified Header & Underline Navigation -->
     <header class="border-b border-[var(--color-line)]">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
-        <div>
-          <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--color-ink)]">
+        <div class="min-w-0">
+          <h1 class="servio-page-title text-[var(--color-ink)]">
             Menu &amp; Promos
           </h1>
           <p class="text-sm text-[var(--color-muted)]">
@@ -390,170 +390,174 @@
       </div>
     </section>
 
-    <!-- Add / Edit Dish Modal -->
+    <!-- Add / Edit Dish Modal (Wide 2-column layout so full form fits cleanly without vertical scrollbars) -->
     <BaseDialog
       v-model="isEditorOpen"
       :title="form.id ? 'Edit dish' : 'Add new dish'"
       subtitle="Price changes only apply to new orders — past receipts stay untouched."
-      max-width="md"
+      max-width="lg"
     >
-      <form id="dish-editor-form" class="space-y-4" @submit.prevent="saveDish">
-        <div class="space-y-2">
-          <label class="block text-sm font-semibold text-[var(--color-ink)]">
-            Dish photo (optional)
-          </label>
-          <input
-            ref="fileInputRef"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            class="sr-only"
-            @change="handleFileSelect"
-          />
-
-          <div
-            v-if="imagePreviewUrl"
-            class="rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-bg)] overflow-hidden"
-          >
-            <div class="p-3 bg-[var(--color-surface-alt)]/60 flex items-center justify-center">
-              <div class="w-full max-w-[260px] rounded-[var(--radius-input)] overflow-hidden border border-[var(--color-line)]">
-                <DishArtwork
-                  :name="form.name || 'Dish preview'"
-                  :image="imagePreviewUrl"
-                />
-              </div>
-            </div>
-            <div class="px-3.5 py-2 flex items-center justify-between gap-2 border-t border-[var(--color-line)]">
-              <span class="text-xs text-[var(--color-muted)] truncate">{{ selectedFileName || 'Current dish photo' }}</span>
-              <div class="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  class="min-h-[36px] px-2.5 rounded text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] cursor-pointer"
-                  @click="triggerFilePicker"
-                >
-                  Change photo
-                </button>
-                <button
-                  type="button"
-                  class="min-h-[36px] px-2.5 rounded text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)] cursor-pointer"
-                  @click="removePhoto"
-                >
-                  Remove
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <button
-            v-else
-            type="button"
-            class="w-full min-h-[112px] px-4 py-4 rounded-[var(--radius-input)] border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-center transition-ui cursor-pointer"
-            :class="
-              isDraggingFile
-                ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)]'
-                : 'border-[var(--color-line-strong)] bg-[var(--color-bg)] hover:border-[var(--color-accent)]'
-            "
-            @click="triggerFilePicker"
-            @dragover.prevent="isDraggingFile = true"
-            @dragleave.prevent="isDraggingFile = false"
-            @drop.prevent="handleFileDrop"
-          >
-            <BaseIcon name="upload" :size="18" custom-class="text-[var(--color-accent)]" />
-            <span class="text-sm font-semibold text-[var(--color-ink)]">Upload dish photo</span>
-            <span class="text-xs text-[var(--color-muted)]">JPG, PNG, or WebP (max 5 MB)</span>
-          </button>
-
-          <p v-if="uploadError" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
-            {{ uploadError }}
-          </p>
-        </div>
-
-        <div class="space-y-1.5">
-          <label for="dish-name" class="block text-sm font-semibold text-[var(--color-ink)]">Dish name</label>
-          <input
-            id="dish-name"
-            v-model="form.name"
-            type="text"
-            required
-            placeholder="e.g. Sinigang na Baboy"
-            :aria-invalid="formErrors.name ? 'true' : undefined"
-            class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-            :class="formErrors.name ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
-            @input="formErrors.name = ''"
-          />
-          <p v-if="formErrors.name" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
-            {{ formErrors.name }}
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+      <form id="dish-editor-form" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start" @submit.prevent="saveDish">
+        <div class="md:col-span-5 space-y-3">
           <div class="space-y-1.5">
-            <label for="dish-category" class="block text-sm font-semibold text-[var(--color-ink)]">Category</label>
-            <BaseSelect id="dish-category" v-model="form.category_id" :options="categorySelectOptions" aria-label="Category" />
-          </div>
-
-          <div class="space-y-1.5">
-            <label for="dish-price" class="block text-sm font-semibold text-[var(--color-ink)]">Price (PHP)</label>
+            <label class="block text-sm font-semibold text-[var(--color-ink)]">
+              Dish photo (optional)
+            </label>
             <input
-              id="dish-price"
-              v-model.number="form.price"
-              type="number"
-              min="1"
-              step="0.01"
-              required
-              :aria-invalid="formErrors.price ? 'true' : undefined"
-              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-              :class="formErrors.price ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
-              @input="formErrors.price = ''"
+              ref="fileInputRef"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              class="sr-only"
+              @change="handleFileSelect"
             />
-            <p v-if="formErrors.price" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
-              {{ formErrors.price }}
+
+            <div
+              v-if="imagePreviewUrl"
+              class="rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-bg)] overflow-hidden"
+            >
+              <div class="p-2.5 bg-[var(--color-surface-alt)]/60 flex items-center justify-center">
+                <div class="w-full max-w-[220px] rounded-[var(--radius-input)] overflow-hidden border border-[var(--color-line)]">
+                  <DishArtwork
+                    :name="form.name || 'Dish preview'"
+                    :image="imagePreviewUrl"
+                  />
+                </div>
+              </div>
+              <div class="px-3 py-1.5 flex items-center justify-between gap-2 border-t border-[var(--color-line)]">
+                <span class="text-xs text-[var(--color-muted)] truncate">{{ selectedFileName || 'Current photo' }}</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    class="min-h-[32px] px-2 rounded text-xs font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] cursor-pointer"
+                    @click="triggerFilePicker"
+                  >
+                    Change
+                  </button>
+                  <button
+                    type="button"
+                    class="min-h-[32px] px-2 rounded text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)] cursor-pointer"
+                    @click="removePhoto"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <button
+              v-else
+              type="button"
+              class="w-full min-h-[120px] px-4 py-4 rounded-[var(--radius-input)] border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-center transition-ui cursor-pointer"
+              :class="
+                isDraggingFile
+                  ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)]'
+                  : 'border-[var(--color-line-strong)] bg-[var(--color-bg)] hover:border-[var(--color-accent)]'
+              "
+              @click="triggerFilePicker"
+              @dragover.prevent="isDraggingFile = true"
+              @dragleave.prevent="isDraggingFile = false"
+              @drop.prevent="handleFileDrop"
+            >
+              <BaseIcon name="upload" :size="18" custom-class="text-[var(--color-accent)]" />
+              <span class="text-sm font-semibold text-[var(--color-ink)]">Upload dish photo</span>
+              <span class="text-xs text-[var(--color-muted)]">JPG, PNG, or WebP (max 5 MB)</span>
+            </button>
+
+            <p v-if="uploadError" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
+              {{ uploadError }}
             </p>
           </div>
-        </div>
 
-        <div class="space-y-1.5">
-          <label for="dish-desc" class="block text-sm font-semibold text-[var(--color-ink)]">Description</label>
-          <textarea
-            id="dish-desc"
-            v-model="form.description"
-            rows="2"
-            placeholder="Brief ingredient note if helpful"
-            class="w-full px-3 py-2 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-          />
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div class="space-y-1.5">
-            <label for="dish-daily-stock" class="block text-sm font-semibold text-[var(--color-ink)]">Daily portion limit</label>
-            <input
-              id="dish-daily-stock"
-              v-model="form.daily_stock"
-              type="number"
-              min="0"
-              max="9999"
-              step="1"
-              placeholder="Unlimited"
-              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-            />
-          </div>
-
-          <div class="space-y-1.5">
-            <label for="dish-low-threshold" class="block text-sm font-semibold text-[var(--color-ink)]">Low-stock alert at</label>
-            <input
-              id="dish-low-threshold"
-              v-model.number="form.low_stock_threshold"
-              type="number"
-              min="1"
-              max="100"
-              step="1"
-              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-            />
+          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)]">
+            <span id="dish-popular-label" class="text-sm font-semibold text-[var(--color-ink)]">Mark as Popular dish</span>
+            <BaseSwitch v-model="form.is_popular" aria-labelledby="dish-popular-label" />
           </div>
         </div>
 
-        <div class="flex items-center justify-between pt-1">
-          <span id="dish-popular-label" class="text-sm font-semibold text-[var(--color-ink)]">Mark as Popular dish</span>
-          <BaseSwitch v-model="form.is_popular" aria-labelledby="dish-popular-label" />
+        <div class="md:col-span-7 space-y-3">
+          <div class="space-y-1">
+            <label for="dish-name" class="block text-sm font-semibold text-[var(--color-ink)]">Dish name</label>
+            <input
+              id="dish-name"
+              v-model="form.name"
+              type="text"
+              required
+              placeholder="e.g. Sinigang na Baboy"
+              :aria-invalid="formErrors.name ? 'true' : undefined"
+              class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              :class="formErrors.name ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+              @input="formErrors.name = ''"
+            />
+            <p v-if="formErrors.name" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
+              {{ formErrors.name }}
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label for="dish-category" class="block text-sm font-semibold text-[var(--color-ink)]">Category</label>
+              <BaseSelect id="dish-category" v-model="form.category_id" :options="categorySelectOptions" aria-label="Category" />
+            </div>
+
+            <div class="space-y-1">
+              <label for="dish-price" class="block text-sm font-semibold text-[var(--color-ink)]">Price (PHP)</label>
+              <input
+                id="dish-price"
+                v-model.number="form.price"
+                type="number"
+                min="1"
+                step="0.01"
+                required
+                :aria-invalid="formErrors.price ? 'true' : undefined"
+                class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                :class="formErrors.price ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+                @input="formErrors.price = ''"
+              />
+              <p v-if="formErrors.price" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
+                {{ formErrors.price }}
+              </p>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label for="dish-desc" class="block text-sm font-semibold text-[var(--color-ink)]">Description</label>
+            <textarea
+              id="dish-desc"
+              v-model="form.description"
+              rows="2"
+              placeholder="Brief ingredient note if helpful"
+              class="w-full px-3 py-2 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label for="dish-daily-stock" class="block text-sm font-semibold text-[var(--color-ink)]">Daily portion limit</label>
+              <input
+                id="dish-daily-stock"
+                v-model="form.daily_stock"
+                type="number"
+                min="0"
+                max="9999"
+                step="1"
+                placeholder="Unlimited"
+                class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              />
+            </div>
+
+            <div class="space-y-1">
+              <label for="dish-low-threshold" class="block text-sm font-semibold text-[var(--color-ink)]">Low-stock alert at</label>
+              <input
+                id="dish-low-threshold"
+                v-model.number="form.low_stock_threshold"
+                type="number"
+                min="1"
+                max="100"
+                step="1"
+                class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              />
+            </div>
+          </div>
         </div>
       </form>
 
@@ -586,14 +590,14 @@
       subtitle="Add, rename, or remove empty categories across your catalog."
       max-width="md"
     >
-      <div class="space-y-4">
+      <div class="space-y-3">
         <form class="flex items-center gap-2" @submit.prevent="handleCreateCategory">
           <input
             v-model="newCategoryName"
             type="text"
             maxlength="60"
             placeholder="New category name (e.g. Breakfast)"
-            class="flex-1 min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            class="flex-1 min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
           />
           <BaseButton type="submit" variant="primary" size="md" :loading="isSavingCategory" :disabled="!newCategoryName.trim()">
             Add
@@ -601,7 +605,7 @@
         </form>
 
         <ul class="divide-y divide-[var(--color-line)] border-t border-[var(--color-line)]">
-          <li v-for="cat in menuStore.categories" :key="cat.id" class="py-2.5 flex items-center justify-between gap-2">
+          <li v-for="cat in menuStore.categories" :key="cat.id" class="py-2 flex items-center justify-between gap-2">
             <template v-if="editingCategoryId === cat.id">
               <input
                 v-model="editingCategoryName"

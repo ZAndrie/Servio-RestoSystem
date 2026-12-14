@@ -1,10 +1,10 @@
 <template>
-  <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-5">
+  <main class="servio-page servio-stack">
     <!-- Compact Architectural Header -->
-    <header class="border-b border-[var(--color-line)] pb-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-      <div class="space-y-0.5">
+    <header class="border-b border-[var(--color-line)] pb-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="space-y-0.5 min-w-0">
         <div class="flex items-center gap-2">
-          <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-[var(--color-ink)]">
+          <h1 class="servio-page-title text-[var(--color-ink)]">
             {{ isReportRoute ? 'Sales & BIR Report' : greeting }}
           </h1>
           <span

@@ -1,7 +1,7 @@
 <template>
   <div class="relative flex-1 flex min-h-[100dvh] bg-[var(--color-bg)]">
     <!-- Main Ordering Area -->
-    <main class="relative flex-1 min-w-0 flex flex-col px-4 sm:px-6 lg:px-8 pt-6 pb-28 md:pb-6 gap-5">
+    <main class="relative flex-1 min-w-0 max-w-[1440px] mx-auto flex flex-col px-[clamp(0.875rem,2vw,2rem)] pt-[clamp(0.75rem,1.9dvh,1.5rem)] pb-28 md:pb-6 gap-[clamp(0.75rem,1.6dvh,1.25rem)]">
       <!-- Top Flow Bar: Clean Typographic Step Rail + Quick Table Switcher -->
       <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="space-y-2 min-w-0">
@@ -43,10 +43,10 @@
             </span>
           </div>
 
-          <h1 class="font-display text-[1.65rem] sm:text-[2.125rem] leading-tight font-bold text-[var(--color-ink)]">
+          <h1 class="servio-page-title text-[var(--color-ink)]">
             {{ greeting }}
           </h1>
-          <p class="text-base text-[var(--color-muted)] text-pretty">
+          <p class="text-sm sm:text-base text-[var(--color-muted)] text-pretty">
             <template v-if="cartStore.isTakeout">
               Tap any dish below to build a takeout order.
             </template>
@@ -175,7 +175,7 @@
         </div>
         <div
           v-if="menuStore.isLoading && menuStore.items.length === 0"
-          class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
+          class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4"
           aria-busy="true"
         >
           <div
@@ -229,7 +229,7 @@
 
         <div
           v-else
-          class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
+          class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4"
         >
           <MenuCard
             v-for="item in displayedItems"
@@ -253,7 +253,7 @@
     <aside
       ref="orderPanelRef"
       aria-label="Current order draft"
-      class="hidden lg:flex flex-col w-[320px] xl:w-[356px] shrink-0 bg-[var(--color-surface)] border-l border-[var(--color-line)] shadow-[var(--shadow-card)] sticky top-0 h-[100dvh]"
+      class="hidden lg:flex flex-col w-[300px] xl:w-[348px] 2xl:w-[392px] shrink-0 bg-[var(--color-surface)] border-l border-[var(--color-line)] shadow-[var(--shadow-card)] sticky top-0 h-[100dvh]"
     >
       <OrderPanel
         :table-number="selectedTable?.table_number"
@@ -264,7 +264,7 @@
 
     <!-- Phone & Compact Tablet Sticky Order Bar -->
     <div
-      class="lg:hidden fixed inset-x-0 md:left-[76px] bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 z-30 px-4 pb-3 md:pb-4 safe-pb-bar pointer-events-none"
+      class="lg:hidden fixed inset-x-0 md:left-[72px] bottom-[calc(64px+env(safe-area-inset-bottom))] md:bottom-0 z-30 px-4 pb-3 md:pb-4 safe-pb-bar pointer-events-none"
     >
       <button
         type="button"

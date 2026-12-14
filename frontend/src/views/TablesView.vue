@@ -1,16 +1,16 @@
 <template>
-  <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-6">
+  <main class="servio-page servio-stack">
     <!-- Clean Typographic Step Rail + Greeting -->
-    <header class="flex flex-col md:flex-row md:items-end justify-between gap-4">
-      <div class="space-y-1.5">
+    <header class="flex flex-col lg:flex-row lg:items-end justify-between gap-3">
+      <div class="space-y-1 min-w-0">
         <p class="text-sm font-medium text-[var(--color-muted)]">
           Dining Room Floor
         </p>
 
-        <h1 class="font-display text-[1.65rem] sm:text-[2.125rem] font-bold text-[var(--color-ink)] leading-tight">
+        <h1 class="servio-page-title text-[var(--color-ink)]">
           {{ greeting }}
         </h1>
-        <p class="text-base text-[var(--color-muted)] text-pretty prose-measure">
+        <p class="servio-compact-hide-sub text-sm sm:text-base text-[var(--color-muted)] text-pretty prose-measure">
           Tap an open table to start an order, or select an occupied table to add dishes or clear.
         </p>
       </div>
@@ -94,7 +94,7 @@
     <!-- Loading Skeleton -->
     <div
       v-if="tablesStore.isLoading && tablesStore.tables.length === 0"
-      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+      class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5 sm:gap-4"
     >
       <div
         v-for="n in 8"
@@ -122,7 +122,7 @@
     <section
       v-else
       aria-label="Dining room floor plan"
-      class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"
+      class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3.5 sm:gap-4"
     >
       <article
         v-for="entry in filteredTables"
@@ -267,7 +267,7 @@
       subtitle="Configure the table label and seat count shown on the floor plan."
       max-width="sm"
     >
-      <form id="table-editor-form" novalidate class="space-y-4" @submit.prevent="saveTable">
+      <form id="table-editor-form" novalidate class="space-y-3" @submit.prevent="saveTable">
         <div
           v-if="tableErrors.server"
           role="alert"
@@ -400,14 +400,14 @@
       :model-value="Boolean(selectedOccupied)"
       :title="selectedOccupied ? `${friendlyTableName(selectedOccupied.table.table_number)} · ${selectedOccupied.order?.payment_status === 'unpaid' ? 'Awaiting Payment' : 'Dining'}` : ''"
       :subtitle="selectedOccupied?.order ? `${friendlyOrderStatus(selectedOccupied.order)} · ${selectedTableOrders.reduce((s, o) => s + o.items.reduce((q, i) => q + i.quantity, 0), 0)} items · ${formatCurrency(selectedTableOrders.reduce((s, o) => s + o.total, 0))}` : ''"
-      max-width="sm"
+      max-width="md"
       @update:model-value="(open) => { if (!open) closeOccupiedModal() }"
     >
-      <div v-if="selectedOccupied?.order" class="space-y-4">
+      <div v-if="selectedOccupied?.order" class="space-y-3">
         <div
           v-for="ord in selectedTableOrders"
           :key="ord.id"
-          class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3.5 space-y-2"
+          class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3 space-y-1.5"
         >
           <div class="flex items-center justify-between gap-2">
             <p class="text-sm font-medium text-[var(--color-muted)]">
@@ -441,13 +441,13 @@
           </ul>
         </div>
 
-        <div class="space-y-2.5">
+        <div class="space-y-2">
           <!-- If unpaid, cashiers/admins collect payment while hostesses view waiting notice -->
           <template v-if="selectedOccupied.order.payment_status === 'unpaid'">
             <BaseButton
               v-if="authStore.canCollectPayment"
               variant="primary"
-              size="lg"
+              size="md"
               icon="receipt"
               custom-class="w-full"
               @click="payOccupiedBill"
@@ -456,7 +456,7 @@
             </BaseButton>
             <div
               v-else
-              class="rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 p-3.5 text-sm font-semibold text-[var(--color-honey-ink)]"
+              class="rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/50 p-3 text-sm font-semibold text-[var(--color-honey-ink)]"
             >
               Waiting at Cashier counter for payment before cooking begins.
             </div>
@@ -466,7 +466,7 @@
           <template v-else>
             <BaseButton
               variant="primary"
-              size="lg"
+              size="md"
               icon="plus"
               custom-class="w-full"
               @click="addFoodToOccupied"
@@ -537,7 +537,7 @@
             <BaseButton
               v-else
               variant="dark"
-              size="lg"
+              size="md"
               icon="check"
               :loading="ordersStore.isSubmitting"
               custom-class="w-full"
@@ -549,7 +549,7 @@
 
           <BaseButton
             variant="outline"
-            size="lg"
+            size="md"
             icon="clock"
             custom-class="w-full"
             @click="viewOccupiedOrder"
