@@ -1,12 +1,12 @@
 <template>
-  <main class="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-6xl w-full mx-auto space-y-6">
+  <main class="servio-page servio-stack">
     <!-- Header -->
-    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-      <div class="space-y-1">
-        <h1 class="font-display text-[1.65rem] sm:text-[2.125rem] leading-tight font-bold text-[var(--color-ink)]">
+    <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+      <div class="space-y-1 min-w-0">
+        <h1 class="servio-page-title text-[var(--color-ink)]">
           Orders
         </h1>
-        <p class="text-base text-[var(--color-muted)] text-pretty">
+        <p class="servio-compact-hide-sub text-sm sm:text-base text-[var(--color-muted)] text-pretty">
           See what the kitchen is cooking and which orders are ready to serve or pick up.
         </p>
       </div>
@@ -119,7 +119,7 @@
     </div>
 
     <!-- Loading State -->
-    <div v-if="ordersStore.isLoading && ordersStore.orders.length === 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div v-if="ordersStore.isLoading && ordersStore.orders.length === 0" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4">
       <div
         v-for="n in 4"
         :key="n"
@@ -161,7 +161,7 @@
     </div>
 
     <!-- Active Orders Grid -->
-    <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div v-else class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4">
       <OrderCard v-for="order in filteredOrders" :key="order.id" :order="order">
         <template #actions>
           <!-- Unpaid order: must pay first before kitchen starts -->
@@ -399,7 +399,7 @@
         </p>
       </div>
 
-      <div v-if="isLoadingArchive" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div v-if="isLoadingArchive" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4">
         <div
           v-for="n in 4"
           :key="`arch-skel-${n}`"
@@ -418,7 +418,7 @@
       </div>
 
       <template v-else>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4">
           <OrderCard v-for="order in paginatedArchiveOrders" :key="`arch-${order.id}`" :order="order">
             <template #actions>
               <BaseButton
@@ -507,14 +507,23 @@
       :model-value="Boolean(receiptOrder)"
       title="Order Receipt"
       :subtitle="receiptOrder ? `${receiptOrder.order_ref} · ${formatOrderTarget(receiptOrder)}` : ''"
-      max-width="sm"
+      max-width="lg"
       @update:model-value="(open) => { if (!open) receiptOrder = null }"
     >
       <ReceiptView
         v-if="receiptOrder"
         :order="receiptOrder"
+        hide-actions
         @close="receiptOrder = null"
       />
+      <template v-if="receiptOrder" #footer>
+        <BaseButton variant="outline" size="md" @click="receiptOrder = null">
+          Done
+        </BaseButton>
+        <BaseButton variant="primary" size="md" icon="printer" @click="printVisibleReceipt">
+          Print 80mm receipt
+        </BaseButton>
+      </template>
     </BaseDialog>
   </main>
 </template>
@@ -696,6 +705,10 @@ const goToCheckout = (orderId: number) => {
   executeViewTransition(() => {
     router.push(`/payment/${orderId}`)
   })
+}
+
+const printVisibleReceipt = () => {
+  window.print()
 }
 
 const handleCancelOrder = async (reason: string) => {
