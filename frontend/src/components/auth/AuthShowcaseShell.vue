@@ -1,7 +1,7 @@
 <template>
   <main class="min-h-[100dvh] grid grid-cols-1 lg:grid-cols-12 bg-[var(--color-bg)]">
     <!-- Left Restaurant Interior Showcase (Desktop 50/50 Split, full-height sticky) -->
-    <aside class="hidden lg:flex lg:col-span-6 lg:sticky lg:top-0 lg:h-[100dvh] flex-col justify-between bg-[#0C0D0F] text-white border-r border-[var(--color-line)] p-8 xl:p-11 relative overflow-hidden">
+    <aside class="hidden lg:flex lg:col-span-6 lg:sticky lg:top-0 lg:h-[100dvh] flex-col justify-between bg-[#0C0D0F] text-white border-r border-[var(--color-line)] p-6 xl:p-10 2xl:p-14 relative overflow-hidden">
       <!-- Self-Hosted Dining Room Photo Focused on Warm Bar & Dining Lounge -->
       <img
         src="/dining-room-bg.jpg"
@@ -62,7 +62,7 @@
     </aside>
 
     <!-- Right Full-Span Studio White Auth Panel (No cramped floating box or dead margins) -->
-    <div class="lg:col-span-6 min-h-[100dvh] lg:h-[100dvh] lg:overflow-y-auto flex flex-col justify-between bg-[var(--color-surface)] lg:border-l border-[var(--color-line)] px-5 py-2.5 sm:px-10 sm:py-3 lg:px-12 xl:px-16 safe-pb">
+    <div class="lg:col-span-6 min-h-[100dvh] lg:h-[100dvh] lg:overflow-y-auto flex flex-col justify-between bg-[var(--color-surface)] lg:border-l border-[var(--color-line)] px-4 py-2.5 sm:px-8 sm:py-3 lg:px-10 xl:px-14 2xl:px-20 safe-pb">
       <!-- Top Bar Anchoring Full Column Width -->
       <header class="w-full flex items-center justify-between gap-3 pb-2 border-b border-[var(--color-line)] shrink-0">
         <router-link
@@ -81,9 +81,9 @@
         </div>
       </header>
 
-      <!-- Expansive Centered Auth Form Filling Panel Proportionally -->
+      <!-- Dynamically Bounded Centered Auth Form (Fluid on small screens, cleanly balanced on wide monitors) -->
       <section
-        class="w-full max-w-[540px] lg:max-w-none mx-auto my-auto py-1 space-y-2"
+        class="w-full max-w-[460px] 2xl:max-w-[500px] mx-auto my-auto py-2 space-y-2.5"
         :aria-labelledby="headingId"
       >
         <slot />

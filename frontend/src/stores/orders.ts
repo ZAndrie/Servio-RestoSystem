@@ -18,7 +18,7 @@ interface OrdersState {
   orders: Order[]
   isPolling: boolean
   pollingTimer: number | null
-  pollingScope: 'active' | 'today' | 'all'
+  pollingScope: 'active' | 'today' | 'cashier' | 'all'
   isLoading: boolean
   isSubmitting: boolean
   error: string | null
@@ -100,7 +100,10 @@ export const useOrdersStore = defineStore('orders', {
 
   actions: {
     // Polling patches existing order objects in place without reflowing lists
-    async fetchOrders(silent: boolean = false, scope?: 'active' | 'today' | 'all') {
+    async fetchOrders(
+      silent: boolean = false,
+      scope?: 'active' | 'today' | 'cashier' | 'all',
+    ) {
       if (!silent) {
         this.isLoading = true
         this.error = null
@@ -110,11 +113,23 @@ export const useOrdersStore = defineStore('orders', {
 
       try {
         const authStore = useAuthStore()
-        const incoming = await orderService.getOrders({
-          kitchenQueueOnly: authStore.isKitchen,
-          activeOnly: !authStore.isKitchen && resolvedScope === 'active',
-          date: !authStore.isKitchen && resolvedScope === 'today' ? getManilaDateISO() : undefined,
-        })
+        let incoming: Order[]
+
+        if (!authStore.isKitchen && resolvedScope === 'cashier') {
+          // Load BOTH every unpaid/active order (across midnight or prior shifts) AND today's paid receipts.
+          const [todayList, activeList] = await Promise.all([
+            orderService.getOrders({ date: getManilaDateISO() }),
+            orderService.getOrders({ activeOnly: true }),
+          ])
+          const seenIds = new Set(todayList.map((o) => o.id))
+          incoming = [...todayList, ...activeList.filter((o) => !seenIds.has(o.id))]
+        } else {
+          incoming = await orderService.getOrders({
+            kitchenQueueOnly: authStore.isKitchen,
+            activeOnly: !authStore.isKitchen && resolvedScope === 'active',
+            date: !authStore.isKitchen && resolvedScope === 'today' ? getManilaDateISO() : undefined,
+          })
+        }
 
         if (this.orders.length === 0) {
           this.orders = incoming
@@ -185,7 +200,10 @@ export const useOrdersStore = defineStore('orders', {
       }
     },
 
-    startPolling(intervalMs: number = 3500, scope: 'active' | 'today' | 'all' = 'active') {
+    startPolling(
+      intervalMs: number = 3500,
+      scope: 'active' | 'today' | 'cashier' | 'all' = 'active',
+    ) {
       const scopeChanged = this.pollingScope !== scope
       this.pollingScope = scope
       if (this.isPolling) {

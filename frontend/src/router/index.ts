@@ -4,6 +4,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 
 import HomeView from '@/views/HomeView.vue'
+import LoginView from '@/views/LoginView.vue'
 
 const DEFAULT_TITLE = 'Servio — Simple Restaurant Ordering & Service'
 const DEFAULT_DESCRIPTION =
@@ -36,7 +37,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/login',
     name: 'login',
-    component: () => import('@/views/LoginView.vue'),
+    component: LoginView,
     meta: {
       guestOnly: true,
       fullScreen: true,
@@ -213,14 +214,14 @@ router.beforeEach(async (to) => {
   const authStore = useAuthStore()
 
   // Enforce temporary password change across refreshes & direct navigation
-  if (authStore.isAuthenticated && authStore.mustChangePassword) {
+  if (authStore.isAuthenticated && authStore.mustChangePassword && !authStore.loggingOut) {
     if (to.path !== '/login' && to.path !== '/') {
       return { path: '/login', query: { redirect: to.fullPath } }
     }
     return true
   }
 
-  if (to.meta.guestOnly && authStore.isAuthenticated) {
+  if (to.meta.guestOnly && authStore.isAuthenticated && !authStore.loggingOut) {
     if (authStore.isAdmin) return '/admin/dashboard'
     if (authStore.isKitchen) return '/kitchen'
     if (authStore.isCashier) return '/payment'

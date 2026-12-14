@@ -219,11 +219,11 @@ const goToWorkspace = () => {
   router.push(workspacePath.value)
 }
 
-const handleLogout = async () => {
+const handleLogout = () => {
   closeMenus()
   ordersStore.clearSessionData()
   cartStore.resetAll()
-  await authStore.logout()
+  void authStore.logout()
 }
 
 watch(isMobileOpen, (open) => {

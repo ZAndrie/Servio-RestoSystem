@@ -12,6 +12,7 @@ interface AuthState {
   user: User | null
   token: string | null
   isLoading: boolean
+  loggingOut: boolean
   error: string | null
   sessionVerified: boolean
   setupNeeded: boolean | null
@@ -97,6 +98,7 @@ export const useAuthStore = defineStore('auth', {
       user: token ? user : null,
       token,
       isLoading: false,
+      loggingOut: false,
       error: null,
       sessionVerified: false,
       setupNeeded: null,
@@ -410,15 +412,23 @@ export const useAuthStore = defineStore('auth', {
     },
 
     async logout() {
-      try {
-        if (!USE_MOCK && this.token && !this.token.startsWith('mock_token_')) {
-          await api.post('/logout')
-        }
-      } catch {
-        // Proceed with local cleanup even if LAN server is unreachable
-      } finally {
-        this.clearLocalSession()
-        this.setupChecked = false
+      const tokenToRevoke = this.token
+      this.clearLocalSession()
+      this.loggingOut = false
+      // An already-authenticated store already has an admin; keep setup check cached so /login opens synchronously
+      if (this.setupNeeded !== true) {
+        this.setupNeeded = false
+        this.setupChecked = true
+      }
+
+      if (!USE_MOCK && tokenToRevoke && !tokenToRevoke.startsWith('mock_token_')) {
+        void api
+          .post('/logout', null, {
+            headers: { Authorization: `Bearer ${tokenToRevoke}` },
+          })
+          .catch(() => {
+            // Proceed cleanly even if token already expired or LAN server is unreachable
+          })
       }
     },
 

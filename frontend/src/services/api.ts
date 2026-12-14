@@ -70,9 +70,10 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
+      const hadToken = Boolean(localStorage.getItem('servio_token'))
       localStorage.removeItem('servio_token')
       localStorage.removeItem('servio_user')
-      if (window.location.pathname !== '/login') {
+      if (hadToken && window.location.pathname !== '/login') {
         window.location.href = '/login'
       }
     }

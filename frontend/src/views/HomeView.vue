@@ -7,7 +7,7 @@
 
     <main id="main-content" tabindex="-1" class="flex-1 focus:outline-none">
       <!-- 1. HERO — CENTERED RESTAURANT OVERVIEW OVER NATURAL DINING ROOM PHOTO -->
-      <section class="relative overflow-hidden bg-[#0C0D0F] border-b border-[var(--color-line)] pt-12 sm:pt-16 lg:pt-20 pb-12 sm:pb-16">
+      <section class="relative overflow-hidden bg-[#0C0D0F] border-b border-[var(--color-line)] pt-[clamp(2rem,5dvh,4.75rem)] pb-[clamp(2rem,5dvh,4rem)]">
         <!-- Self-Hosted Restaurant Dining Room Photo (Natural Color Kept As-Is) -->
         <img
           src="/dining-room-bg.jpg"
@@ -353,19 +353,6 @@
           <div class="lg:col-span-7">
             <HomeAccordion :items="commonQuestions" />
           </div>
-        </div>
-      </section>
-
-      <!-- 5. OFFICIAL RESTAURANT BANNER -->
-      <section class="w-full bg-white border-t border-[var(--color-line)] py-4 sm:py-6 overflow-hidden">
-        <div class="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <img
-            src="/servio-banner.jpg"
-            alt="Servio Restaurant banner"
-            class="w-full h-auto max-h-[260px] sm:max-h-[320px] block mx-auto object-contain select-none"
-            loading="lazy"
-            decoding="async"
-          />
         </div>
       </section>
     </main>
