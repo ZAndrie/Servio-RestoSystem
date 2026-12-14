@@ -18,10 +18,10 @@
       {{ loadError }}
     </div>
 
-    <form v-else id="refund-order-form" novalidate class="space-y-4" @submit.prevent="submitRefund">
+    <form v-else id="refund-order-form" novalidate class="space-y-3" @submit.prevent="submitRefund">
       <div
         v-if="summary"
-        class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3.5 space-y-1.5 text-sm"
+        class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3 space-y-1 text-xs sm:text-sm"
       >
         <div class="flex justify-between">
           <span class="text-[var(--color-muted)]">Total charged</span>

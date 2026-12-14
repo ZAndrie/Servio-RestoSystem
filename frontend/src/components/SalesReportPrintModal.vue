@@ -3,67 +3,81 @@
     :model-value="modelValue"
     title="Print Sales Report"
     subtitle="Choose A4 executive statement or 80mm thermal Z-reading closeout."
-    max-width="lg"
+    max-width="xl"
     @update:model-value="(open) => emit('update:modelValue', open)"
   >
-    <div v-if="report" class="space-y-4">
+    <div v-if="report" class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
       <!-- Print Format & Section Options -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--color-line)] no-print">
-        <div
-          role="group"
-          aria-label="Report print format"
-          class="inline-flex items-center p-1 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)]"
-        >
-          <button
-            type="button"
-            :aria-pressed="printFormat === 'a4'"
-            class="min-h-[36px] px-3 rounded-[6px] text-xs sm:text-sm font-semibold transition-ui cursor-pointer"
-            :class="
-              printFormat === 'a4'
-                ? 'bg-[var(--color-ink)] text-[var(--color-surface)] shadow-xs'
-                : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
-            "
-            @click="printFormat = 'a4'"
+      <aside class="md:col-span-4 space-y-3 no-print">
+        <div class="space-y-1.5">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+            Paper format
+          </p>
+          <div
+            role="group"
+            aria-label="Report print format"
+            class="grid grid-cols-1 gap-1 p-1 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)]"
           >
-            Full Report (A4 / PDF)
-          </button>
-          <button
-            type="button"
-            :aria-pressed="printFormat === 'thermal'"
-            class="min-h-[36px] px-3 rounded-[6px] text-xs sm:text-sm font-semibold transition-ui cursor-pointer"
-            :class="
-              printFormat === 'thermal'
-                ? 'bg-[var(--color-ink)] text-[var(--color-surface)] shadow-xs'
-                : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
-            "
-            @click="printFormat = 'thermal'"
-          >
-            80mm Z-Reading
-          </button>
+            <button
+              type="button"
+              :aria-pressed="printFormat === 'a4'"
+              class="min-h-[36px] px-3 rounded-[6px] text-xs sm:text-sm font-semibold text-left transition-ui cursor-pointer"
+              :class="
+                printFormat === 'a4'
+                  ? 'bg-[var(--color-ink)] text-[var(--color-surface)] shadow-xs'
+                  : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+              "
+              @click="printFormat = 'a4'"
+            >
+              Full Report (A4 / PDF)
+            </button>
+            <button
+              type="button"
+              :aria-pressed="printFormat === 'thermal'"
+              class="min-h-[36px] px-3 rounded-[6px] text-xs sm:text-sm font-semibold text-left transition-ui cursor-pointer"
+              :class="
+                printFormat === 'thermal'
+                  ? 'bg-[var(--color-ink)] text-[var(--color-surface)] shadow-xs'
+                  : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+              "
+              @click="printFormat = 'thermal'"
+            >
+              80mm Z-Reading
+            </button>
+          </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-4 text-xs sm:text-sm">
-          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-[var(--color-ink)] font-medium">
-            <input
-              v-model="includeItems"
-              type="checkbox"
-              class="w-4 h-4 accent-[var(--color-accent)] rounded cursor-pointer"
-            />
-            <span>Dishes sold ({{ report.items_sold.length }})</span>
-          </label>
-          <label class="inline-flex items-center gap-2 cursor-pointer select-none text-[var(--color-ink)] font-medium">
-            <input
-              v-model="includeOrders"
-              type="checkbox"
-              class="w-4 h-4 accent-[var(--color-accent)] rounded cursor-pointer"
-            />
-            <span>Order ledger ({{ report.orders.length }})</span>
-          </label>
+        <div class="space-y-1.5 pt-2 border-t border-[var(--color-line)]">
+          <p class="text-[11px] font-bold uppercase tracking-wider text-[var(--color-muted)]">
+            Include sections
+          </p>
+          <div class="space-y-2 text-xs sm:text-sm">
+            <label class="flex items-center gap-2 cursor-pointer select-none text-[var(--color-ink)] font-medium">
+              <input
+                v-model="includeItems"
+                type="checkbox"
+                class="w-4 h-4 accent-[var(--color-accent)] rounded cursor-pointer"
+              />
+              <span>Dishes sold ({{ report.items_sold.length }})</span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer select-none text-[var(--color-ink)] font-medium">
+              <input
+                v-model="includeOrders"
+                type="checkbox"
+                class="w-4 h-4 accent-[var(--color-accent)] rounded cursor-pointer"
+              />
+              <span>Order ledger ({{ report.orders.length }})</span>
+            </label>
+          </div>
         </div>
-      </div>
 
-      <!-- On-Screen Scrollable Paper Preview -->
-      <div class="rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] border border-[var(--color-line)] p-3 sm:p-5 max-h-[42dvh] sm:max-h-[50dvh] overflow-y-auto">
+        <p class="text-[11px] leading-relaxed text-[var(--color-muted)] rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-2.5">
+          Preview shows closeout totals so everything fits cleanly on screen. Printing outputs the complete report with itemized tables and signature lines.
+        </p>
+      </aside>
+
+      <!-- On-Screen Paper Preview -->
+      <div class="md:col-span-8 rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] border border-[var(--color-line)] p-2">
         <SalesReportSheet
           :report="report"
           :start-date="startDate"

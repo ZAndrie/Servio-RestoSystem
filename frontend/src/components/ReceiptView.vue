@@ -1,10 +1,10 @@
 <template>
-  <div class="space-y-4">
-    <!-- On-Screen 80mm Thermal Receipt Preview inside Dialog -->
-    <ReceiptSlip :order="order" />
+  <div class="space-y-3">
+    <!-- Wide Two-Column On-Screen Receipt Preview inside Dialog -->
+    <ReceiptSlip :order="order" landscape-preview />
 
-    <!-- Print Actions (Hidden during @media print) -->
-    <div class="flex flex-wrap items-center justify-end gap-2 no-print">
+    <!-- Print Actions (Hidden when rendered inside BaseDialog #footer or during @media print) -->
+    <div v-if="!hideActions" class="flex flex-wrap items-center justify-end gap-2 no-print">
       <BaseButton variant="outline" size="md" @click="$emit('close')">
         Done
       </BaseButton>
@@ -28,9 +28,15 @@ import type { Order } from '@/types'
 import BaseButton from '@/components/base/BaseButton.vue'
 import ReceiptSlip from '@/components/ReceiptSlip.vue'
 
-defineProps<{
-  order: Order
-}>()
+withDefaults(
+  defineProps<{
+    order: Order
+    hideActions?: boolean
+  }>(),
+  {
+    hideActions: false,
+  },
+)
 
 defineEmits<{
   (e: 'close'): void
@@ -51,4 +57,6 @@ onUnmounted(() => {
 const printReceipt = () => {
   window.print()
 }
+
+defineExpose({ printReceipt })
 </script>

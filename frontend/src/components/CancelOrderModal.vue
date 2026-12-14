@@ -6,17 +6,17 @@
     max-width="sm"
     @update:model-value="handleOpenChange"
   >
-    <div v-if="order" class="space-y-4">
-      <div class="space-y-2">
+    <div v-if="order" class="space-y-3">
+      <div class="space-y-1.5">
         <span class="block label-tracked text-[var(--color-muted)]">
           Common reasons
         </span>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-1.5">
           <button
             v-for="preset in presets"
             :key="preset"
             type="button"
-            class="min-h-[44px] px-3.5 py-2 rounded-[var(--radius-input)] text-sm font-medium border transition-ui cursor-pointer"
+            class="min-h-[36px] px-3 py-1.5 rounded-[var(--radius-input)] text-xs sm:text-sm font-medium border transition-ui cursor-pointer"
             :class="
               reason === preset
                 ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
@@ -44,7 +44,7 @@
         <textarea
           id="void-reason"
           v-model="reason"
-          rows="3"
+          rows="2"
           required
           placeholder="State why this order is being cancelled (min 3 characters)..."
           class="w-full px-3.5 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-base text-[var(--color-ink)] placeholder:text-[var(--color-muted)] focus:border-[var(--color-accent)] focus:outline-none prose-measure"

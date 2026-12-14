@@ -18,24 +18,24 @@
       {{ loadError }}
     </div>
 
-    <div v-else-if="data" class="space-y-5">
+    <div v-else-if="data" class="space-y-3.5">
       <!-- KDS Timing Metrics -->
-      <div class="grid grid-cols-3 gap-2.5">
-        <div class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3 text-center">
-          <p class="text-sm text-[var(--color-muted)]">Wait</p>
-          <p class="mt-0.5 text-base font-bold tabular-nums text-[var(--color-ink)]">
+      <div class="grid grid-cols-3 gap-2">
+        <div class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-2.5 text-center">
+          <p class="text-xs text-[var(--color-muted)]">Wait</p>
+          <p class="mt-0.5 text-sm sm:text-base font-bold tabular-nums text-[var(--color-ink)]">
             {{ formatDuration(data.metrics.kitchen_wait_seconds) }}
           </p>
         </div>
-        <div class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3 text-center">
-          <p class="text-sm text-[var(--color-muted)]">Cook time</p>
-          <p class="mt-0.5 text-base font-bold tabular-nums text-[var(--color-ink)]">
+        <div class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-2.5 text-center">
+          <p class="text-xs text-[var(--color-muted)]">Cook time</p>
+          <p class="mt-0.5 text-sm sm:text-base font-bold tabular-nums text-[var(--color-ink)]">
             {{ formatDuration(data.metrics.prep_seconds) }}
           </p>
         </div>
-        <div class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3 text-center">
-          <p class="text-sm text-[var(--color-muted)]">Total cycle</p>
-          <p class="mt-0.5 text-base font-bold tabular-nums text-[var(--color-ink)]">
+        <div class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-2.5 text-center">
+          <p class="text-xs text-[var(--color-muted)]">Total cycle</p>
+          <p class="mt-0.5 text-sm sm:text-base font-bold tabular-nums text-[var(--color-ink)]">
             {{ formatDuration(data.metrics.total_cycle_seconds) }}
           </p>
         </div>
@@ -46,7 +46,7 @@
         <li
           v-for="log in data.logs"
           :key="log.id"
-          class="py-3 flex items-start justify-between gap-3"
+          class="py-2 flex items-start justify-between gap-3"
         >
           <div class="min-w-0 space-y-0.5">
             <p class="text-base font-semibold text-[var(--color-ink)] capitalize">

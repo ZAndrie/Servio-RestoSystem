@@ -3,20 +3,11 @@
     :model-value="Boolean(order)"
     title="Order Reference Slip"
     :subtitle="order ? `Reference ${order.order_ref} — Present to Cashier for payment` : ''"
-    max-width="sm"
+    max-width="lg"
     @update:model-value="(open) => { if (!open) $emit('close') }"
   >
-    <div v-if="order" class="space-y-4">
+    <div v-if="order">
       <OrderReferenceSlip :order="order" />
-
-      <div class="flex flex-wrap items-center justify-end gap-2 no-print">
-        <BaseButton variant="outline" size="md" @click="$emit('close')">
-          {{ doneLabel }}
-        </BaseButton>
-        <BaseButton variant="primary" size="md" icon="printer" @click="printSlip">
-          Print Reference Slip
-        </BaseButton>
-      </div>
 
       <!-- Dedicated Body-Level 80mm Print Portal -->
       <Teleport to="body">
@@ -25,6 +16,15 @@
         </div>
       </Teleport>
     </div>
+
+    <template v-if="order" #footer>
+      <BaseButton variant="outline" size="md" @click="$emit('close')">
+        {{ doneLabel }}
+      </BaseButton>
+      <BaseButton variant="primary" size="md" icon="printer" @click="printSlip">
+        Print Reference Slip
+      </BaseButton>
+    </template>
   </BaseDialog>
 </template>
 

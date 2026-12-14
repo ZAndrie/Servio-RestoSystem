@@ -6,7 +6,7 @@
     <Teleport to="body">
       <div
         ref="dialogWrapRef"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 safe-pb transition-ui"
+        class="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 safe-pb transition-ui"
         :class="
           modelValue
             ? 'opacity-100 pointer-events-auto visible'
@@ -26,24 +26,24 @@
           as="div"
           :scrim="false"
           :close-on-click-outside="false"
-          class="relative w-full max-h-[calc(100dvh-2rem)] flex flex-col bg-[var(--color-surface)] border border-[var(--color-line)] rounded-[var(--radius-card)] shadow-[var(--shadow-float)] overflow-hidden transition-sheet origin-center"
+          class="relative w-full max-h-[calc(100dvh-1.25rem)] sm:max-h-[calc(100dvh-2rem)] flex flex-col bg-[var(--color-surface)] border border-[var(--color-line)] rounded-[var(--radius-card)] shadow-[var(--shadow-float)] overflow-hidden transition-sheet origin-center"
           :class="[
             maxWidthClass,
             modelValue ? 'scale-100 translate-y-0 opacity-100' : 'scale-95 translate-y-2 opacity-0',
           ]"
         >
-          <div class="shrink-0 flex items-start justify-between gap-4 px-5 sm:px-6 pt-5 pb-3.5 border-b border-[var(--color-line)]">
-            <div class="space-y-1 min-w-0">
+          <div class="shrink-0 flex items-start justify-between gap-3 px-5 py-3 sm:py-3.5 border-b border-[var(--color-line)]">
+            <div class="space-y-0.5 min-w-0">
               <Dialog.Title
                 v-if="title"
                 as="h2"
-                class="font-display text-xl font-semibold text-[var(--color-ink)]"
+                class="font-display text-lg sm:text-xl font-semibold text-[var(--color-ink)] leading-snug"
               >
                 {{ title }}
               </Dialog.Title>
               <Dialog.Description
                 v-if="subtitle"
-                class="text-sm text-[var(--color-muted)] text-pretty prose-measure"
+                class="text-xs sm:text-sm text-[var(--color-muted)] text-pretty"
               >
                 {{ subtitle }}
               </Dialog.Description>
@@ -52,7 +52,7 @@
             <Dialog.Close
               as="button"
               type="button"
-              class="touch-extend-44 w-9 h-9 rounded-[var(--radius-input)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui shrink-0 cursor-pointer"
+              class="touch-extend-44 w-8 h-8 rounded-[var(--radius-input)] flex items-center justify-center text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui shrink-0 cursor-pointer"
               aria-label="Close dialog"
               @click="close"
             >
@@ -60,13 +60,13 @@
             </Dialog.Close>
           </div>
 
-          <div class="flex-1 min-h-0 px-5 sm:px-6 py-4 sm:py-5 overflow-y-auto">
+          <div class="flex-1 min-h-0 px-5 py-3 sm:py-3.5 overflow-y-auto">
             <slot />
           </div>
 
           <div
             v-if="$slots.footer"
-            class="shrink-0 px-5 sm:px-6 py-3.5 sm:py-4 bg-[var(--color-bg)] border-t border-[var(--color-line)] flex items-center justify-end gap-2"
+            class="shrink-0 px-5 py-2.5 sm:py-3 bg-[var(--color-bg)] border-t border-[var(--color-line)] flex items-center justify-end gap-2"
           >
             <slot name="footer" />
           </div>
@@ -89,7 +89,7 @@ const props = withDefaults(
     modelValue: boolean
     title: string
     subtitle?: string
-    maxWidth?: 'sm' | 'md' | 'lg'
+    maxWidth?: 'sm' | 'md' | 'lg' | 'xl'
   }>(),
   {
     subtitle: '',
@@ -106,9 +106,10 @@ let previouslyFocused: HTMLElement | null = null
 let lockedBodyScroll = false
 
 const maxWidthClass = computed(() => {
-  if (props.maxWidth === 'sm') return 'max-w-sm'
-  if (props.maxWidth === 'lg') return 'max-w-2xl'
-  return 'max-w-lg'
+  if (props.maxWidth === 'sm') return 'max-w-[440px]'
+  if (props.maxWidth === 'lg') return 'max-w-3xl'
+  if (props.maxWidth === 'xl') return 'max-w-4xl'
+  return 'max-w-xl'
 })
 
 const handleOpenChange = (val: boolean | undefined) => {
