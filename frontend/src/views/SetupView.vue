@@ -128,22 +128,23 @@
             v-model="setupForm.password"
             :type="revealPassword ? 'text' : 'password'"
             required
-            minlength="6"
+            minlength="8"
             autocomplete="new-password"
-            placeholder="At least 6 characters"
+            placeholder="At least 8 characters (letters & numbers)"
             :aria-invalid="Boolean(setupErrors.password)"
             :aria-describedby="setupErrors.password ? 'setup-password-error' : undefined"
             :class="authInputClass(Boolean(setupErrors.password), true)"
-            @input="setupErrors.password = ''; authStore.error = null"
+            @input="setupErrors.password = ''; if (setupForm.confirmPassword) setupErrors.confirmPassword = ''; authStore.error = null"
           />
           <button
             type="button"
-            class="absolute right-1.5 min-h-[34px] px-2.5 rounded-[7px] text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+            class="absolute right-1.5 inline-flex items-center justify-center w-9 h-9 rounded-[7px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
             :aria-pressed="revealPassword"
             :aria-label="revealPassword ? 'Hide password' : 'Show password'"
+            :title="revealPassword ? 'Hide password' : 'Show password'"
             @click="revealPassword = !revealPassword"
           >
-            {{ revealPassword ? 'Hide' : 'Show' }}
+            <BaseIcon :name="revealPassword ? 'eye-off' : 'eye'" :size="18" />
           </button>
         </div>
         <p
@@ -153,6 +154,50 @@
           class="text-xs font-semibold text-[var(--color-berry-ink)]"
         >
           {{ setupErrors.password }}
+        </p>
+      </div>
+
+      <div class="space-y-1">
+        <label for="setup-password-confirm" class="block text-sm font-semibold text-[var(--color-ink)]">
+          Confirm password
+        </label>
+        <div class="relative flex items-center group">
+          <BaseIcon
+            name="lock"
+            :size="16"
+            custom-class="absolute left-3.5 text-[var(--color-muted)] group-focus-within:text-[var(--color-accent)] transition-ui pointer-events-none"
+          />
+          <input
+            id="setup-password-confirm"
+            v-model="setupForm.confirmPassword"
+            :type="revealConfirmPassword ? 'text' : 'password'"
+            required
+            minlength="8"
+            autocomplete="new-password"
+            placeholder="Re-enter your password"
+            :aria-invalid="Boolean(setupErrors.confirmPassword)"
+            :aria-describedby="setupErrors.confirmPassword ? 'setup-password-confirm-error' : undefined"
+            :class="authInputClass(Boolean(setupErrors.confirmPassword), true)"
+            @input="setupErrors.confirmPassword = ''; authStore.error = null"
+          />
+          <button
+            type="button"
+            class="absolute right-1.5 inline-flex items-center justify-center w-9 h-9 rounded-[7px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+            :aria-pressed="revealConfirmPassword"
+            :aria-label="revealConfirmPassword ? 'Hide confirm password' : 'Show confirm password'"
+            :title="revealConfirmPassword ? 'Hide confirm password' : 'Show confirm password'"
+            @click="revealConfirmPassword = !revealConfirmPassword"
+          >
+            <BaseIcon :name="revealConfirmPassword ? 'eye-off' : 'eye'" :size="18" />
+          </button>
+        </div>
+        <p
+          v-if="setupErrors.confirmPassword"
+          id="setup-password-confirm-error"
+          role="alert"
+          class="text-xs font-semibold text-[var(--color-berry-ink)]"
+        >
+          {{ setupErrors.confirmPassword }}
         </p>
       </div>
 
@@ -190,30 +235,35 @@ const authStore = useAuthStore()
 const toastStore = useToastStore()
 
 const revealPassword = ref(false)
+const revealConfirmPassword = ref(false)
 const setupLocked = ref(false)
 
 const setupForm = reactive({
   name: '',
   email: '',
   password: '',
+  confirmPassword: '',
 })
 
 const setupErrors = reactive({
   name: '',
   email: '',
   password: '',
+  confirmPassword: '',
 })
 
 const handleSetup = async () => {
   setupErrors.name = ''
   setupErrors.email = ''
   setupErrors.password = ''
+  setupErrors.confirmPassword = ''
   setupLocked.value = false
   authStore.error = null
 
   const cleanName = setupForm.name.trim()
   const cleanEmail = setupForm.email.trim().toLowerCase()
   const cleanPassword = setupForm.password
+  const cleanConfirmPassword = setupForm.confirmPassword
 
   if (cleanName.length < 2) {
     setupErrors.name = 'Please enter your full name.'
@@ -223,15 +273,23 @@ const handleSetup = async () => {
   } else if (!EMAIL_PATTERN.test(cleanEmail)) {
     setupErrors.email = 'Please enter a valid email address.'
   }
-  if (cleanPassword.length < 6) {
-    setupErrors.password = 'Password must be at least 6 characters.'
+  if (cleanPassword.length < 8 || !/[A-Za-z]/.test(cleanPassword) || !/\d/.test(cleanPassword)) {
+    setupErrors.password = 'Password must be at least 8 characters and include letters and numbers.'
   }
-  if (setupErrors.name || setupErrors.email || setupErrors.password) return
+  if (!cleanConfirmPassword) {
+    setupErrors.confirmPassword = 'Please confirm your password.'
+  } else if (cleanPassword !== cleanConfirmPassword) {
+    setupErrors.confirmPassword = 'Passwords do not match.'
+  }
+  if (setupErrors.name || setupErrors.email || setupErrors.password || setupErrors.confirmPassword) {
+    return
+  }
 
   const res = await authStore.setupAdmin({
     name: cleanName,
     email: cleanEmail,
     password: cleanPassword,
+    password_confirmation: cleanConfirmPassword,
   })
 
   if (res.success) {

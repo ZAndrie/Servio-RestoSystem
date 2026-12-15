@@ -342,11 +342,13 @@ export const useAuthStore = defineStore('auth', {
       name: string
       email: string
       password: string
+      password_confirmation?: string
     }): Promise<{ success: boolean; message?: string; locked?: boolean }> {
       this.isLoading = true
       this.error = null
       const cleanName = payload.name.trim()
       const normalizedEmail = payload.email.toLowerCase().trim()
+      const passwordConfirmation = payload.password_confirmation ?? payload.password
 
       try {
         if (!USE_MOCK) {
@@ -354,6 +356,7 @@ export const useAuthStore = defineStore('auth', {
             name: cleanName,
             email: normalizedEmail,
             password: payload.password,
+            password_confirmation: passwordConfirmation,
           })
           this.token = response.data.token
           this.user = toMinimalSessionUser(response.data.user)
@@ -365,6 +368,11 @@ export const useAuthStore = defineStore('auth', {
         }
 
         await new Promise((r) => setTimeout(r, 180))
+        if (payload.password !== passwordConfirmation) {
+          const mismatchMsg = 'The password field confirmation does not match.'
+          this.error = mismatchMsg
+          return { success: false, message: mismatchMsg }
+        }
         if (MOCK_USERS.some((u) => u.role === 'admin')) {
           const lockedMsg =
             'Store setup is already complete. Please sign in or ask an existing Admin to add your account.'
@@ -432,17 +440,27 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    async changePassword(newPassword: string, currentPassword?: string): Promise<boolean> {
+    async changePassword(
+      newPassword: string,
+      currentPassword?: string,
+      passwordConfirmation?: string,
+    ): Promise<boolean> {
       this.isLoading = true
       this.error = null
+      const confirmation = passwordConfirmation ?? newPassword
       try {
         if (!USE_MOCK && this.token && !this.token.startsWith('mock_token_')) {
           await api.post('/change-password', {
             password: newPassword,
+            password_confirmation: confirmation,
             ...(currentPassword ? { current_password: currentPassword } : {}),
           })
         } else {
           await new Promise((r) => setTimeout(r, 180))
+          if (newPassword !== confirmation) {
+            this.error = 'The password field confirmation does not match.'
+            return false
+          }
           const matched = MOCK_USERS.find((u) => u.id === this.user?.id)
           if (matched) {
             DEV_MOCK_PASSWORDS[matched.email.toLowerCase()] = newPassword

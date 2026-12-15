@@ -37,21 +37,23 @@
               v-model="newPassword"
               :type="revealNewPassword ? 'text' : 'password'"
               required
-              minlength="6"
+              minlength="8"
               autocomplete="new-password"
-              placeholder="At least 6 characters"
+              placeholder="At least 8 characters (letters & numbers)"
               :aria-invalid="Boolean(newPasswordError)"
               :aria-describedby="newPasswordError ? 'new-password-error' : undefined"
               :class="authInputClass(Boolean(newPasswordError), true)"
-              @input="newPasswordError = ''"
+              @input="newPasswordError = ''; if (confirmNewPassword) confirmNewPasswordError = ''"
             />
             <button
               type="button"
-              class="absolute right-1.5 min-h-[34px] px-2.5 rounded-[7px] text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+              class="absolute right-1.5 inline-flex items-center justify-center w-9 h-9 rounded-[7px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
               :aria-pressed="revealNewPassword"
+              :aria-label="revealNewPassword ? 'Hide new password' : 'Show new password'"
+              :title="revealNewPassword ? 'Hide new password' : 'Show new password'"
               @click="revealNewPassword = !revealNewPassword"
             >
-              {{ revealNewPassword ? 'Hide' : 'Show' }}
+              <BaseIcon :name="revealNewPassword ? 'eye-off' : 'eye'" :size="18" />
             </button>
           </div>
           <p
@@ -61,6 +63,50 @@
             class="text-xs font-semibold text-[var(--color-berry-ink)]"
           >
             {{ newPasswordError }}
+          </p>
+        </div>
+
+        <div class="space-y-1">
+          <label for="confirm-new-password" class="block text-sm font-semibold text-[var(--color-ink)]">
+            Confirm new password
+          </label>
+          <div class="relative flex items-center group">
+            <BaseIcon
+              name="lock"
+              :size="16"
+              custom-class="absolute left-3.5 text-[var(--color-muted)] group-focus-within:text-[var(--color-accent)] transition-ui pointer-events-none"
+            />
+            <input
+              id="confirm-new-password"
+              v-model="confirmNewPassword"
+              :type="revealConfirmNewPassword ? 'text' : 'password'"
+              required
+              minlength="8"
+              autocomplete="new-password"
+              placeholder="Re-enter your new password"
+              :aria-invalid="Boolean(confirmNewPasswordError)"
+              :aria-describedby="confirmNewPasswordError ? 'confirm-new-password-error' : undefined"
+              :class="authInputClass(Boolean(confirmNewPasswordError), true)"
+              @input="confirmNewPasswordError = ''"
+            />
+            <button
+              type="button"
+              class="absolute right-1.5 inline-flex items-center justify-center w-9 h-9 rounded-[7px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+              :aria-pressed="revealConfirmNewPassword"
+              :aria-label="revealConfirmNewPassword ? 'Hide confirm password' : 'Show confirm password'"
+              :title="revealConfirmNewPassword ? 'Hide confirm password' : 'Show confirm password'"
+              @click="revealConfirmNewPassword = !revealConfirmNewPassword"
+            >
+              <BaseIcon :name="revealConfirmNewPassword ? 'eye-off' : 'eye'" :size="18" />
+            </button>
+          </div>
+          <p
+            v-if="confirmNewPasswordError"
+            id="confirm-new-password-error"
+            role="alert"
+            class="text-xs font-semibold text-[var(--color-berry-ink)]"
+          >
+            {{ confirmNewPasswordError }}
           </p>
         </div>
 
@@ -178,12 +224,13 @@
             />
             <button
               type="button"
-              class="absolute right-1.5 min-h-[34px] px-2.5 rounded-[7px] text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+              class="absolute right-1.5 inline-flex items-center justify-center w-9 h-9 rounded-[7px] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
               :aria-pressed="revealPassword"
               :aria-label="revealPassword ? 'Hide password' : 'Show password'"
+              :title="revealPassword ? 'Hide password' : 'Show password'"
               @click="revealPassword = !revealPassword"
             >
-              {{ revealPassword ? 'Hide' : 'Show' }}
+              <BaseIcon :name="revealPassword ? 'eye-off' : 'eye'" :size="18" />
             </button>
           </div>
           <p
@@ -262,10 +309,13 @@ const email = ref(typeof route.query.email === 'string' ? route.query.email : ''
 const password = ref('')
 const revealPassword = ref(false)
 const revealNewPassword = ref(false)
+const revealConfirmNewPassword = ref(false)
 const showDemoRoles = ref(false)
 const showPasswordUpdate = computed(() => authStore.isAuthenticated && authStore.mustChangePassword)
 const newPassword = ref('')
+const confirmNewPassword = ref('')
 const newPasswordError = ref('')
+const confirmNewPasswordError = ref('')
 const passwordUpdateError = ref('')
 
 const fieldErrors = reactive({
@@ -307,7 +357,9 @@ const completeSignIn = async (staffEmail: string, pass: string) => {
 
   if (authStore.mustChangePassword) {
     newPassword.value = ''
+    confirmNewPassword.value = ''
     newPasswordError.value = ''
+    confirmNewPasswordError.value = ''
     passwordUpdateError.value = ''
     return
   }
@@ -317,7 +369,9 @@ const completeSignIn = async (staffEmail: string, pass: string) => {
 const handleSwitchAccount = async () => {
   await authStore.logout()
   newPassword.value = ''
+  confirmNewPassword.value = ''
   newPasswordError.value = ''
+  confirmNewPasswordError.value = ''
   passwordUpdateError.value = ''
 }
 
@@ -353,12 +407,22 @@ const quickLogin = (staffEmail: string) => {
 
 const handlePasswordUpdate = async () => {
   newPasswordError.value = ''
+  confirmNewPasswordError.value = ''
   passwordUpdateError.value = ''
-  if (newPassword.value.trim().length < 6) {
-    newPasswordError.value = 'New password must be at least 6 characters.'
-    return
+  const nextPassword = newPassword.value
+  const nextConfirm = confirmNewPassword.value
+
+  if (nextPassword.length < 8 || !/[A-Za-z]/.test(nextPassword) || !/\d/.test(nextPassword)) {
+    newPasswordError.value = 'New password must be at least 8 characters and include letters and numbers.'
   }
-  const ok = await authStore.changePassword(newPassword.value.trim())
+  if (!nextConfirm) {
+    confirmNewPasswordError.value = 'Please confirm your new password.'
+  } else if (nextPassword !== nextConfirm) {
+    confirmNewPasswordError.value = 'Passwords do not match.'
+  }
+  if (newPasswordError.value || confirmNewPasswordError.value) return
+
+  const ok = await authStore.changePassword(nextPassword, undefined, nextConfirm)
   if (ok) {
     navigateToLanding()
   } else {
