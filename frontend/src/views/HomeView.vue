@@ -101,85 +101,241 @@
       </section>
 
       <!-- 2. HOW IT WORKS & CORE FEATURES -->
-      <section id="functions" class="scroll-mt-24 py-12 sm:py-16 bg-[var(--color-surface)] border-b border-[var(--color-line)]">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--color-line)] pb-6">
-            <div class="space-y-1.5 max-w-2xl">
-              <p class="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-                How Servio Works
-              </p>
+      <section id="functions" class="scroll-mt-24 py-14 sm:py-20 bg-[var(--color-surface)] border-b border-[var(--color-line)]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          <!-- Section Header -->
+          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div class="space-y-2.5 max-w-2xl">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-[var(--radius-pill)] bg-[var(--color-accent-subtle)] border border-[var(--color-accent)]/20">
+                <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
+                <span class="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
+                  How Servio Works
+                </span>
+              </div>
               <h2 class="site-display-xl text-[var(--color-ink)]">
                 Four simple steps from table greeting to warm plates.
               </h2>
             </div>
-            <p class="text-sm sm:text-base text-[var(--color-muted)] max-w-[44ch] leading-relaxed">
-              Every tablet, counter computer, and kitchen screen updates together automatically—no paper slips or shouted orders needed.
-            </p>
+
+            <div class="space-y-2.5 max-w-[44ch]">
+              <p class="text-sm sm:text-[15px] text-[var(--color-muted)] leading-relaxed">
+                Every tablet, counter computer, and kitchen screen updates together automatically—no paper slips or shouted orders needed.
+              </p>
+              <div class="inline-flex items-center gap-2 text-xs font-semibold text-[var(--color-ink)]">
+                <span class="px-2 py-0.5 rounded-[6px] bg-[var(--color-ink)] text-[var(--color-surface)]">
+                  Pay First, Dine After
+                </span>
+                <span class="text-[var(--color-muted)]">
+                  Kitchen cooks only confirmed, paid tickets
+                </span>
+              </div>
+            </div>
           </div>
 
-          <!-- Horizontal 4-Step Dining Service Flow -->
-          <ol class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[var(--color-line)] rounded-[var(--radius-card)] overflow-hidden bg-[var(--color-line)] gap-px">
-            <li
-              v-for="stage in serviceSteps"
-              :key="stage.step"
-              class="bg-[var(--color-bg)] p-5 flex flex-col justify-between gap-3"
-            >
-              <div class="space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="w-6 h-6 rounded-[6px] bg-[var(--color-accent-subtle)] border border-[var(--color-accent)]/25 font-mono text-[11px] font-bold text-[var(--color-accent)] flex items-center justify-center">
-                    {{ stage.step }}
-                  </span>
-                  <span class="text-[11px] font-semibold text-[var(--color-muted)]">
-                    {{ stage.place }}
-                  </span>
-                </div>
-                <h3 class="text-sm font-bold text-[var(--color-ink)] leading-snug">
-                  {{ stage.title }}
-                </h3>
-                <p class="text-xs text-[var(--color-muted)] leading-relaxed">
-                  {{ stage.detail }}
-                </p>
-              </div>
-            </li>
-          </ol>
+          <!-- Connected 4-Step Service Timeline Band -->
+          <div class="relative rounded-[16px] bg-[var(--color-bg)] border border-[var(--color-line)] p-4 sm:p-6 lg:p-7">
+            <!-- Horizontal Connector Rail (Desktop) -->
+            <div
+              class="hidden lg:block absolute left-14 right-14 top-[58px] h-px bg-gradient-to-r from-[var(--color-accent)]/25 via-[var(--color-accent)]/55 to-[var(--color-accent)]/25 pointer-events-none"
+              aria-hidden="true"
+            />
 
-          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 border border-[var(--color-line)] rounded-[var(--radius-card)] overflow-hidden bg-[var(--color-line)] gap-px">
-            <article
-              v-for="feature in restaurantFeatures"
-              :key="feature.tag"
-              class="bg-[var(--color-surface)] p-6 flex flex-col justify-between gap-5 hover:bg-[var(--color-bg)]/45 transition-colors"
-            >
-              <div class="space-y-3">
-                <div class="flex items-center justify-between gap-3">
-                  <div class="w-9 h-9 rounded-[8px] bg-[var(--color-accent-subtle)] border border-[var(--color-accent)]/20 flex items-center justify-center text-[var(--color-accent)]">
-                    <BaseIcon :name="feature.icon" :size="18" />
-                  </div>
-                  <span class="text-xs font-semibold px-2.5 py-0.5 rounded-[5px] bg-[var(--color-bg)] border border-[var(--color-line)] text-[var(--color-muted)]">
-                    {{ feature.tag }}
-                  </span>
-                </div>
-
-                <div class="space-y-1.5">
-                  <h3 class="site-display-md text-[var(--color-ink)]">
-                    {{ feature.title }}
-                  </h3>
-                  <p class="text-sm text-[var(--color-muted)] leading-relaxed">
-                    {{ feature.description }}
-                  </p>
-                </div>
-              </div>
-
-              <ul class="space-y-1.5 pt-3 border-t border-[var(--color-line)] text-xs text-[var(--color-ink)]">
-                <li
-                  v-for="item in feature.highlights"
-                  :key="item"
-                  class="flex items-start gap-2"
+            <ol class="relative grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
+              <li
+                v-for="(stage, idx) in serviceSteps"
+                :key="stage.step"
+                class="relative flex"
+              >
+                <button
+                  type="button"
+                  :aria-pressed="selectedServiceStep === stage.step"
+                  class="group relative w-full text-left rounded-[var(--radius-card)] p-5 flex flex-col justify-between gap-4 border transition-all duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+                  :class="
+                    selectedServiceStep === stage.step
+                      ? 'bg-[var(--color-surface)] border-[var(--color-accent)] ring-2 ring-[var(--color-accent)]/15 shadow-[0_14px_30px_-14px_rgb(12_13_18_/_0.16)] -translate-y-0.5'
+                      : 'bg-[var(--color-surface)] border-[var(--color-line)] shadow-[var(--shadow-card)] hover:border-[var(--color-accent)]/45 hover:shadow-[0_12px_26px_-14px_rgb(12_13_18_/_0.14)] hover:-translate-y-0.5'
+                  "
+                  @click="toggleServiceStep(stage.step)"
                 >
-                  <BaseIcon name="check" :size="14" custom-class="text-[var(--color-accent)] shrink-0 mt-0.5" />
-                  <span>{{ item }}</span>
-                </li>
-              </ul>
-            </article>
+                  <!-- Active Top Accent Strip -->
+                  <span
+                    class="absolute inset-x-4 top-0 h-[2.5px] rounded-b-full transition-opacity duration-200"
+                    :class="
+                      selectedServiceStep === stage.step
+                        ? 'bg-[var(--color-accent)] opacity-100'
+                        : 'bg-[var(--color-accent)]/70 opacity-0 group-hover:opacity-100'
+                    "
+                    aria-hidden="true"
+                  />
+
+                  <div class="space-y-3.5">
+                    <!-- Step Number + Icon + Station Label -->
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="flex items-center gap-2.5">
+                        <span
+                          class="w-9 h-9 rounded-[9px] border flex items-center justify-center transition-colors"
+                          :class="
+                            selectedServiceStep === stage.step
+                              ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-[var(--color-surface)]'
+                              : 'bg-[var(--color-accent-subtle)] border-[var(--color-accent)]/20 text-[var(--color-accent)] group-hover:bg-[var(--color-accent)] group-hover:border-[var(--color-accent)] group-hover:text-[var(--color-surface)]'
+                          "
+                        >
+                          <BaseIcon :name="stage.icon" :size="17" />
+                        </span>
+                        <span class="font-mono text-xs font-bold tracking-tight text-[var(--color-accent)]">
+                          STEP {{ stage.step }}
+                        </span>
+                      </div>
+                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded-[var(--radius-pill)] bg-[var(--color-bg)] border border-[var(--color-line)] text-[var(--color-muted)]">
+                        {{ stage.place }}
+                      </span>
+                    </div>
+
+                    <div class="space-y-1.5">
+                      <h3 class="text-[15px] font-bold text-[var(--color-ink)] leading-snug">
+                        {{ stage.title }}
+                      </h3>
+                      <p class="text-[13.5px] text-[var(--color-muted)] leading-relaxed">
+                        {{ stage.detail }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <!-- Status Handoff Footer -->
+                  <div class="pt-3 border-t border-[var(--color-line)]/80 flex items-center justify-between gap-2">
+                    <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-ink)]">
+                      <span
+                        class="w-1.5 h-1.5 rounded-full"
+                        :class="stage.step === '02' ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-ink)]/45'"
+                        aria-hidden="true"
+                      />
+                      {{ stage.handoff }}
+                    </span>
+                    <span
+                      class="text-[11px] font-semibold transition-colors"
+                      :class="
+                        selectedServiceStep === stage.step
+                          ? 'text-[var(--color-accent)]'
+                          : 'text-[var(--color-muted)] group-hover:text-[var(--color-accent)]'
+                      "
+                    >
+                      {{ selectedServiceStep === stage.step ? 'Highlighted' : 'See tools' }}
+                    </span>
+                  </div>
+                </button>
+
+                <!-- Directional Step Arrow Between Cards (Desktop) -->
+                <span
+                  v-if="idx < serviceSteps.length - 1"
+                  class="hidden lg:inline-flex items-center justify-center w-6 h-6 rounded-full bg-[var(--color-surface)] border border-[var(--color-line-strong)] text-[var(--color-accent)] shadow-xs absolute -right-[22px] top-[32px] z-10 pointer-events-none"
+                  aria-hidden="true"
+                >
+                  <BaseIcon name="chevron-right" :size="13" />
+                </span>
+              </li>
+            </ol>
+          </div>
+
+          <!-- Core Capabilities Bento Grid -->
+          <div class="space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="space-y-0.5">
+                <p class="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+                  Core Capabilities
+                </p>
+                <h3 class="text-lg sm:text-xl font-bold text-[var(--color-ink)] tracking-tight">
+                  Everything your dining floor, counter, and kitchen need
+                </h3>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <span
+                  v-if="activeServiceStepObj"
+                  class="text-xs font-semibold text-[var(--color-accent)] bg-[var(--color-accent-subtle)] border border-[var(--color-accent)]/25 px-3 py-1 rounded-[var(--radius-pill)]"
+                >
+                  Highlighting Step {{ activeServiceStepObj.step }} · {{ activeServiceStepObj.place }}
+                </span>
+                <button
+                  v-if="selectedServiceStep"
+                  type="button"
+                  class="text-xs font-semibold text-[var(--color-ink)] hover:text-[var(--color-accent)] px-2.5 py-1 rounded-[var(--radius-pill)] border border-[var(--color-line)] hover:border-[var(--color-accent)]/40 transition-ui cursor-pointer"
+                  @click="selectedServiceStep = null"
+                >
+                  Show all
+                </button>
+                <span
+                  v-else
+                  class="hidden sm:inline text-xs text-[var(--color-muted)]"
+                >
+                  Click any step above to spotlight its tools
+                </span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+              <article
+                v-for="feature in restaurantFeatures"
+                :key="feature.tag"
+                class="group relative rounded-[var(--radius-card)] bg-[var(--color-surface)] border p-6 flex flex-col justify-between gap-5 transition-all duration-200"
+                :class="
+                  isFeatureHighlighted(feature.tag)
+                    ? 'border-[var(--color-accent)] ring-2 ring-[var(--color-accent)]/12 shadow-[0_14px_30px_-16px_rgb(12_13_18_/_0.16)] -translate-y-0.5'
+                    : selectedServiceStep
+                      ? 'border-[var(--color-line)] opacity-55 hover:opacity-100 hover:border-[var(--color-line-strong)]'
+                      : 'border-[var(--color-line)] shadow-[var(--shadow-card)] hover:border-[var(--color-accent)]/40 hover:shadow-[0_12px_28px_-14px_rgb(12_13_18_/_0.12)] hover:-translate-y-0.5'
+                "
+              >
+                <div class="space-y-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <div
+                      class="w-10 h-10 rounded-[10px] border flex items-center justify-center transition-colors"
+                      :class="
+                        isFeatureHighlighted(feature.tag)
+                          ? 'bg-[var(--color-accent)] border-[var(--color-accent)] text-[var(--color-surface)]'
+                          : 'bg-[var(--color-accent-subtle)] border-[var(--color-accent)]/20 text-[var(--color-accent)] group-hover:bg-[var(--color-accent)] group-hover:border-[var(--color-accent)] group-hover:text-[var(--color-surface)]'
+                      "
+                    >
+                      <BaseIcon :name="feature.icon" :size="19" />
+                    </div>
+                    <span
+                      class="text-xs font-semibold px-2.5 py-0.5 rounded-[var(--radius-pill)] border transition-colors"
+                      :class="
+                        isFeatureHighlighted(feature.tag)
+                          ? 'bg-[var(--color-accent-subtle)] border-[var(--color-accent)]/30 text-[var(--color-accent)]'
+                          : 'bg-[var(--color-bg)] border-[var(--color-line)] text-[var(--color-muted)]'
+                      "
+                    >
+                      {{ feature.tag }}
+                    </span>
+                  </div>
+
+                  <div class="space-y-1.5">
+                    <h4 class="site-display-md text-[var(--color-ink)]">
+                      {{ feature.title }}
+                    </h4>
+                    <p class="text-sm text-[var(--color-muted)] leading-relaxed">
+                      {{ feature.description }}
+                    </p>
+                  </div>
+                </div>
+
+                <ul class="space-y-2 pt-4 border-t border-[var(--color-line)] text-[13px] text-[var(--color-ink)]">
+                  <li
+                    v-for="item in feature.highlights"
+                    :key="item"
+                    class="flex items-start gap-2.5"
+                  >
+                    <span
+                      class="w-4 h-4 rounded-full bg-[var(--color-accent-subtle)] text-[var(--color-accent)] inline-flex items-center justify-center shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    >
+                      <BaseIcon name="check" :size="11" :stroke-width="2.4" />
+                    </span>
+                    <span class="leading-snug">{{ item }}</span>
+                  </li>
+                </ul>
+              </article>
+            </div>
           </div>
         </div>
       </section>
@@ -434,41 +590,71 @@ const sectionLinks: HomeSectionLink[] = [
 
 interface ServiceStep {
   step: string
+  icon: 'table' | 'credit-card' | 'cooking' | 'cloche'
   place: string
   title: string
   detail: string
+  handoff: string
+  relatedTags: string[]
 }
 
 const serviceSteps: ServiceStep[] = [
   {
     step: '01',
+    icon: 'table',
     place: 'Floor & Counter',
     title: 'Take dine-in or takeout orders',
     detail:
       'Tap an open table or start a takeout bag, choose dishes from live availability, and add notes like less spicy or no ice.',
+    handoff: 'Draft Order',
+    relatedTags: ['Tables', 'Menu'],
   },
   {
     step: '02',
+    icon: 'credit-card',
     place: 'Checkout Desk',
     title: 'Verify bills & collect payment',
     detail:
       'Apply Senior Citizen, PWD, or store discounts in one tap, accept Cash, GCash, or Card (even split bills), and print a guest receipt.',
+    handoff: 'Payment Confirmed',
+    relatedTags: ['Discounts', 'Payments'],
   },
   {
     step: '03',
+    icon: 'cooking',
     place: 'Kitchen Screen',
     title: 'Prepare paid orders in sequence',
     detail:
       'Confirmed orders appear on the kitchen board oldest-first with clear dish counts and prep notes—without any price clutter.',
+    handoff: 'Kitchen Queue',
+    relatedTags: ['Kitchen'],
   },
   {
     step: '04',
+    icon: 'cloche',
     place: 'Service & Close',
     title: 'Serve hot & review daily totals',
     detail:
       'Servers spot ready dishes for pickup, clear tables when guests finish, and owners see daily earnings by payment method.',
+    handoff: 'Served & Closed',
+    relatedTags: ['Reports', 'Tables'],
   },
 ]
+
+const selectedServiceStep = ref<string | null>(null)
+
+const activeServiceStepObj = computed(
+  () => serviceSteps.find((s) => s.step === selectedServiceStep.value) ?? null,
+)
+
+const toggleServiceStep = (step: string) => {
+  selectedServiceStep.value = selectedServiceStep.value === step ? null : step
+}
+
+const isFeatureHighlighted = (tag: string): boolean => {
+  if (!activeServiceStepObj.value) return false
+  return activeServiceStepObj.value.relatedTags.includes(tag)
+}
 
 interface RestaurantFeature {
   tag: string
