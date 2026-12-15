@@ -46,9 +46,20 @@ class AuthAndRoleAccessTest extends TestCase
             ->assertOk()
             ->assertJsonPath('user.email', 'admin@servio.local');
 
-        // First-login mandatory password change clears must_change_password
+        // First-login mandatory password change requires matching confirmation and clears must_change_password
         $this->withToken($token)
-            ->postJson('/api/change-password', ['password' => 'newpass456'])
+            ->postJson('/api/change-password', [
+                'password' => 'newpass456',
+                'password_confirmation' => 'wrongpass456',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['password']);
+
+        $this->withToken($token)
+            ->postJson('/api/change-password', [
+                'password' => 'newpass456',
+                'password_confirmation' => 'newpass456',
+            ])
             ->assertOk()
             ->assertJsonPath('user.must_change_password', false);
 
@@ -168,17 +179,27 @@ class AuthAndRoleAccessTest extends TestCase
             ->assertOk()
             ->assertJson(['needs_setup' => true]);
 
-        // Invalid fields return 422 while setup is still unlocked
+        // Invalid fields or mismatched password confirmation return 422 while setup is still unlocked
         $this->postJson('/api/setup/admin', [
             'name' => 'A',
             'email' => 'not-an-email',
             'password' => '123',
+            'password_confirmation' => '123',
         ])->assertUnprocessable();
+
+        $this->postJson('/api/setup/admin', [
+            'name' => 'Elena Reyes',
+            'email' => 'Owner@BistroManila.PH',
+            'password' => 'ownerpass123',
+            'password_confirmation' => 'mismatch123',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['password']);
 
         $setupResponse = $this->postJson('/api/setup/admin', [
             'name' => 'Elena Reyes',
             'email' => 'Owner@BistroManila.PH',
             'password' => 'ownerpass123',
+            'password_confirmation' => 'ownerpass123',
         ]);
 
         $setupResponse->assertCreated()
@@ -205,6 +226,7 @@ class AuthAndRoleAccessTest extends TestCase
             'name' => 'Second Admin',
             'email' => 'second@bistromanila.ph',
             'password' => 'anotherpass123',
+            'password_confirmation' => 'anotherpass123',
         ])->assertForbidden();
 
         $this->assertSame(1, User::query()->where('role', User::ROLE_ADMIN)->count());
@@ -339,6 +361,7 @@ class AuthAndRoleAccessTest extends TestCase
         $this->withToken($tokenA)->getJson('/api/me')->assertOk();
         $this->withToken($tokenA)->postJson('/api/change-password', [
             'password' => 'firstpass123',
+            'password_confirmation' => 'firstpass123',
         ])->assertOk()
             ->assertJsonPath('user.must_change_password', false);
 
@@ -353,12 +376,14 @@ class AuthAndRoleAccessTest extends TestCase
         // Voluntary password change now requires current_password
         $this->withToken($tokenA)->postJson('/api/change-password', [
             'password' => 'secondpass123',
+            'password_confirmation' => 'secondpass123',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors('current_password');
 
         $this->withToken($tokenA)->postJson('/api/change-password', [
             'current_password' => 'wrongpass',
             'password' => 'secondpass123',
+            'password_confirmation' => 'secondpass123',
         ])->assertUnprocessable()
             ->assertJsonValidationErrors('current_password');
 
@@ -367,6 +392,7 @@ class AuthAndRoleAccessTest extends TestCase
         $this->withToken($tokenA)->postJson('/api/change-password', [
             'current_password' => 'firstpass123',
             'password' => 'secondpass123',
+            'password_confirmation' => 'secondpass123',
         ])->assertOk();
 
         $this->assertTrue(Hash::check('secondpass123', $staff->fresh()->password));
@@ -504,6 +530,7 @@ class AuthAndRoleAccessTest extends TestCase
         $this->withToken($tokenA)->postJson('/api/change-password', [
             'current_password' => 'OwnerPass123',
             'password' => 'OwnerPass123',
+            'password_confirmation' => 'OwnerPass123',
         ])->assertUnprocessable()->assertJsonValidationErrors(['password']);
 
         // 4. GET /api/sessions lists both active sessions with scoped abilities; POST /api/logout-all revokes both

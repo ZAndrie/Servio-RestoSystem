@@ -29,6 +29,7 @@ class ChangePasswordRequest extends FormRequest
                 'required',
                 'string',
                 'max:255',
+                'confirmed',
                 Password::min(8)->letters()->numbers(),
                 function (string $attribute, mixed $value, Closure $fail) use ($user): void {
                     if ($user !== null && is_string($value) && Hash::check($value, $user->password)) {

@@ -47,7 +47,7 @@ class SetupAdminRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'min:2', 'max:100'],
             'email' => ['required', 'string', 'email:rfc', 'max:120', Rule::unique('users', 'email')],
-            'password' => ['required', 'string', 'max:255', Password::min(8)->letters()->numbers()],
+            'password' => ['required', 'string', 'max:255', 'confirmed', Password::min(8)->letters()->numbers()],
         ];
     }
 }
