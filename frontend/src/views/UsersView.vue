@@ -395,11 +395,13 @@
             />
             <button
               type="button"
-              class="min-h-[40px] px-3.5 rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
+              class="inline-flex items-center justify-center w-10 min-h-[40px] rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
               :aria-pressed="showCreatePassword"
+              :aria-label="showCreatePassword ? 'Hide password' : 'Show password'"
+              :title="showCreatePassword ? 'Hide password' : 'Show password'"
               @click="showCreatePassword = !showCreatePassword"
             >
-              {{ showCreatePassword ? 'Hide' : 'Show' }}
+              <BaseIcon :name="showCreatePassword ? 'eye-off' : 'eye'" :size="18" />
             </button>
           </div>
           <p
@@ -476,11 +478,13 @@
             />
             <button
               type="button"
-              class="min-h-[44px] px-3.5 rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-sm font-semibold text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
+              class="inline-flex items-center justify-center w-11 min-h-[44px] rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
               :aria-pressed="showResetPassword"
+              :aria-label="showResetPassword ? 'Hide temporary password' : 'Show temporary password'"
+              :title="showResetPassword ? 'Hide temporary password' : 'Show temporary password'"
               @click="showResetPassword = !showResetPassword"
             >
-              {{ showResetPassword ? 'Hide' : 'Show' }}
+              <BaseIcon :name="showResetPassword ? 'eye-off' : 'eye'" :size="18" />
             </button>
           </div>
           <p
@@ -670,20 +674,32 @@ const staffFilter = ref<StaffFilter>('all')
 
 const staffList = ref<User[]>([])
 const pendingStaffList = computed(() => staffList.value.filter((u) => !u.is_active))
+const getRoleRank = (user: User): number => {
+  if (user.role === 'admin' && user.is_owner) return 1
+  if (user.role === 'admin') return 2
+  if (user.role === 'cashier') return 3
+  if (user.role === 'hostess') return 4
+  if (user.role === 'kitchen') return 5
+  return 6
+}
+
 const filterTabs = computed<{ label: string; value: StaffFilter; count: number }[]>(() => [
   { label: 'All Staff', value: 'all', count: staffList.value.length },
   { label: 'Pending Approval', value: 'pending', count: pendingStaffList.value.length },
   { label: 'Active', value: 'active', count: staffList.value.filter((u) => u.is_active).length },
-  { label: 'Hostess', value: 'hostess', count: staffList.value.filter((u) => u.role === 'hostess').length },
-  { label: 'Cashier', value: 'cashier', count: staffList.value.filter((u) => u.role === 'cashier').length },
-  { label: 'Kitchen', value: 'kitchen', count: staffList.value.filter((u) => u.role === 'kitchen').length },
   { label: 'Admin', value: 'admin', count: staffList.value.filter((u) => u.role === 'admin').length },
+  { label: 'Cashier', value: 'cashier', count: staffList.value.filter((u) => u.role === 'cashier').length },
+  { label: 'Hostess', value: 'hostess', count: staffList.value.filter((u) => u.role === 'hostess').length },
+  { label: 'Kitchen', value: 'kitchen', count: staffList.value.filter((u) => u.role === 'kitchen').length },
 ])
 const filteredStaffList = computed(() => {
-  if (staffFilter.value === 'all') return staffList.value
-  if (staffFilter.value === 'pending') return pendingStaffList.value
-  if (staffFilter.value === 'active') return staffList.value.filter((u) => u.is_active)
-  return staffList.value.filter((u) => u.role === staffFilter.value)
+  let list: User[]
+  if (staffFilter.value === 'all') list = staffList.value
+  else if (staffFilter.value === 'pending') list = pendingStaffList.value
+  else if (staffFilter.value === 'active') list = staffList.value.filter((u) => u.is_active)
+  else list = staffList.value.filter((u) => u.role === staffFilter.value)
+
+  return [...list].sort((a, b) => getRoleRank(a) - getRoleRank(b))
 })
 const revealedUserIds = reactive<Record<number, boolean>>({})
 const isLoading = ref(false)

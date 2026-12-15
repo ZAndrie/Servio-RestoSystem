@@ -16,7 +16,17 @@ class UserController extends Controller
 {
     public function index(): JsonResponse
     {
-        $users = User::query()->orderBy('id')->get();
+        $users = User::query()
+            ->orderByRaw("CASE
+                WHEN role = 'admin' AND is_owner = 1 THEN 1
+                WHEN role = 'admin' THEN 2
+                WHEN role = 'cashier' THEN 3
+                WHEN role = 'hostess' THEN 4
+                WHEN role = 'kitchen' THEN 5
+                ELSE 6
+            END ASC")
+            ->orderBy('id')
+            ->get();
 
         return response()->json($users);
     }
