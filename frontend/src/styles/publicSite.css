@@ -1,5 +1,7 @@
 /* ==========================================================================
-   SERVIO PUBLIC SHOWCASE STYLES (100% Self-Hosted, Editorial & Functional)
+   SERVIO PUBLIC SAAS SHOWCASE STYLES
+   Modern SaaS Editorial Craft × Authentic Hospitality Warmth
+   100% Self-Hosted, Lightweight Motion, Full Accessibility
    ========================================================================== */
 
 .servio-site {
@@ -10,41 +12,186 @@
   overflow-x: clip;
 }
 
-/* Neutral dark contrast scrim preserving warm dining tones while tucking edge clutter into shadow */
-.site-hero-scrim {
-  background:
-    linear-gradient(270deg, rgba(12, 13, 15, 0.80) 0%, rgba(12, 13, 15, 0.36) 24%, transparent 46%),
-    radial-gradient(ellipse 72% 58% at 50% 38%, rgba(12, 13, 15, 0.44) 0%, transparent 100%),
-    linear-gradient(
-      180deg,
-      rgba(12, 13, 15, 0.56) 0%,
-      rgba(12, 13, 15, 0.46) 45%,
-      rgba(12, 13, 15, 0.84) 100%
-    );
-}
-
+/* --------------------------------------------------------------------------
+   TYPOGRAPHY SCALE — High-contrast Display Hierarchy
+   -------------------------------------------------------------------------- */
 .site-display-hero {
   font-family: var(--font-serif);
-  font-weight: 700;
-  font-size: clamp(2.15rem, 3.4vw, 3.15rem);
-  line-height: 1.08;
-  letter-spacing: -0.035em;
+  font-weight: 800;
+  font-size: clamp(2.35rem, 4.3vw, 3.85rem);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
   text-wrap: balance;
 }
 
 .site-display-xl {
   font-family: var(--font-serif);
   font-weight: 700;
-  font-size: clamp(1.55rem, 2.2vw, 2.05rem);
-  line-height: 1.16;
-  letter-spacing: -0.028em;
+  font-size: clamp(1.65rem, 2.5vw, 2.35rem);
+  line-height: 1.12;
+  letter-spacing: -0.032em;
+  text-wrap: balance;
+}
+
+.site-display-lg {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  font-size: clamp(1.3rem, 1.8vw, 1.65rem);
+  line-height: 1.2;
+  letter-spacing: -0.025em;
   text-wrap: balance;
 }
 
 .site-display-md {
   font-family: var(--font-serif);
-  font-weight: 600;
-  font-size: clamp(1.0625rem, 1.3vw, 1.1875rem);
+  font-weight: 700;
+  font-size: clamp(1.0625rem, 1.25vw, 1.1875rem);
   line-height: 1.3;
-  letter-spacing: -0.018em;
+  letter-spacing: -0.02em;
+}
+
+/* --------------------------------------------------------------------------
+   ATMOSPHERIC BACKGROUNDS & SURFACES
+   -------------------------------------------------------------------------- */
+
+/* Layered cinematic obsidian scrim over dining room photography */
+.site-hero-scrim {
+  background:
+    radial-gradient(ellipse 65% 55% at 22% 24%, rgba(234, 88, 12, 0.16) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 50% at 80% 78%, rgba(249, 115, 22, 0.11) 0%, transparent 65%),
+    linear-gradient(
+      95deg,
+      rgba(9, 10, 13, 0.92) 0%,
+      rgba(9, 10, 13, 0.80) 48%,
+      rgba(9, 10, 13, 0.68) 100%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(9, 10, 13, 0.72) 0%,
+      rgba(9, 10, 13, 0.38) 42%,
+      rgba(9, 10, 13, 0.94) 100%
+    );
+}
+
+/* Subtle architectural grid texture for dark SaaS sections */
+.site-grid-dark {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Subtle dot pattern for light warm-gray sections */
+.site-dots-light {
+  background-image: radial-gradient(rgba(18, 19, 24, 0.075) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Elevated SaaS card surface with crisp border + smooth hover lift */
+.site-saas-card {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  box-shadow:
+    0 1px 2px rgba(12, 13, 18, 0.04),
+    0 8px 24px -16px rgba(12, 13, 18, 0.08);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease-out,
+    box-shadow 220ms ease-out,
+    opacity 220ms ease-out;
+}
+
+.site-saas-card:hover {
+  border-color: oklch(56.5% 0.185 44.5 / 0.38);
+  box-shadow:
+    0 2px 4px rgba(12, 13, 18, 0.04),
+    0 18px 36px -18px rgba(12, 13, 18, 0.14);
+}
+
+/* Primary warm-orange CTA with subtle top specular highlight */
+.site-btn-primary {
+  background: linear-gradient(180deg, oklch(60% 0.19 45.5) 0%, var(--color-accent) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 8px 22px -8px oklch(56.5% 0.185 44.5 / 0.55);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease-out,
+    box-shadow 180ms ease-out;
+}
+
+.site-btn-primary:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 14px 28px -10px oklch(56.5% 0.185 44.5 / 0.65);
+}
+
+.site-btn-primary:active {
+  transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   LIGHTWEIGHT SCROLL-REVEAL & PANEL TRANSITIONS
+   -------------------------------------------------------------------------- */
+.reveal-ready [data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 540ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 540ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-ready [data-reveal][data-reveal-delay='1'] {
+  transition-delay: 70ms;
+}
+
+.reveal-ready [data-reveal][data-reveal-delay='2'] {
+  transition-delay: 140ms;
+}
+
+.reveal-ready [data-reveal][data-reveal-delay='3'] {
+  transition-delay: 210ms;
+}
+
+.reveal-ready [data-reveal][data-revealed='true'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Smooth station tab panel swap */
+.station-fade-enter-active,
+.station-fade-leave-active {
+  transition:
+    opacity 190ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 190ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.station-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.station-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-ready [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .site-saas-card,
+  .site-btn-primary,
+  .station-fade-enter-active,
+  .station-fade-leave-active {
+    transition: opacity 100ms ease-out !important;
+    transform: none !important;
+  }
 }

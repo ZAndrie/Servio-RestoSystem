@@ -120,6 +120,33 @@
       <path d="M19 12H5" />
     </template>
 
+    <template v-else-if="name === 'arrow-right'">
+      <path d="m12 5 7 7-7 7" />
+      <path d="M5 12h14" />
+    </template>
+
+    <template v-else-if="name === 'wifi'">
+      <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+      <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+      <path d="M12 20h.01" />
+    </template>
+
+    <template v-else-if="name === 'zap'">
+      <path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" />
+    </template>
+
+    <template v-else-if="name === 'layers'">
+      <path d="m12 2 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 12 9 5 9-5" />
+      <path d="m3 17 9 5 9-5" />
+    </template>
+
+    <template v-else-if="name === 'menu'">
+      <path d="M4 7h16" />
+      <path d="M4 12h16" />
+      <path d="M4 17h16" />
+    </template>
+
     <template v-else-if="name === 'printer'">
       <path d="M6 9V4h12v5" />
       <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />

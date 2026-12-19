@@ -1,43 +1,57 @@
 <template>
-  <!-- Sleek Obsidian Colophon Over Black-Tinted Official Banner -->
-  <footer class="relative overflow-hidden bg-[#0C0D0F] text-white border-t border-[var(--color-sidebar-line)]">
-    <!-- Official Restaurant Banner Background -->
+  <!-- Premium Obsidian Dark Footer Over Subtle Official Restaurant Banner -->
+  <footer class="relative overflow-hidden bg-[#090A0D] text-white border-t border-white/10">
+    <!-- Subtle Restaurant Banner Backdrop -->
     <img
       src="/servio-banner.jpg"
       alt=""
       aria-hidden="true"
-      class="absolute inset-0 w-full h-full object-cover object-center select-none pointer-events-none"
+      class="absolute inset-0 w-full h-full object-cover object-center opacity-25 select-none pointer-events-none"
       loading="lazy"
       decoding="async"
     />
-    <!-- Deep Obsidian Black Contrast Tint Overlay So Text Pops Clearly -->
     <div
       class="absolute inset-0 pointer-events-none"
       aria-hidden="true"
-      style="background: linear-gradient(180deg, rgba(8, 9, 11, 0.91) 0%, rgba(8, 9, 11, 0.88) 50%, rgba(8, 9, 11, 0.94) 100%);"
+      style="background: linear-gradient(180deg, rgba(9, 10, 13, 0.90) 0%, rgba(9, 10, 13, 0.93) 55%, rgba(9, 10, 13, 0.98) 100%);"
     />
 
-    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
-      <div class="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-        <div class="md:col-span-5 space-y-3.5">
-          <div>
+    <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-16 pb-10 space-y-12">
+      <!-- Structured 4-Column Navigation Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-8 items-start">
+        <!-- Column 1: Brand Identity & Status -->
+        <div class="sm:col-span-2 lg:col-span-4 space-y-4">
+          <router-link
+            to="/"
+            class="inline-flex items-center rounded-[var(--radius-input)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent-bright)]"
+            aria-label="Servio home"
+          >
             <ServioLogo dark size="lg" alt="Servio" />
-          </div>
+          </router-link>
 
-          <p class="text-sm text-white/90 leading-relaxed max-w-[38ch] drop-shadow-xs">
-            Restaurant ordering, counter checkout, and kitchen display designed for Philippine dining rooms and cafés.
+          <p class="text-sm text-white/75 leading-relaxed max-w-[36ch]">
+            Restaurant ordering, upfront counter checkout, and kitchen display designed for modern
+            Philippine dining rooms and cafés.
           </p>
+
+          <div
+            class="inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-pill)] bg-white/[0.06] border border-white/12 text-xs font-medium text-white/85"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
+            <span>Store Wi-Fi Ready · Asia/Manila</span>
+          </div>
         </div>
 
-        <div class="md:col-span-3 space-y-2">
-          <p class="text-xs font-bold uppercase tracking-wider text-[var(--color-accent-bright)] pb-1">
+        <!-- Column 2: Platform Links -->
+        <div class="lg:col-span-2 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-[var(--color-accent-bright)]">
             Platform
           </p>
-          <ul class="text-sm font-medium space-y-1">
+          <ul class="text-sm font-medium space-y-1.5">
             <li v-for="link in sectionLinks" :key="link.href">
               <a
                 :href="link.href"
-                class="min-h-[36px] inline-flex items-center text-white/95 hover:text-[var(--color-accent-bright)] transition-ui"
+                class="min-h-[34px] inline-flex items-center text-white/80 hover:text-white hover:translate-x-0.5 transition-all duration-150"
               >
                 {{ link.label }}
               </a>
@@ -45,26 +59,60 @@
           </ul>
         </div>
 
-        <div class="md:col-span-4 space-y-2">
-          <p class="text-xs font-bold uppercase tracking-wider text-[var(--color-accent-bright)] pb-1">
-            {{ authStore.isAuthenticated ? 'Workspace' : 'Stations' }}
+        <!-- Column 3: Staff Stations / Authenticated Workspace Links -->
+        <div class="lg:col-span-3 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-[var(--color-accent-bright)]">
+            {{ authStore.isAuthenticated ? 'Your Workspace' : 'Staff Portal' }}
           </p>
-          <ul class="text-sm font-medium space-y-1">
+          <ul class="text-sm font-medium space-y-1.5">
             <li v-for="term in visibleTerminalLinks" :key="term.label">
               <router-link
                 :to="term.to"
-                class="min-h-[36px] inline-flex items-center text-white/95 hover:text-[var(--color-accent-bright)] transition-ui"
+                class="min-h-[34px] inline-flex items-center gap-1.5 text-white/80 hover:text-[var(--color-accent-bright)] hover:translate-x-0.5 transition-all duration-150"
               >
-                {{ term.label }}
+                <span>{{ term.label }}</span>
+                <BaseIcon name="chevron-right" :size="13" custom-class="opacity-65" />
               </router-link>
+            </li>
+          </ul>
+        </div>
+
+        <!-- Column 4: Restaurant Operations Specs -->
+        <div class="lg:col-span-3 space-y-3">
+          <p class="text-xs font-bold uppercase tracking-wider text-[var(--color-accent-bright)]">
+            Restaurant Operations
+          </p>
+          <ul class="space-y-2.5 text-xs sm:text-[13px] text-white/75">
+            <li class="flex items-center gap-2.5">
+              <BaseIcon name="check" :size="14" custom-class="text-[var(--color-accent-bright)] shrink-0" />
+              <span>Pay-First, Dine-After workflow</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <BaseIcon name="check" :size="14" custom-class="text-[var(--color-accent-bright)] shrink-0" />
+              <span>Cash, GCash, Card &amp; split tenders</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <BaseIcon name="check" :size="14" custom-class="text-[var(--color-accent-bright)] shrink-0" />
+              <span>BIR 12% VAT &amp; 20% Senior / PWD</span>
+            </li>
+            <li class="flex items-center gap-2.5">
+              <BaseIcon name="check" :size="14" custom-class="text-[var(--color-accent-bright)] shrink-0" />
+              <span>80mm thermal receipts &amp; shift closeout</span>
             </li>
           </ul>
         </div>
       </div>
 
-      <div class="pt-6 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-white/80">
-        <p>© {{ currentYear }} Servio Restaurant System</p>
-        <p class="font-mono text-white/75">Store Wi-Fi Ready · Manila Time</p>
+      <!-- Bottom Copyright & Metadata Bar -->
+      <div
+        class="pt-6 border-t border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-white/65"
+      >
+        <p>© {{ currentYear }} Servio Restaurant System. All rights reserved.</p>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-white/60">
+          <span>Offline LAN Architecture</span>
+          <span class="hidden sm:inline text-white/25" aria-hidden="true">·</span>
+          <span>Hostess · Cashier · Kitchen · Admin</span>
+        </div>
       </div>
     </div>
   </footer>
@@ -73,6 +121,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import BaseIcon from '@/components/icons/BaseIcon.vue'
 import ServioLogo from '@/components/icons/ServioLogo.vue'
 import type { HomeSectionLink } from './HomeHeader.vue'
 
@@ -85,7 +134,12 @@ const currentYear = new Date().getFullYear()
 
 const visibleTerminalLinks = computed(() => {
   if (!authStore.isAuthenticated) {
-    return [{ label: 'Staff Sign In', to: '/login' }]
+    return [
+      { label: 'Staff Sign In', to: '/login' },
+      { label: 'Role Workspaces', to: '/#roles' },
+      { label: 'Core Capabilities', to: '/#capabilities' },
+      { label: 'Operational FAQ', to: '/#guide' },
+    ]
   }
   if (authStore.isAdmin) {
     return [
@@ -98,9 +152,17 @@ const visibleTerminalLinks = computed(() => {
   if (authStore.isKitchen) {
     return [{ label: 'Kitchen Board', to: '/kitchen' }]
   }
+  if (authStore.isCashier) {
+    return [
+      { label: 'Pay Bill & Receipts', to: '/payment' },
+      { label: 'Take Order', to: '/pos' },
+      { label: 'Active Orders', to: '/orders' },
+      { label: 'Shift & Daily Audit', to: '/admin/operations' },
+    ]
+  }
   return [
     { label: 'Dining Tables', to: '/tables' },
-    { label: 'Pay Bill & Receipts', to: '/payment' },
+    { label: 'Take Order', to: '/pos' },
     { label: 'Active Orders', to: '/orders' },
   ]
 })
