@@ -1308,7 +1308,10 @@ const discountsTotal = computed(() =>
   isInvalidRange.value ? 0 : (salesReport.value?.summary.discounts_total ?? 0),
 )
 const grossBeforeDiscounts = computed(() =>
-  Number((totalRevenue.value + discountsTotal.value).toFixed(2)),
+  isInvalidRange.value
+    ? 0
+    : (salesReport.value?.summary.subtotal_total ??
+      Number((totalRevenue.value + discountsTotal.value).toFixed(2))),
 )
 const refundsTotal = computed(() =>
   isInvalidRange.value ? 0 : (salesReport.value?.summary.refunds_total ?? 0),

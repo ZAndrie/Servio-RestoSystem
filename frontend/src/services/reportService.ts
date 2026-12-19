@@ -142,15 +142,22 @@ export const reportService = {
         cursor.setDate(cursor.getDate() + 1)
       }
 
+      let subtotalTotal = 0
+      let serviceChargeTotal = 0
+      let vatTotal = 0
       let totalSales = 0
       let discountsTotal = 0
       let refundsTotal = 0
+      let cancellationRefundsTotal = 0
       const itemMap = new Map<
         number,
         { menu_item_id: number; name: string; quantity_sold: number; revenue: number }
       >()
 
       for (const o of paidInRange) {
+        subtotalTotal += o.subtotal ?? o.total
+        serviceChargeTotal += o.service_charge ?? 0
+        vatTotal += o.vat_amount ?? 0
         totalSales += o.total
         discountsTotal += o.discount_amount ?? 0
         const day = getManilaDateISO(new Date(o.paid_at || o.created_at))
@@ -197,12 +204,16 @@ export const reportService = {
         }
       }
 
-      // Sum refunds across all orders in range (including cancelled-after-paid orders)
+      // Only subtract refunds on non-cancelled orders from total_sales to prevent double-deduction
       for (const o of allOrders) {
         for (const p of o.payments ?? []) {
           if (p.type !== 'refund') continue
           const rDay = getManilaDateISO(new Date(p.paid_at))
           if (rDay >= startDate && rDay <= endDate) {
+            if (o.status === 'cancelled') {
+              cancellationRefundsTotal = Number((cancellationRefundsTotal + p.amount).toFixed(2))
+              continue
+            }
             refundsTotal = Number((refundsTotal + p.amount).toFixed(2))
             const bucket = buckets.get(rDay)
             if (bucket) {
@@ -222,9 +233,13 @@ export const reportService = {
         end_date: endDate,
         timezone: 'Asia/Manila',
         summary: {
+          subtotal_total: Number(subtotalTotal.toFixed(2)),
+          service_charge_total: Number(serviceChargeTotal.toFixed(2)),
+          vat_total: Number(vatTotal.toFixed(2)),
           total_sales: Number(totalSales.toFixed(2)),
           discounts_total: Number(discountsTotal.toFixed(2)),
           refunds_total: Number(refundsTotal.toFixed(2)),
+          cancellation_refunds_total: Number(cancellationRefundsTotal.toFixed(2)),
           order_count: paidInRange.length,
           average_order_value:
             paidInRange.length > 0 ? Number((totalSales / paidInRange.length).toFixed(2)) : 0,
@@ -259,9 +274,13 @@ export const reportService = {
       end_date: String(raw.end_date ?? endDate),
       timezone: String(raw.timezone ?? 'Asia/Manila'),
       summary: {
+        subtotal_total: toNum(summary.subtotal_total, toNum(summary.total_sales)),
+        service_charge_total: toNum(summary.service_charge_total),
+        vat_total: toNum(summary.vat_total),
         total_sales: toNum(summary.total_sales),
         discounts_total: toNum(summary.discounts_total),
         refunds_total: toNum(summary.refunds_total),
+        cancellation_refunds_total: toNum(summary.cancellation_refunds_total),
         order_count: toNum(summary.order_count),
         average_order_value: toNum(summary.average_order_value),
         cancelled_orders_count: toNum(summary.cancelled_orders_count),

@@ -24,7 +24,7 @@ class PayOrderRequest extends FormRequest
             return [
                 'payments' => ['required', 'array', 'min:1', 'max:10'],
                 'payments.*.payment_method' => ['required', 'string', Rule::in(Order::PAYMENT_METHODS)],
-                'payments.*.amount_paid' => ['required', 'numeric', 'gt:0', 'max:99999999.99'],
+                'payments.*.amount_paid' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
                 'payments.*.reference_no' => ['sometimes', 'nullable', 'string', 'max:100'],
                 'payments.*.notes' => ['sometimes', 'nullable', 'string', 'max:255'],
             ];

@@ -20,7 +20,7 @@ class RefundOrderRequest extends FormRequest
     {
         return [
             'payment_method' => ['required', 'string', Rule::in(Order::PAYMENT_METHODS)],
-            'amount' => ['required', 'numeric', 'gt:0', 'max:99999999.99'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:99999999.99'],
             'reference_no' => ['sometimes', 'nullable', 'string', 'max:100'],
             'reason' => ['required', 'string', 'min:3', 'max:255'],
         ];

@@ -1022,6 +1022,12 @@ class OrderController extends Controller
             }
 
             $refundCents = (int) round(((float) $validated['amount']) * 100);
+            if ($refundCents <= 0) {
+                throw ValidationException::withMessages([
+                    'amount' => ['Refund amount must be at least 0.01.'],
+                ]);
+            }
+
             $chargedCents = 0;
             $refundedCents = 0;
 
@@ -1203,26 +1209,47 @@ class OrderController extends Controller
     private function recordCancellationRefunds(Order $lockedOrder, int $actorId, string $reason, Carbon $now): void
     {
         $netByMethod = [];
+        $totalChargedCents = 0;
+        $totalRefundedCents = 0;
 
         foreach ($lockedOrder->payments as $entry) {
             $method = $entry->payment_method;
             $cents = (int) round(((float) $entry->amount) * 100);
-            $netByMethod[$method] = ($netByMethod[$method] ?? 0)
-                + ($entry->type === Payment::TYPE_REFUND ? -$cents : $cents);
+            if ($entry->type === Payment::TYPE_REFUND) {
+                $totalRefundedCents += $cents;
+                $netByMethod[$method] = ($netByMethod[$method] ?? 0) - $cents;
+            } else {
+                $totalChargedCents += $cents;
+                $netByMethod[$method] = ($netByMethod[$method] ?? 0) + $cents;
+            }
         }
 
-        if ($netByMethod === []) {
+        if ($totalChargedCents === 0) {
             $totalCents = (int) round(((float) $lockedOrder->total) * 100);
             $method = $lockedOrder->payment_method ?? Order::PAYMENT_CASH;
             if ($totalCents > 0) {
-                $netByMethod[$method] = $totalCents;
+                $totalChargedCents = $totalCents;
+                $netByMethod[$method] = ($netByMethod[$method] ?? 0) + $totalCents;
             }
         }
 
-        foreach ($netByMethod as $method => $refundableCents) {
-            if ($refundableCents <= 0) {
+        // Never refund more than the net remaining charged balance across all methods
+        // (prevents over-refunding when a prior partial refund used a different payment method).
+        $remainingToRefundCents = max(0, $totalChargedCents - $totalRefundedCents);
+        if ($remainingToRefundCents <= 0) {
+            return;
+        }
+
+        foreach ($netByMethod as $method => $methodNetCents) {
+            if ($remainingToRefundCents <= 0) {
+                break;
+            }
+            if ($methodNetCents <= 0) {
                 continue;
             }
+
+            $refundableCents = min($methodNetCents, $remainingToRefundCents);
+            $remainingToRefundCents -= $refundableCents;
 
             $formatted = number_format($refundableCents / 100, 2, '.', '');
             $lockedOrder->payments()->create([

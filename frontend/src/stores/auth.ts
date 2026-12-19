@@ -157,6 +157,12 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
+    syncCurrentUserProfile(updated: Partial<User>) {
+      if (!this.user || !this.token) return
+      this.user = toMinimalSessionUser({ ...this.user, ...updated })
+      persistMinimalSession(this.token, this.user)
+    },
+
     // Re-validate persisted session on startup against server /me (or canonical mock directory)
     async verifySession(): Promise<boolean> {
       if (!this.token || !this.user) {

@@ -1,4 +1,5 @@
 import { api, USE_MOCK } from './api'
+import { getManilaDateISO } from '@/utils/format'
 import type { ShiftCloseout, ShiftCloseoutResponse } from '@/types'
 
 let mockCloseouts: ShiftCloseout[] = []
@@ -27,11 +28,12 @@ export interface CreateShiftCloseoutPayload {
   opening_float: number
   actual_cash: number
   notes?: string | null
+  idempotencyKey?: string
 }
 
 export async function getShiftCloseouts(shiftDate?: string): Promise<ShiftCloseoutResponse> {
   if (USE_MOCK) {
-    const date = shiftDate || new Date().toISOString().slice(0, 10)
+    const date = shiftDate || getManilaDateISO()
     return {
       today_summary: {
         shift_date: date,
@@ -70,7 +72,7 @@ export async function getShiftCloseouts(shiftDate?: string): Promise<ShiftCloseo
 
 export async function createShiftCloseout(payload: CreateShiftCloseoutPayload): Promise<ShiftCloseout> {
   if (USE_MOCK) {
-    const date = payload.shift_date || new Date().toISOString().slice(0, 10)
+    const date = payload.shift_date || getManilaDateISO()
     const entry: ShiftCloseout = {
       id: nextCloseoutId++,
       shift_date: date,
@@ -94,6 +96,17 @@ export async function createShiftCloseout(payload: CreateShiftCloseoutPayload): 
     return { ...entry }
   }
 
-  const { data } = await api.post<ShiftCloseout>('/shift-closeouts', payload)
+  const { idempotencyKey, ...body } = payload
+  const resolvedKey =
+    idempotencyKey ||
+    (typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `shift-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`)
+
+  const { data } = await api.post<ShiftCloseout>('/shift-closeouts', body, {
+    headers: {
+      'Idempotency-Key': resolvedKey,
+    },
+  })
   return normalizeCloseout(data)
 }

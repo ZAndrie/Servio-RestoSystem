@@ -180,9 +180,13 @@ export interface SalesReport {
   end_date: string
   timezone: string
   summary: {
+    subtotal_total?: number
+    service_charge_total?: number
+    vat_total?: number
     total_sales: number
     discounts_total: number
     refunds_total: number
+    cancellation_refunds_total?: number
     order_count: number
     average_order_value: number
     cancelled_orders_count: number

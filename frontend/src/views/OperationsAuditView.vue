@@ -22,7 +22,7 @@
               v-model="shiftDate"
               type="date"
               class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm font-medium tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-              @change="loadCloseoutData"
+              @change="loadCloseoutData(true)"
             />
           </div>
           <span
@@ -568,7 +568,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { extractApiErrorMessage } from '@/services/api'
 import { reportService } from '@/services/reportService'
 import { createShiftCloseout, getShiftCloseouts } from '@/services/shiftService'
@@ -597,6 +597,16 @@ const isSavingCloseout = ref(false)
 const openingFloat = ref(0)
 const actualCash = ref(0)
 const closeoutNotes = ref('')
+
+const createCloseoutKey = () =>
+  typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `shift-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+
+const closeoutIdempotencyKey = ref(createCloseoutKey())
+watch([shiftDate, openingFloat, actualCash, closeoutNotes], () => {
+  closeoutIdempotencyKey.value = createCloseoutKey()
+})
 
 const todaySummary = ref<ShiftCloseoutSummary>({
   shift_date: todayIso,
@@ -640,13 +650,13 @@ const auditType = ref<AuditFilterType>('all')
 const isLoadingAudit = ref(false)
 const auditReport = ref<AuditReport | null>(null)
 
-const loadCloseoutData = async () => {
+const loadCloseoutData = async (resetCash: boolean = false) => {
   isLoadingCloseout.value = true
   try {
     const res = await getShiftCloseouts(shiftDate.value)
     todaySummary.value = res.today_summary
     closeouts.value = res.closeouts
-    if (actualCash.value === 0) {
+    if (resetCash || actualCash.value === 0) {
       actualCash.value = Number((Number(openingFloat.value || 0) + res.today_summary.expected_cash).toFixed(2))
     }
   } catch (err: unknown) {
@@ -664,9 +674,16 @@ const submitCloseout = async () => {
       opening_float: Number(openingFloat.value || 0),
       actual_cash: Number(actualCash.value || 0),
       notes: closeoutNotes.value.trim() || null,
+      idempotencyKey: closeoutIdempotencyKey.value,
     })
-    closeouts.value.unshift(saved)
+    const existingIdx = closeouts.value.findIndex((c) => c.id === saved.id)
+    if (existingIdx !== -1) {
+      closeouts.value[existingIdx] = saved
+    } else {
+      closeouts.value.unshift(saved)
+    }
     closeoutNotes.value = ''
+    closeoutIdempotencyKey.value = createCloseoutKey()
     toastStore.success('Shift closeout saved', `Recorded drawer count for ${saved.shift_date}.`)
   } catch (err: unknown) {
     toastStore.error('Save failed', extractApiErrorMessage(err, 'Could not save shift closeout.'))

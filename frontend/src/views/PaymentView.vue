@@ -976,6 +976,7 @@ watch(selectedOrderId, () => {
   isSplitMode.value = false
   splitLegs.value = []
   showDiscountPanel.value = false
+  selectedPromoId.value = null
   if (selectedOrder.value) {
     draftDiscountType.value = selectedOrder.value.discount_type ?? 'none'
     draftPromoAmount.value =
@@ -1057,6 +1058,7 @@ const toggleDiscountPanel = () => {
   if (!selectedOrder.value) return
   showDiscountPanel.value = !showDiscountPanel.value
   if (showDiscountPanel.value) {
+    selectedPromoId.value = null
     draftDiscountType.value = selectedOrder.value.discount_type ?? 'none'
     draftPromoAmount.value =
       selectedOrder.value.discount_type === 'promo'
@@ -1240,7 +1242,9 @@ const isCashSufficient = computed(() => {
   if (!selectedOrder.value || cashTendered.value === null || String(cashTendered.value) === '') {
     return false
   }
-  return Number(cashTendered.value) >= selectedOrder.value.total
+  const tenderedCents = Math.round(Number(cashTendered.value) * 100)
+  const totalCents = Math.round(selectedOrder.value.total * 100)
+  return Number.isFinite(tenderedCents) && tenderedCents >= totalCents
 })
 
 const canConfirmPayment = computed(() => {

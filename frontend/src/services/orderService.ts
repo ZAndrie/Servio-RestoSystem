@@ -1,6 +1,7 @@
 import api, { USE_MOCK } from './api'
 import { MOCK_ORDERS } from './mockData'
 import { computeBirPricing } from '@/utils/pricing'
+import { useSettingsStore } from '@/stores/settings'
 import type {
   DiscountType,
   Order,
@@ -248,7 +249,12 @@ export const orderService = {
         (sum, item) => sum + item.unit_price * item.quantity,
         0,
       )
-      const pricing = computeBirPricing(rawSubtotal, discountType, payload.discountAmount)
+      const settingsStore = useSettingsStore()
+      const pricing = computeBirPricing(rawSubtotal, discountType, payload.discountAmount, {
+        vatEnabled: settingsStore.vatEnabled,
+        serviceChargeRate: settingsStore.serviceChargeRate,
+        isDineIn: orderType === 'dine_in',
+      })
 
       const newOrder: Order = {
         id: orderId,
@@ -265,6 +271,7 @@ export const orderService = {
         discount_type: pricing.discount_type,
         discount_amount: pricing.discount_amount,
         vat_amount: pricing.vat_amount,
+        service_charge: pricing.service_charge,
         total: pricing.total,
         created_at: new Date().toISOString(),
         items: JSON.parse(JSON.stringify(payload.items)),
@@ -367,15 +374,22 @@ export const orderService = {
       order.items = JSON.parse(JSON.stringify(items))
       const rawSubtotal = order.items.reduce((sum, i) => sum + i.unit_price * i.quantity, 0)
       const nextDiscountType = discountType ?? order.discount_type ?? 'none'
+      const settingsStore = useSettingsStore()
       const pricing = computeBirPricing(
         rawSubtotal,
         nextDiscountType,
         discountAmount !== undefined ? discountAmount : order.discount_amount,
+        {
+          vatEnabled: settingsStore.vatEnabled,
+          serviceChargeRate: settingsStore.serviceChargeRate,
+          isDineIn: order.order_type === 'dine_in',
+        },
       )
       order.subtotal = pricing.subtotal
       order.discount_type = pricing.discount_type
       order.discount_amount = pricing.discount_amount
       order.vat_amount = pricing.vat_amount
+      order.service_charge = pricing.service_charge
       order.total = pricing.total
       order.updated_at = new Date().toISOString()
       return JSON.parse(JSON.stringify(order))

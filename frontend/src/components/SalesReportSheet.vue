@@ -510,6 +510,7 @@ const generatedLabel = computed(() => formatDateTimePH())
 const preparedByLabel = computed(() => props.preparedBy.trim() || 'Store Admin')
 
 const grossBeforeDiscounts = computed(() =>
+  props.report.summary.subtotal_total ??
   Number((props.report.summary.total_sales + props.report.summary.discounts_total).toFixed(2)),
 )
 

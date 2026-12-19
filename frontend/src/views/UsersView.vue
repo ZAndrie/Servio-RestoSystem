@@ -744,16 +744,40 @@ const resetErrors = reactive({
 })
 
 const generateTempPassword = (length = 12): string => {
-  const charset = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*'
-  const bytes = new Uint32Array(length)
-  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
-    window.crypto.getRandomValues(bytes)
-  } else {
-    for (let i = 0; i < length; i += 1) {
-      bytes[i] = Math.floor(Math.random() * charset.length)
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+  const lower = 'abcdefghijkmnopqrstuvwxyz'
+  const digits = '23456789'
+  const symbols = '!@#$%&*'
+  const all = upper + lower + digits + symbols
+
+  const pickRandom = (pool: string): string => {
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+      const buf = new Uint32Array(1)
+      window.crypto.getRandomValues(buf)
+      return pool[buf[0]! % pool.length]!
     }
+    return pool[Math.floor(Math.random() * pool.length)]!
   }
-  return Array.from(bytes, (b) => charset[b % charset.length]).join('')
+
+  // Guarantee backend policy compliance (min 8 chars with letters + numbers)
+  const chars = [pickRandom(upper), pickRandom(lower), pickRandom(digits), pickRandom(symbols)]
+  while (chars.length < Math.max(8, length)) {
+    chars.push(pickRandom(all))
+  }
+
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    let j: number
+    if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+      const buf = new Uint32Array(1)
+      window.crypto.getRandomValues(buf)
+      j = buf[0]! % (i + 1)
+    } else {
+      j = Math.floor(Math.random() * (i + 1))
+    }
+    ;[chars[i], chars[j]] = [chars[j]!, chars[i]!]
+  }
+
+  return chars.join('')
 }
 
 const openAddModal = () => {
@@ -854,7 +878,9 @@ const handleCreateUser = async () => {
     createErrors.email = ''
   }
   createErrors.password =
-    cleanPassword.length >= 6 ? '' : 'Temporary password must be at least 6 characters.'
+    cleanPassword.length >= 8 && /[A-Za-z]/.test(cleanPassword) && /\d/.test(cleanPassword)
+      ? ''
+      : 'Temporary password must be at least 8 characters and include letters and numbers.'
   createErrors.server = ''
 
   if (createErrors.name || createErrors.email || createErrors.password) return
@@ -927,7 +953,7 @@ const handleUpdateUser = async () => {
       staffList.value[idx] = updated
     }
     if (authStore.user?.id === updated.id) {
-      authStore.user = updated
+      authStore.syncCurrentUserProfile(updated)
     }
     toastStore.success('Staff updated', `${updated.name} profile saved.`)
     editTarget.value = null
@@ -963,8 +989,9 @@ const confirmResetPassword = async () => {
   if (!resetTarget.value) return
   const cleanPass = resetPasswordValue.value.trim()
   resetErrors.server = ''
-  if (cleanPass.length < 6) {
-    resetErrors.password = 'Temporary password must be at least 6 characters.'
+  if (cleanPass.length < 8 || !/[A-Za-z]/.test(cleanPass) || !/\d/.test(cleanPass)) {
+    resetErrors.password =
+      'Temporary password must be at least 8 characters and include letters and numbers.'
     return
   }
   resetErrors.password = ''

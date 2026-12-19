@@ -136,6 +136,52 @@
       <slot />
     </div>
 
+    <!-- Phone (< 768px): Admin More Popover Menu -->
+    <div
+      v-if="showNavigation && mobileOverflowItems.length > 0 && isMobileMoreOpen"
+      class="md:hidden fixed inset-0 z-30 bg-black/45 backdrop-blur-xs no-print"
+      aria-hidden="true"
+      @click="isMobileMoreOpen = false"
+    />
+    <div
+      v-if="showNavigation && mobileOverflowItems.length > 0 && isMobileMoreOpen"
+      id="mobile-more-nav"
+      role="dialog"
+      aria-label="More navigation"
+      class="md:hidden fixed bottom-[calc(68px+env(safe-area-inset-bottom))] inset-x-3 z-40 rounded-[var(--radius-card)] bg-[var(--color-sidebar)] text-[var(--color-sidebar-ink)] border border-[var(--color-sidebar-line)] shadow-[var(--shadow-float)] p-2 space-y-1 no-print"
+    >
+      <router-link
+        v-for="item in mobileOverflowItems"
+        :key="`more-${item.to}`"
+        :to="item.to"
+        class="min-h-[44px] px-3 rounded-[var(--radius-input)] flex items-center gap-3 text-sm font-semibold transition-ui"
+        :class="
+          isNavActive(item)
+            ? 'bg-white/10 text-white'
+            : 'text-[var(--color-sidebar-muted)] hover:text-white hover:bg-white/[0.05]'
+        "
+        :aria-current="isNavActive(item) ? 'page' : undefined"
+        @click="isMobileMoreOpen = false"
+      >
+        <BaseIcon
+          :name="item.icon"
+          :size="17"
+          :custom-class="isNavActive(item) ? 'text-[var(--color-accent-bright)]' : ''"
+        />
+        <span>{{ item.label }}</span>
+      </router-link>
+      <div class="pt-1 border-t border-[var(--color-sidebar-line)]">
+        <button
+          type="button"
+          class="w-full min-h-[44px] px-3 rounded-[var(--radius-input)] flex items-center gap-3 text-sm font-semibold text-[var(--color-sidebar-muted)] hover:text-white hover:bg-white/[0.05] transition-ui cursor-pointer"
+          @click="handleLogout"
+        >
+          <BaseIcon name="logout" :size="17" />
+          <span>Sign out</span>
+        </button>
+      </div>
+    </div>
+
     <!-- Phone (< 768px): Bottom Tab Bar -->
     <nav
       v-if="showNavigation"
@@ -154,6 +200,7 @@
               : 'text-[var(--color-sidebar-muted)] hover:text-white'
           "
           :aria-current="isNavActive(item) ? 'page' : undefined"
+          @click="isMobileMoreOpen = false"
         >
           <BaseIcon
             :name="item.icon"
@@ -170,6 +217,29 @@
         </router-link>
 
         <button
+          v-if="mobileOverflowItems.length > 0"
+          type="button"
+          class="min-w-[52px] min-h-[48px] px-1.5 py-1.5 rounded-[var(--radius-input)] flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-ui cursor-pointer"
+          :class="
+            isMobileMoreOpen || isOverflowActive
+              ? 'bg-white/10 text-white'
+              : 'text-[var(--color-sidebar-muted)] hover:text-[var(--color-sidebar-ink)]'
+          "
+          :aria-expanded="isMobileMoreOpen"
+          aria-controls="mobile-more-nav"
+          aria-label="More navigation"
+          @click="isMobileMoreOpen = !isMobileMoreOpen"
+        >
+          <BaseIcon
+            :name="isMobileMoreOpen ? 'x' : 'menu'"
+            :size="18"
+            :custom-class="['optical-nav-icon', isOverflowActive ? 'text-[var(--color-accent-bright)]' : ''].join(' ')"
+          />
+          <span>More</span>
+        </button>
+
+        <button
+          v-else
           type="button"
           class="min-w-[48px] min-h-[48px] px-1.5 py-1.5 rounded-[var(--radius-input)] flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-[var(--color-sidebar-muted)] hover:text-[var(--color-sidebar-ink)] transition-ui cursor-pointer"
           aria-label="Sign out"
@@ -184,7 +254,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useOrdersStore } from '@/stores/orders'
@@ -333,14 +403,30 @@ const navGroups = computed<NavGroup[]>(() => {
   ]
 })
 
+const isMobileMoreOpen = ref(false)
+
+watch(() => route.fullPath, () => {
+  isMobileMoreOpen.value = false
+})
+
 const mobileNavItems = computed<NavItem[]>(() => {
   if (authStore.isAdmin) {
     const management = navGroups.value[0]?.items ?? []
     const orders = navGroups.value[1]?.items[0]
-    return orders ? [management[0]!, orders, management[2]!, management[3]!, management[1]!] : management
+    return orders ? [management[0]!, orders, management[2]!, management[3]!] : management.slice(0, 4)
   }
   return navGroups.value[0]?.items ?? []
 })
+
+const mobileOverflowItems = computed<NavItem[]>(() => {
+  if (!authStore.isAdmin) return []
+  const primarySet = new Set(mobileNavItems.value.map((i) => i.to))
+  return navGroups.value.flatMap((g) => g.items).filter((i) => !primarySet.has(i.to))
+})
+
+const isOverflowActive = computed(() =>
+  mobileOverflowItems.value.some((item) => isNavActive(item)),
+)
 
 const isNavActive = (item: NavItem) => {
   if (item.matchPrefix === '/payment') {

@@ -7,7 +7,7 @@ import type {
   PaymentLegInput,
   PaymentMethod,
 } from '@/types'
-import { extractApiErrorMessage } from '@/services/api'
+import { USE_MOCK, extractApiErrorMessage } from '@/services/api'
 import { orderService, type CreateOrderPayload } from '@/services/orderService'
 import { formatOrderTarget, getManilaDateISO } from '@/utils/format'
 import { useAuthStore } from './auth'
@@ -334,9 +334,9 @@ export const useOrdersStore = defineStore('orders', {
       orderId: number,
       nextStatus: OrderStatus,
       simulateFailure: boolean = false,
-    ) {
+    ): Promise<boolean> {
       const order = this.orders.find((o) => o.id === orderId)
-      if (!order) return
+      if (!order) return false
 
       const previousStatus = order.status
       order.status = nextStatus
@@ -352,10 +352,12 @@ export const useOrdersStore = defineStore('orders', {
             'Ready at the kitchen counter.',
           )
         }
+        return true
       } catch (err: unknown) {
         order.status = previousStatus
         const msg = extractApiErrorMessage(err, 'Restored previous status.')
         toastStore.error('Status change could not be saved', msg)
+        return false
       }
     },
 
@@ -374,8 +376,11 @@ export const useOrdersStore = defineStore('orders', {
           const stillActive = this.getActiveOrdersForTable(cancelled.table_id)
           if (stillActive.length === 0) {
             tablesStore.markTableAvailableLocally(cancelled.table_id)
-            if (cancelled.payment_status === 'unpaid') {
+            if (USE_MOCK && cancelled.payment_status === 'unpaid') {
               await tablesStore.releaseTable(cancelled.table_id)
+            } else if (!USE_MOCK) {
+              // Server already synced table occupancy inside POST /orders/{id}/cancel
+              void tablesStore.fetchTables(true)
             }
           }
         }

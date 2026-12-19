@@ -66,14 +66,24 @@ class ReportController extends Controller
         }
 
         $refundsCents = 0;
+        $cancellationRefundsCents = 0;
+        // Only subtract refunds against non-cancelled orders from total_sales so cancelled paid
+        // orders (already excluded from total_sales) are never double-deducted in Net Collected.
         $dailyRefundRows = Payment::query()
-            ->select(['amount', 'paid_at'])
+            ->select(['order_id', 'amount', 'paid_at'])
+            ->with('order:id,status')
             ->where('type', Payment::TYPE_REFUND)
             ->whereBetween('paid_at', [$start, $end])
             ->get();
 
         foreach ($dailyRefundRows as $refundRow) {
             $amountCents = (int) round(((float) $refundRow->amount) * 100);
+            if ($refundRow->order?->status === Order::STATUS_CANCELLED) {
+                $cancellationRefundsCents += $amountCents;
+
+                continue;
+            }
+
             $refundsCents += $amountCents;
             $refundDay = $refundRow->paid_at?->copy()->setTimezone($timezone)->toDateString();
             if ($refundDay && isset($dailyBuckets[$refundDay])) {
@@ -219,6 +229,7 @@ class ReportController extends Controller
                 'total_sales' => number_format($totalSalesCents / 100, 2, '.', ''),
                 'discounts_total' => number_format($discountsCents / 100, 2, '.', ''),
                 'refunds_total' => number_format($refundsCents / 100, 2, '.', ''),
+                'cancellation_refunds_total' => number_format($cancellationRefundsCents / 100, 2, '.', ''),
                 'order_count' => $orderCount,
                 'average_order_value' => number_format($averageOrderCents / 100, 2, '.', ''),
                 'cancelled_orders_count' => $cancelledCount,

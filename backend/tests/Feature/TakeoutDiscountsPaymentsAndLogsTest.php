@@ -222,4 +222,84 @@ class TakeoutDiscountsPaymentsAndLogsTest extends TestCase
             ->assertJsonPath('refunded_total', '420.00')
             ->assertJsonPath('net_paid', '0.00');
     }
+
+    public function test_cross_method_partial_refund_and_cancel_never_over_refunds_or_double_deducts_report(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $category = Category::query()->create(['name' => 'Dishes', 'slug' => 'dishes']);
+        $dish = MenuItem::query()->create([
+            'category_id' => $category->id,
+            'name' => 'Crispy Pata',
+            'price' => 500.00,
+            'is_available' => true,
+        ]);
+
+        Sanctum::actingAs($admin);
+
+        // Order A: 500.00 paid via GCash, kept active/completed
+        $keptId = $this->postJson('/api/orders', [
+            'order_type' => Order::TYPE_TAKEOUT,
+            'items' => [['menu_item_id' => $dish->id, 'quantity' => 1]],
+        ])->assertCreated()->json('id');
+
+        $this->postJson("/api/orders/{$keptId}/pay", [
+            'payment_method' => Order::PAYMENT_GCASH,
+            'amount_paid' => 500.00,
+        ])->assertOk();
+
+        // Order B: 500.00 paid via GCash, partially refunded 200.00 in CASH, then cancelled
+        $cancelledId = $this->postJson('/api/orders', [
+            'order_type' => Order::TYPE_TAKEOUT,
+            'items' => [['menu_item_id' => $dish->id, 'quantity' => 1]],
+        ])->assertCreated()->json('id');
+
+        // Sub-centavo split payment leg is rejected
+        $this->postJson("/api/orders/{$cancelledId}/pay", [
+            'payments' => [
+                ['payment_method' => Order::PAYMENT_GCASH, 'amount_paid' => 0.001],
+                ['payment_method' => Order::PAYMENT_CASH, 'amount_paid' => 500.00],
+            ],
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('payments.0.amount_paid');
+
+        $this->postJson("/api/orders/{$cancelledId}/pay", [
+            'payment_method' => Order::PAYMENT_GCASH,
+            'amount_paid' => 500.00,
+        ])->assertOk();
+
+        // Sub-centavo refund is rejected
+        $this->postJson("/api/orders/{$cancelledId}/refund", [
+            'payment_method' => Order::PAYMENT_CASH,
+            'amount' => 0.001,
+            'reason' => 'Sub-centavo attempt',
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors('amount');
+
+        // Cross-method partial refund: 200.00 cash against 500.00 gcash order
+        $this->postJson("/api/orders/{$cancelledId}/refund", [
+            'payment_method' => Order::PAYMENT_CASH,
+            'amount' => 200.00,
+            'reason' => 'Partial cash adjustment',
+        ])->assertCreated();
+
+        // Cancelling Order B must refund only the remaining 300.00 (total refunded = 500.00, never 700.00)
+        $this->postJson("/api/orders/{$cancelledId}/cancel", [
+            'reason' => 'Guest cancelled after adjustment',
+        ])->assertOk();
+
+        $this->getJson("/api/orders/{$cancelledId}/payments")
+            ->assertOk()
+            ->assertJsonPath('charged_total', '500.00')
+            ->assertJsonPath('refunded_total', '500.00')
+            ->assertJsonPath('net_paid', '0.00');
+
+        // Daily sales report excludes Order B from total_sales AND does not double-deduct its refunds in refunds_total
+        $today = now(config('app.timezone', 'Asia/Manila'))->toDateString();
+        $this->getJson("/api/reports/daily?date={$today}")
+            ->assertOk()
+            ->assertJsonPath('summary.total_sales', '500.00')
+            ->assertJsonPath('summary.refunds_total', '0.00')
+            ->assertJsonPath('summary.cancellation_refunds_total', '500.00')
+            ->assertJsonPath('summary.cancelled_orders_count', 1);
+    }
 }

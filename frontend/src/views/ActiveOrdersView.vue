@@ -15,8 +15,23 @@
         <BaseButton variant="outline" size="md" icon="cart" @click="startTakeout">
           New Takeout
         </BaseButton>
-        <BaseButton variant="primary" size="md" icon="table" @click="router.push('/tables')">
+        <BaseButton
+          v-if="authStore.canManageTables"
+          variant="primary"
+          size="md"
+          icon="table"
+          @click="router.push('/tables')"
+        >
           Choose a table
+        </BaseButton>
+        <BaseButton
+          v-else
+          variant="primary"
+          size="md"
+          icon="dish"
+          @click="router.push('/pos')"
+        >
+          Take Order
         </BaseButton>
       </div>
     </header>
@@ -697,8 +712,10 @@ const addMoreItems = (order: Order) => {
 }
 
 const completeTakeout = async (order: Order) => {
-  await ordersStore.updateStatus(order.id, 'paid')
-  toastStore.success('Takeout completed', `${formatOrderTarget(order)} marked picked up.`)
+  const ok = await ordersStore.updateStatus(order.id, 'paid')
+  if (ok) {
+    toastStore.success('Takeout completed', `${formatOrderTarget(order)} marked picked up.`)
+  }
 }
 
 const goToCheckout = (orderId: number) => {
