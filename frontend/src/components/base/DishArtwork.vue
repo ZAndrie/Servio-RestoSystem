@@ -2,7 +2,11 @@
   <div
     class="relative overflow-hidden select-none"
     :class="[
-      compact ? 'w-12 h-12 rounded-[var(--radius-input)] shrink-0' : 'aspect-[4/3] w-full',
+      compact
+        ? 'w-12 h-12 rounded-[var(--radius-input)] shrink-0'
+        : fill
+          ? 'w-full h-full'
+          : 'aspect-[4/3] w-full',
       tileTintClass,
     ]"
     :style="viewTransitionName ? { viewTransitionName } : undefined"
@@ -57,6 +61,7 @@ const props = withDefaults(
     image?: string
     artwork?: DishArtworkKind
     compact?: boolean
+    fill?: boolean
     desaturated?: boolean
     viewTransitionName?: string
   }>(),
@@ -64,6 +69,7 @@ const props = withDefaults(
     image: undefined,
     artwork: 'plate',
     compact: false,
+    fill: false,
     desaturated: false,
     viewTransitionName: undefined,
   },

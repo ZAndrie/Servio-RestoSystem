@@ -522,7 +522,7 @@
       :model-value="Boolean(receiptOrder)"
       title="Order Receipt"
       :subtitle="receiptOrder ? `${receiptOrder.order_ref} · ${formatOrderTarget(receiptOrder)}` : ''"
-      max-width="lg"
+      max-width="sm"
       @update:model-value="(open) => { if (!open) receiptOrder = null }"
     >
       <ReceiptView

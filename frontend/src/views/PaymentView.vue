@@ -808,7 +808,7 @@
       :model-value="Boolean(receiptOrder)"
       title="Paid & Sent to Kitchen"
       subtitle="Give this receipt to the guest — the kitchen is now preparing their order."
-      max-width="lg"
+      max-width="sm"
       @update:model-value="(open) => { if (!open) closeReceipt() }"
     >
       <ReceiptView

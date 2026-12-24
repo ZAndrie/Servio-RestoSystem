@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-3">
-    <!-- Wide Two-Column On-Screen Receipt Preview inside Dialog -->
-    <ReceiptSlip :order="order" landscape-preview />
+    <!-- Unified Single-Column On-Screen Receipt Preview inside Dialog -->
+    <ReceiptSlip :order="order" />
 
     <!-- Print Actions (Hidden when rendered inside BaseDialog #footer or during @media print) -->
     <div v-if="!hideActions" class="flex flex-wrap items-center justify-end gap-2 no-print">

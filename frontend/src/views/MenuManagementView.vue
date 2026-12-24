@@ -407,10 +407,10 @@
       subtitle="Price changes only apply to new orders — past receipts stay untouched."
       max-width="lg"
     >
-      <form id="dish-editor-form" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start" @submit.prevent="saveDish">
-        <div class="md:col-span-5 space-y-3">
-          <div class="space-y-1.5">
-            <label class="block text-sm font-semibold text-[var(--color-ink)]">
+      <form id="dish-editor-form" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start md:items-stretch" @submit.prevent="saveDish">
+        <div class="md:col-span-5 flex flex-col gap-3 min-h-0">
+          <div class="flex-1 min-h-0 flex flex-col gap-1.5">
+            <label class="block text-sm font-semibold text-[var(--color-ink)] shrink-0">
               Dish photo (optional)
             </label>
             <input
@@ -423,17 +423,16 @@
 
             <div
               v-if="imagePreviewUrl"
-              class="rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-bg)] overflow-hidden"
+              class="flex-1 min-h-0 flex flex-col rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-bg)] overflow-hidden"
             >
-              <div class="p-2.5 bg-[var(--color-surface-alt)]/60 flex items-center justify-center">
-                <div class="w-full max-w-[220px] rounded-[var(--radius-input)] overflow-hidden border border-[var(--color-line)]">
-                  <DishArtwork
-                    :name="form.name || 'Dish preview'"
-                    :image="imagePreviewUrl"
-                  />
-                </div>
+              <div class="relative h-[180px] md:h-auto md:flex-1 min-h-[150px] bg-[var(--color-surface-alt)]/50 overflow-hidden">
+                <DishArtwork
+                  fill
+                  :name="form.name || 'Dish preview'"
+                  :image="imagePreviewUrl"
+                />
               </div>
-              <div class="px-3 py-1.5 flex items-center justify-between gap-2 border-t border-[var(--color-line)]">
+              <div class="shrink-0 px-3 py-1.5 flex items-center justify-between gap-2 border-t border-[var(--color-line)]">
                 <span class="text-xs text-[var(--color-muted)] truncate">{{ selectedFileName || 'Current photo' }}</span>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <button
@@ -457,7 +456,7 @@
             <button
               v-else
               type="button"
-              class="w-full min-h-[120px] px-4 py-4 rounded-[var(--radius-input)] border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-center transition-ui cursor-pointer"
+              class="w-full flex-1 min-h-[140px] px-4 py-4 rounded-[var(--radius-input)] border-2 border-dashed flex flex-col items-center justify-center gap-1.5 text-center transition-ui cursor-pointer"
               :class="
                 isDraggingFile
                   ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)]'
@@ -468,17 +467,17 @@
               @dragleave.prevent="isDraggingFile = false"
               @drop.prevent="handleFileDrop"
             >
-              <BaseIcon name="upload" :size="18" custom-class="text-[var(--color-accent)]" />
+              <BaseIcon name="upload" :size="20" custom-class="text-[var(--color-accent)]" />
               <span class="text-sm font-semibold text-[var(--color-ink)]">Upload dish photo</span>
               <span class="text-xs text-[var(--color-muted)]">JPG, PNG, or WebP (max 5 MB)</span>
             </button>
 
-            <p v-if="uploadError" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
+            <p v-if="uploadError" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)] shrink-0">
               {{ uploadError }}
             </p>
           </div>
 
-          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)]">
+          <div class="shrink-0 flex items-center justify-between gap-2 px-3 py-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)]">
             <span id="dish-popular-label" class="text-sm font-semibold text-[var(--color-ink)]">Mark as Popular dish</span>
             <BaseSwitch v-model="form.is_popular" aria-labelledby="dish-popular-label" />
           </div>
