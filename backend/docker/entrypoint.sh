@@ -29,40 +29,39 @@ mkdir -p \
     storage/logs \
     bootstrap/cache
 
-# External SMB/Azure Files mounts may reject chown; ignore non-fatal chown errors there
-chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
-chown -R www-data:www-data "${PUBLIC_STORAGE_DIR}" 2>/dev/null || true
-
-# Link /var/www/html/public/storage to PUBLIC_STORAGE_DIR (public/ is root-owned in the image)
+# Link /var/www/html/public/storage to PUBLIC_STORAGE_DIR
 rm -rf /var/www/html/public/storage
 ln -sfn "${PUBLIC_STORAGE_DIR}" /var/www/html/public/storage
 
-as_www_data() {
-    setpriv --reuid=www-data --regid=www-data --init-groups "$@"
-}
+# Clear only compiled bootstrap/view PHP files (never query the DB cache table before migrations)
+rm -f bootstrap/cache/config.php bootstrap/cache/routes-*.php bootstrap/cache/events.php
+rm -f storage/framework/views/*.php 2>/dev/null || true
 
 if [ -z "${APP_KEY:-}" ]; then
     echo "Warning: APP_KEY is empty. Set APP_KEY in container environment variables before serving production traffic." >&2
 else
-    # Clear only compiled bootstrap/view files (avoid optimize:clear before migrations when CACHE_STORE=database)
-    as_www_data php artisan config:clear >/dev/null
-    as_www_data php artisan route:clear >/dev/null
-    as_www_data php artisan view:clear >/dev/null
-
-    as_www_data php artisan config:cache
+    php artisan config:cache || rm -f bootstrap/cache/config.php
 
     if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
-        as_www_data php artisan migrate --force
+        if ! php artisan migrate --force; then
+            echo "Initial migrate attempt failed (database may be waking from idle); retrying in 3s..." >&2
+            sleep 3
+            php artisan migrate --force || echo "Warning: migrations failed during boot; starting Apache anyway." >&2
+        fi
     fi
 
     if [ "${RUN_SEEDERS:-false}" = "true" ]; then
-        as_www_data php artisan db:seed --force
+        php artisan db:seed --force || echo "Warning: db:seed failed during boot." >&2
     elif [ "${RUN_SEEDERS:-false}" = "if_empty" ]; then
-        as_www_data php artisan servio:seed-if-empty
+        php artisan servio:seed-if-empty || echo "Warning: servio:seed-if-empty failed during boot." >&2
     fi
 
-    as_www_data php artisan route:cache
-    as_www_data php artisan view:cache
+    php artisan route:cache || rm -f bootstrap/cache/routes-*.php
+    php artisan view:cache || true
 fi
+
+# Ensure Apache worker user (www-data) owns all writable directories and boot-generated files
+chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
+chown -R www-data:www-data "${PUBLIC_STORAGE_DIR}" 2>/dev/null || true
 
 exec apache2-foreground
