@@ -17,7 +17,9 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => env('DB_CONNECTION') ?: (
+        str_starts_with((string) env('DB_URL', ''), 'postgres') ? 'pgsql' : 'sqlite'
+    ),
 
     /*
     |--------------------------------------------------------------------------
@@ -96,7 +98,19 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            'sslmode' => env('DB_SSLMODE', 'prefer'),
+            'sslmode' => env('DB_SSLMODE') ?: (
+                str_contains((string) env('DB_HOST', '').(string) env('DB_URL', ''), '.neon.tech')
+                    ? 'require'
+                    : 'prefer'
+            ),
+            // Neon PgBouncer transaction poolers require emulated prepares unless using a direct host.
+            'options' => extension_loaded('pdo_pgsql') && (
+                filter_var(env('DB_PGSQL_EMULATE_PREPARES', false), FILTER_VALIDATE_BOOLEAN)
+                || str_contains((string) env('DB_URL', ''), '-pooler.')
+                || str_contains((string) env('DB_HOST', ''), '-pooler.')
+            )
+                ? [PDO::ATTR_EMULATE_PREPARES => true]
+                : [],
         ],
 
         'sqlsrv' => [

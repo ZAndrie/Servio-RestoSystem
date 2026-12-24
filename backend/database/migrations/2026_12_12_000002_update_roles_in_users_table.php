@@ -19,6 +19,14 @@ return new class extends Migration
             return;
         }
 
+        if ($driver === 'pgsql') {
+            DB::statement('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
+            DB::table('users')->where('role', 'waiter')->update(['role' => 'hostess']);
+            DB::statement("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'hostess', 'cashier', 'kitchen'))");
+
+            return;
+        }
+
         Schema::table('users', function (Blueprint $table): void {
             $table->string('role', 30)->change();
         });
@@ -38,6 +46,14 @@ return new class extends Migration
             DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'waiter', 'hostess', 'cashier', 'kitchen') NOT NULL");
             DB::table('users')->whereIn('role', ['hostess', 'cashier'])->update(['role' => 'waiter']);
             DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'waiter', 'kitchen') NOT NULL");
+
+            return;
+        }
+
+        if ($driver === 'pgsql') {
+            DB::statement('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check');
+            DB::table('users')->whereIn('role', ['hostess', 'cashier'])->update(['role' => 'waiter']);
+            DB::statement("ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'waiter', 'kitchen'))");
 
             return;
         }

@@ -18,7 +18,7 @@ class UserController extends Controller
     {
         $users = User::query()
             ->orderByRaw("CASE
-                WHEN role = 'admin' AND is_owner = 1 THEN 1
+                WHEN role = 'admin' AND is_owner = true THEN 1
                 WHEN role = 'admin' THEN 2
                 WHEN role = 'cashier' THEN 3
                 WHEN role = 'hostess' THEN 4

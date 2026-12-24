@@ -184,7 +184,8 @@ class OrderController extends Controller
             if ($search !== '') {
                 $escaped = str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search);
                 $likePattern = "%{$escaped}%";
-                $likeSql = fn (string $column): string => "{$column} LIKE ? ESCAPE '!'";
+                $likeOperator = DB::getDriverName() === 'pgsql' ? 'ILIKE' : 'LIKE';
+                $likeSql = fn (string $column): string => "{$column} {$likeOperator} ? ESCAPE '!'";
 
                 $query->where(function ($sub) use ($likePattern, $likeSql): void {
                     $sub->whereRaw($likeSql('order_ref'), [$likePattern])
