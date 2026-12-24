@@ -1,7 +1,12 @@
 <?php
 
+use App\Models\Category;
+use App\Models\MenuItem;
+use App\Models\Table;
 use App\Models\User;
+use Database\Seeders\MenuSeeder;
 use Database\Seeders\SystemAdminSeeder;
+use Database\Seeders\TableSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 
@@ -28,3 +33,19 @@ Artisan::command('servio:ensure-system-admin', function () {
 
     return self::SUCCESS;
 })->purpose('Provision or sync the System Admin (Super Admin) account from untracked .env credentials');
+
+Artisan::command('servio:seed-if-empty', function () {
+    $this->call(SystemAdminSeeder::class);
+
+    if (Category::query()->exists() || MenuItem::query()->exists() || Table::query()->exists()) {
+        $this->info('Starter tables/menu already exist (skipping initial seeding).');
+
+        return self::SUCCESS;
+    }
+
+    $this->call(TableSeeder::class);
+    $this->call(MenuSeeder::class);
+    $this->info('Seeded starter dining tables and menu catalog.');
+
+    return self::SUCCESS;
+})->purpose('Seed starter dining tables and menu catalog once when the database is empty');

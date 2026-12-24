@@ -308,4 +308,88 @@ class PdfSpecAlignmentAndLanReadinessTest extends TestCase
             ->assertNoContent()
             ->assertHeader('Access-Control-Allow-Origin', 'http://192.168.1.50:5173');
     }
+
+    public function test_trusted_proxy_headers_liveness_probe_and_cors_normalization(): void
+    {
+        $this->withHeaders([
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Host' => 'api.servio.example.com',
+            'X-Forwarded-Port' => '443',
+            'X-Forwarded-For' => '203.0.113.42',
+        ])->get('/up')->assertOk();
+
+        $this->assertTrue(request()->isSecure());
+        $this->assertSame('203.0.113.42', request()->ip());
+        $this->assertSame('https://api.servio.example.com', request()->getSchemeAndHttpHost());
+
+        $backup = [
+            'CORS_ALLOWED_ORIGINS' => [
+                'getenv' => getenv('CORS_ALLOWED_ORIGINS'),
+                'env_exists' => array_key_exists('CORS_ALLOWED_ORIGINS', $_ENV),
+                'env' => $_ENV['CORS_ALLOWED_ORIGINS'] ?? null,
+                'server_exists' => array_key_exists('CORS_ALLOWED_ORIGINS', $_SERVER),
+                'server' => $_SERVER['CORS_ALLOWED_ORIGINS'] ?? null,
+            ],
+            'FRONTEND_URL' => [
+                'getenv' => getenv('FRONTEND_URL'),
+                'env_exists' => array_key_exists('FRONTEND_URL', $_ENV),
+                'env' => $_ENV['FRONTEND_URL'] ?? null,
+                'server_exists' => array_key_exists('FRONTEND_URL', $_SERVER),
+                'server' => $_SERVER['FRONTEND_URL'] ?? null,
+            ],
+        ];
+
+        putenv('CORS_ALLOWED_ORIGINS=');
+        $_ENV['CORS_ALLOWED_ORIGINS'] = '';
+        $_SERVER['CORS_ALLOWED_ORIGINS'] = '';
+        putenv('FRONTEND_URL=https://servio.vercel.app/');
+        $_ENV['FRONTEND_URL'] = 'https://servio.vercel.app/';
+        $_SERVER['FRONTEND_URL'] = 'https://servio.vercel.app/';
+
+        try {
+            $cors = require config_path('cors.php');
+            $this->assertSame(['https://servio.vercel.app'], $cors['allowed_origins']);
+        } finally {
+            foreach ($backup as $key => $state) {
+                if ($state['getenv'] === false) {
+                    putenv($key);
+                } else {
+                    putenv("{$key}={$state['getenv']}");
+                }
+
+                if ($state['env_exists']) {
+                    $_ENV[$key] = $state['env'];
+                } else {
+                    unset($_ENV[$key]);
+                }
+
+                if ($state['server_exists']) {
+                    $_SERVER[$key] = $state['server'];
+                } else {
+                    unset($_SERVER[$key]);
+                }
+            }
+        }
+    }
+
+    public function test_seed_if_empty_seeds_once_and_preserves_existing_catalog_customizations(): void
+    {
+        $this->assertSame(0, Table::query()->count());
+        $this->assertSame(0, MenuItem::query()->count());
+
+        $this->artisan('servio:seed-if-empty')->assertSuccessful();
+
+        $this->assertSame(10, Table::query()->count());
+        $this->assertSame(21, MenuItem::query()->count());
+        $this->assertSame(0, User::query()->count());
+
+        // Simulate an admin removing one starter table and one dish; re-running must not recreate them.
+        Table::query()->where('table_number', 'T-10')->delete();
+        MenuItem::query()->where('name', 'Chilled Taho')->delete();
+
+        $this->artisan('servio:seed-if-empty')->assertSuccessful();
+
+        $this->assertSame(9, Table::query()->count());
+        $this->assertSame(20, MenuItem::query()->count());
+    }
 }

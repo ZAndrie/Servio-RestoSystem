@@ -1,0 +1,51 @@
+name: Servio Backend Docker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-docker.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-docker.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, pdo_pgsql, gd, zip, intl
+      - run: composer install --no-interaction --prefer-dist
+      - run: php vendor/phpunit/phpunit/phpunit
+
+  build-container:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compute lowercase registry image name
+        id: img
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "name=ghcr.io/${OWNER}/servio-backend" >> "$GITHUB_OUTPUT"
+      - name: Build container image
+        run: docker build -t "${{ steps.img.outputs.name }}:latest" -t "${{ steps.img.outputs.name }}:${{ github.sha }}" ./backend
+      - name: Publish image to GHCR
+        if: github.event_name != 'pull_request'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "${{ steps.img.outputs.name }}:latest"
+          docker push "${{ steps.img.outputs.name }}:${{ github.sha }}"
