@@ -37,23 +37,32 @@ chown -R www-data:www-data "${PUBLIC_STORAGE_DIR}" 2>/dev/null || true
 rm -rf /var/www/html/public/storage
 ln -sfn "${PUBLIC_STORAGE_DIR}" /var/www/html/public/storage
 
+as_www_data() {
+    setpriv --reuid=www-data --regid=www-data --init-groups "$@"
+}
+
 if [ -z "${APP_KEY:-}" ]; then
     echo "Warning: APP_KEY is empty. Set APP_KEY in container environment variables before serving production traffic." >&2
 else
-    runuser -u www-data -- php artisan optimize:clear >/dev/null
-    runuser -u www-data -- php artisan config:cache
-    runuser -u www-data -- php artisan route:cache
-    runuser -u www-data -- php artisan view:cache
+    # Clear only compiled bootstrap/view files (avoid optimize:clear before migrations when CACHE_STORE=database)
+    as_www_data php artisan config:clear >/dev/null
+    as_www_data php artisan route:clear >/dev/null
+    as_www_data php artisan view:clear >/dev/null
+
+    as_www_data php artisan config:cache
 
     if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
-        runuser -u www-data -- php artisan migrate --force
+        as_www_data php artisan migrate --force
     fi
 
     if [ "${RUN_SEEDERS:-false}" = "true" ]; then
-        runuser -u www-data -- php artisan db:seed --force
+        as_www_data php artisan db:seed --force
     elif [ "${RUN_SEEDERS:-false}" = "if_empty" ]; then
-        runuser -u www-data -- php artisan servio:seed-if-empty
+        as_www_data php artisan servio:seed-if-empty
     fi
+
+    as_www_data php artisan route:cache
+    as_www_data php artisan view:cache
 fi
 
 exec apache2-foreground
