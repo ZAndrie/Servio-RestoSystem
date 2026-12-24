@@ -26,7 +26,10 @@ jobs:
           php-version: '8.4'
           extensions: pdo_sqlite, pdo_pgsql, gd, zip, intl
       - run: composer install --no-interaction --prefer-dist
-      - run: php vendor/phpunit/phpunit/phpunit
+      - name: Run PHPUnit tests
+        run: |
+          export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
+          php vendor/phpunit/phpunit/phpunit
 
   build-container:
     needs: test
