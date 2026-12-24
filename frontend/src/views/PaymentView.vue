@@ -830,7 +830,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { DiscountType, Order, OrderType, PaymentLegInput, PaymentMethod, Promo } from '@/types'
 import { useOrdersStore } from '@/stores/orders'
@@ -843,6 +843,7 @@ import { extractApiErrorMessage } from '@/services/api'
 import { getPromos } from '@/services/promoService'
 import { formatCurrency, formatOrderTarget } from '@/utils/format'
 import { computeBirPricing, formatDiscountLabel } from '@/utils/pricing'
+import { printReceiptFast } from '@/utils/thermalPrinter'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseSelect from '@/components/base/BaseSelect.vue'
@@ -1308,6 +1309,11 @@ const handleConfirmPayment = async () => {
     isSplitMode.value = false
     splitLegs.value = []
     selectedOrderId.value = unpaidOrders.value[0]?.id ?? null
+
+    if (settingsStore.settings.auto_print_receipt) {
+      await nextTick()
+      void printVisibleReceipt()
+    }
   }
 }
 
@@ -1339,8 +1345,12 @@ const handleCancelUnpaid = async () => {
   }
 }
 
-const printVisibleReceipt = () => {
-  window.print()
+const printVisibleReceipt = async () => {
+  if (!receiptOrder.value) return
+  const mode = await printReceiptFast(receiptOrder.value, settingsStore.settings)
+  if (mode === 'thermal') {
+    toastStore.success('Receipt printed', `${receiptOrder.value.order_ref} sent to 80mm receipt printer.`)
+  }
 }
 
 const closeReceipt = () => {

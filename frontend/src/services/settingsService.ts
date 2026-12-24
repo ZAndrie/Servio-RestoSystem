@@ -1,5 +1,5 @@
 import { api, USE_MOCK } from './api'
-import type { StoreSetting } from '@/types'
+import type { ReceiptPrintMode, StoreSetting } from '@/types'
 
 const DEFAULT_SETTINGS: StoreSetting = {
   id: 1,
@@ -11,6 +11,8 @@ const DEFAULT_SETTINGS: StoreSetting = {
   receipt_footer: 'Salamat po! Thank you for dining with us.',
   vat_enabled: true,
   service_charge_rate: 0,
+  receipt_print_mode: 'browser',
+  auto_print_receipt: false,
 }
 
 let mockSettings: StoreSetting = { ...DEFAULT_SETTINGS }
@@ -21,6 +23,8 @@ function normalizeStoreSetting(raw: StoreSetting): StoreSetting {
     id: Number(raw.id || 1),
     vat_enabled: Boolean(raw.vat_enabled),
     service_charge_rate: Number(raw.service_charge_rate ?? 0),
+    receipt_print_mode: raw.receipt_print_mode === 'thermal' ? 'thermal' : 'browser',
+    auto_print_receipt: Boolean(raw.auto_print_receipt),
   }
 }
 
@@ -33,6 +37,8 @@ export interface UpdateStoreSettingPayload {
   receipt_footer: string
   vat_enabled: boolean
   service_charge_rate: number
+  receipt_print_mode?: ReceiptPrintMode
+  auto_print_receipt?: boolean
 }
 
 export async function getStoreSettings(): Promise<StoreSetting> {

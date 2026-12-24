@@ -550,10 +550,12 @@ import type { Order } from '@/types'
 import { useOrdersStore } from '@/stores/orders'
 import { useCartStore } from '@/stores/cart'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 import { useToastStore } from '@/stores/toast'
 import { orderService } from '@/services/orderService'
 import { extractApiErrorMessage } from '@/services/api'
 import { formatOrderTarget, getManilaDateISO } from '@/utils/format'
+import { printReceiptFast } from '@/utils/thermalPrinter'
 import OrderCard from '@/components/OrderCard.vue'
 import CancelOrderModal from '@/components/CancelOrderModal.vue'
 import OrderReferenceSlipModal from '@/components/OrderReferenceSlipModal.vue'
@@ -570,6 +572,7 @@ const router = useRouter()
 const ordersStore = useOrdersStore()
 const cartStore = useCartStore()
 const authStore = useAuthStore()
+const settingsStore = useSettingsStore()
 const toastStore = useToastStore()
 
 const activeFilter = ref<FilterKey>('all')
@@ -717,8 +720,12 @@ const goToCheckout = (orderId: number) => {
   void router.push(`/payment/${orderId}`)
 }
 
-const printVisibleReceipt = () => {
-  window.print()
+const printVisibleReceipt = async () => {
+  if (!receiptOrder.value) return
+  const mode = await printReceiptFast(receiptOrder.value, settingsStore.settings)
+  if (mode === 'thermal') {
+    toastStore.success('Receipt printed', `${receiptOrder.value.order_ref} sent to 80mm receipt printer.`)
+  }
 }
 
 const handleCancelOrder = async (reason: string) => {

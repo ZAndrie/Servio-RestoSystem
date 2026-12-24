@@ -6,6 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class StoreSetting extends Model
 {
+    public const PRINT_MODE_BROWSER = 'browser';
+
+    public const PRINT_MODE_THERMAL = 'thermal';
+
+    public const PRINT_MODES = [
+        self::PRINT_MODE_BROWSER,
+        self::PRINT_MODE_THERMAL,
+    ];
+
     protected $fillable = [
         'restaurant_name',
         'tagline',
@@ -15,6 +24,8 @@ class StoreSetting extends Model
         'receipt_footer',
         'vat_enabled',
         'service_charge_rate',
+        'receipt_print_mode',
+        'auto_print_receipt',
         'last_stock_reset_date',
     ];
 
@@ -33,6 +44,7 @@ class StoreSetting extends Model
         return [
             'vat_enabled' => 'boolean',
             'service_charge_rate' => 'float',
+            'auto_print_receipt' => 'boolean',
             'last_stock_reset_date' => 'date:Y-m-d',
         ];
     }
@@ -50,6 +62,8 @@ class StoreSetting extends Model
                 'receipt_footer' => 'Salamat po! Thank you for dining with us.',
                 'vat_enabled' => true,
                 'service_charge_rate' => 0.00,
+                'receipt_print_mode' => self::PRINT_MODE_BROWSER,
+                'auto_print_receipt' => false,
             ]
         );
     }

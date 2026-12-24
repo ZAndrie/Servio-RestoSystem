@@ -25,10 +25,13 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 import type { Order } from '@/types'
+import { useSettingsStore } from '@/stores/settings'
+import { useToastStore } from '@/stores/toast'
+import { printReceiptFast } from '@/utils/thermalPrinter'
 import BaseButton from '@/components/base/BaseButton.vue'
 import ReceiptSlip from '@/components/ReceiptSlip.vue'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     order: Order
     hideActions?: boolean
@@ -42,6 +45,9 @@ defineEmits<{
   (e: 'close'): void
 }>()
 
+const settingsStore = useSettingsStore()
+const toastStore = useToastStore()
+
 onMounted(() => {
   if (typeof document !== 'undefined') {
     document.body.classList.add('printing-receipt')
@@ -54,8 +60,11 @@ onUnmounted(() => {
   }
 })
 
-const printReceipt = () => {
-  window.print()
+const printReceipt = async () => {
+  const mode = await printReceiptFast(props.order, settingsStore.settings)
+  if (mode === 'thermal') {
+    toastStore.success('Receipt printed', `${props.order.order_ref} sent to 80mm receipt printer.`)
+  }
 }
 
 defineExpose({ printReceipt })

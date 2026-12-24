@@ -217,6 +217,8 @@ export interface SalesReport {
   orders: Order[]
 }
 
+export type ReceiptPrintMode = 'browser' | 'thermal'
+
 export interface StoreSetting {
   id: number
   restaurant_name: string
@@ -227,6 +229,8 @@ export interface StoreSetting {
   receipt_footer: string
   vat_enabled: boolean
   service_charge_rate: number
+  receipt_print_mode?: ReceiptPrintMode
+  auto_print_receipt?: boolean
   updated_at?: string
 }
 

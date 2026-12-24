@@ -49,7 +49,9 @@ class AdminSuiteOperationsTest extends TestCase
         $this->getJson('/api/settings')
             ->assertOk()
             ->assertJsonPath('restaurant_name', 'Servio Kitchen')
-            ->assertJsonPath('vat_enabled', true);
+            ->assertJsonPath('vat_enabled', true)
+            ->assertJsonPath('receipt_print_mode', StoreSetting::PRINT_MODE_BROWSER)
+            ->assertJsonPath('auto_print_receipt', false);
 
         // Non-admin blocked from updating store settings
         Sanctum::actingAs($hostess);
@@ -60,7 +62,7 @@ class AdminSuiteOperationsTest extends TestCase
             'service_charge_rate' => 5,
         ])->assertForbidden();
 
-        // Admin updates store profile, Non-VAT, and 10% dine-in service charge
+        // Admin updates store profile, Non-VAT, 10% dine-in service charge, and receipt printing mode
         Sanctum::actingAs($admin);
         $this->putJson('/api/settings', [
             'restaurant_name' => 'Manila Grill House',
@@ -71,10 +73,23 @@ class AdminSuiteOperationsTest extends TestCase
             'receipt_footer' => 'Maraming salamat po!',
             'vat_enabled' => false,
             'service_charge_rate' => 10,
+            'receipt_print_mode' => StoreSetting::PRINT_MODE_THERMAL,
+            'auto_print_receipt' => true,
         ])
             ->assertOk()
             ->assertJsonPath('restaurant_name', 'Manila Grill House')
-            ->assertJsonPath('vat_enabled', false);
+            ->assertJsonPath('vat_enabled', false)
+            ->assertJsonPath('receipt_print_mode', StoreSetting::PRINT_MODE_THERMAL)
+            ->assertJsonPath('auto_print_receipt', true);
+
+        // Invalid receipt_print_mode is rejected cleanly
+        $this->putJson('/api/settings', [
+            'restaurant_name' => 'Manila Grill House',
+            'receipt_footer' => 'Maraming salamat po!',
+            'vat_enabled' => false,
+            'service_charge_rate' => 10,
+            'receipt_print_mode' => 'invalid_mode',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['receipt_print_mode']);
 
         // Dine-in order includes 10% service charge & 0 VAT
         $dineInRes = $this->postJson('/api/orders', [

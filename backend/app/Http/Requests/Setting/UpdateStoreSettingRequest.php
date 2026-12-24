@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Setting;
 
+use App\Models\StoreSetting;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateStoreSettingRequest extends FormRequest
 {
@@ -25,6 +27,8 @@ class UpdateStoreSettingRequest extends FormRequest
             'receipt_footer' => ['required', 'string', 'max:200'],
             'vat_enabled' => ['required', 'boolean'],
             'service_charge_rate' => ['required', 'numeric', 'min:0', 'max:25'],
+            'receipt_print_mode' => ['sometimes', 'string', Rule::in(StoreSetting::PRINT_MODES)],
+            'auto_print_receipt' => ['sometimes', 'boolean'],
         ];
     }
 }

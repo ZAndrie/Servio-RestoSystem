@@ -172,6 +172,115 @@
             </div>
           </div>
         </section>
+
+        <!-- Counter Receipt Printing -->
+        <section class="p-4 sm:p-5 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+              Counter Receipt Printing
+            </h2>
+            <span
+              v-if="form.receipt_print_mode === 'thermal' && connectedPrinterLabel"
+              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[var(--color-leaf-bg)] border border-[var(--color-leaf)]/35 text-xs font-semibold text-[var(--color-leaf-ink)]"
+            >
+              <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-leaf-ink)]" aria-hidden="true" />
+              {{ connectedPrinterLabel }}
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="radiogroup" aria-label="Receipt print mode">
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="form.receipt_print_mode === 'browser'"
+              class="p-3 rounded-[var(--radius-input)] border text-left transition-ui cursor-pointer space-y-1"
+              :class="
+                form.receipt_print_mode === 'browser'
+                  ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)]/50'
+                  : 'border-[var(--color-line)] bg-[var(--color-bg)] hover:border-[var(--color-line-strong)]'
+              "
+              @click="form.receipt_print_mode = 'browser'"
+            >
+              <p class="text-sm font-semibold text-[var(--color-ink)]">Browser Print Dialog</p>
+              <p class="text-xs text-[var(--color-muted)] leading-snug">
+                Works on any phone, tablet, or counter PC using your system print screen.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              role="radio"
+              :aria-checked="form.receipt_print_mode === 'thermal'"
+              class="p-3 rounded-[var(--radius-input)] border text-left transition-ui cursor-pointer space-y-1"
+              :class="
+                form.receipt_print_mode === 'thermal'
+                  ? 'border-[var(--color-accent)] bg-[var(--color-accent-subtle)]/50'
+                  : 'border-[var(--color-line)] bg-[var(--color-bg)] hover:border-[var(--color-line-strong)]'
+              "
+              @click="form.receipt_print_mode = 'thermal'"
+            >
+              <p class="text-sm font-semibold text-[var(--color-ink)]">Direct 80mm Receipt Printer</p>
+              <p class="text-xs text-[var(--color-muted)] leading-snug">
+                One-tap instant thermal print on desktop Chrome or Edge with no popup dialog.
+              </p>
+            </button>
+          </div>
+
+          <div
+            v-if="form.receipt_print_mode === 'thermal'"
+            class="rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-3 space-y-2.5"
+          >
+            <div v-if="thermalSupported" class="flex flex-wrap items-center gap-2">
+              <BaseButton
+                v-if="serialSupported"
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="printer"
+                @click="pairPrinter('serial')"
+              >
+                Connect Serial / COM Printer
+              </BaseButton>
+              <BaseButton
+                v-if="usbSupported"
+                type="button"
+                variant="outline"
+                size="sm"
+                icon="printer"
+                @click="pairPrinter('usb')"
+              >
+                Connect USB Printer
+              </BaseButton>
+              <BaseButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                :loading="isTestingPrinter"
+                @click="handleTestPrint"
+              >
+                Print Test Slip
+              </BaseButton>
+            </div>
+            <p v-else class="text-xs text-[var(--color-berry-ink)] font-medium leading-snug">
+              This device browser does not allow direct printer pairing — receipts will fall back to your normal print screen automatically.
+            </p>
+            <p class="text-xs text-[var(--color-muted)] leading-snug">
+              Tip: If no thermal printer is connected on a station, Servio automatically opens the normal print dialog instead.
+            </p>
+          </div>
+
+          <div class="pt-1 flex items-center justify-between gap-4">
+            <div>
+              <p id="auto-print-switch-label" class="text-sm font-semibold text-[var(--color-ink)]">
+                Automatically print receipt after payment
+              </p>
+              <p class="text-xs text-[var(--color-muted)]">
+                Starts printing right away as soon as the Cashier confirms a bill.
+              </p>
+            </div>
+            <BaseSwitch v-model="form.auto_print_receipt" aria-labelledby="auto-print-switch-label" />
+          </div>
+        </section>
       </form>
 
       <!-- Right: Single Un-nested Receipt Tray -->
@@ -214,19 +323,34 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { extractApiErrorMessage } from '@/services/api'
 import { DEFAULT_SETTINGS } from '@/services/settingsService'
 import { useSettingsStore } from '@/stores/settings'
 import { useToastStore } from '@/stores/toast'
-import type { Order, StoreSetting } from '@/types'
+import type { Order, ReceiptPrintMode, StoreSetting } from '@/types'
 import { computeBirPricing } from '@/utils/pricing'
+import {
+  buildTestSlipEscPos,
+  connectThermalPrinter,
+  getConnectedThermalPrinterLabel,
+  hasSerialSupport,
+  hasUsbSupport,
+  isDirectThermalSupported,
+  sendEscPosBytes,
+} from '@/utils/thermalPrinter'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
 import ReceiptSlip from '@/components/ReceiptSlip.vue'
 
 const settingsStore = useSettingsStore()
 const toastStore = useToastStore()
+
+const thermalSupported = isDirectThermalSupported()
+const serialSupported = hasSerialSupport()
+const usbSupported = hasUsbSupport()
+const connectedPrinterLabel = ref<string | null>(null)
+const isTestingPrinter = ref(false)
 
 const form = reactive({
   restaurant_name: settingsStore.settings.restaurant_name,
@@ -237,6 +361,8 @@ const form = reactive({
   receipt_footer: settingsStore.settings.receipt_footer,
   vat_enabled: settingsStore.settings.vat_enabled,
   service_charge_rate: settingsStore.settings.service_charge_rate,
+  receipt_print_mode: (settingsStore.settings.receipt_print_mode ?? 'browser') as ReceiptPrintMode,
+  auto_print_receipt: Boolean(settingsStore.settings.auto_print_receipt),
 })
 
 const syncFormFromStore = () => {
@@ -249,12 +375,46 @@ const syncFormFromStore = () => {
   form.receipt_footer = s.receipt_footer
   form.vat_enabled = s.vat_enabled
   form.service_charge_rate = s.service_charge_rate
+  form.receipt_print_mode = s.receipt_print_mode ?? 'browser'
+  form.auto_print_receipt = Boolean(s.auto_print_receipt)
 }
 
 onMounted(async () => {
   await settingsStore.fetchSettings().catch(() => {})
   syncFormFromStore()
+  if (thermalSupported) {
+    connectedPrinterLabel.value = await getConnectedThermalPrinterLabel().catch(() => null)
+  }
 })
+
+const pairPrinter = async (transport: 'serial' | 'usb') => {
+  const res = await connectThermalPrinter(transport)
+  if (res.ok) {
+    connectedPrinterLabel.value = res.label ?? 'Connected'
+    toastStore.success('Printer connected', res.message)
+  } else {
+    toastStore.info('Printer pairing', res.message)
+  }
+}
+
+const handleTestPrint = async () => {
+  if (isTestingPrinter.value) return
+  isTestingPrinter.value = true
+  try {
+    const bytes = buildTestSlipEscPos({
+      ...settingsStore.settings,
+      ...previewSettings.value,
+    } as StoreSetting)
+    const sent = await sendEscPosBytes(bytes)
+    if (sent) {
+      toastStore.success('Test slip sent', 'Check your 80mm receipt printer.')
+    } else {
+      toastStore.info('No connected printer', 'Connect a USB or Serial printer first, or use Browser Print Dialog.')
+    }
+  } finally {
+    isTestingPrinter.value = false
+  }
+}
 
 const previewSettings = computed<Partial<StoreSetting>>(() => ({
   restaurant_name: form.restaurant_name.trim() || DEFAULT_SETTINGS.restaurant_name,
@@ -311,6 +471,8 @@ const resetToDefaults = () => {
   form.receipt_footer = DEFAULT_SETTINGS.receipt_footer
   form.vat_enabled = DEFAULT_SETTINGS.vat_enabled
   form.service_charge_rate = DEFAULT_SETTINGS.service_charge_rate
+  form.receipt_print_mode = DEFAULT_SETTINGS.receipt_print_mode ?? 'browser'
+  form.auto_print_receipt = Boolean(DEFAULT_SETTINGS.auto_print_receipt)
 }
 
 const handleSave = async () => {
@@ -324,6 +486,8 @@ const handleSave = async () => {
       receipt_footer: form.receipt_footer.trim() || DEFAULT_SETTINGS.receipt_footer,
       vat_enabled: Boolean(form.vat_enabled),
       service_charge_rate: Math.max(0, Math.min(25, Number(form.service_charge_rate || 0))),
+      receipt_print_mode: form.receipt_print_mode,
+      auto_print_receipt: Boolean(form.auto_print_receipt),
     })
     syncFormFromStore()
     toastStore.success('Store settings saved', 'Receipts and new orders now use these settings.')

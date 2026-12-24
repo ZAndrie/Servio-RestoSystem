@@ -35,6 +35,10 @@ class StoreSettingController extends Controller
             'receipt_footer' => trim((string) $data['receipt_footer']),
             'vat_enabled' => (bool) $data['vat_enabled'],
             'service_charge_rate' => round((float) $data['service_charge_rate'], 2),
+            'receipt_print_mode' => $data['receipt_print_mode'] ?? $settings->receipt_print_mode ?? StoreSetting::PRINT_MODE_BROWSER,
+            'auto_print_receipt' => array_key_exists('auto_print_receipt', $data)
+                ? (bool) $data['auto_print_receipt']
+                : (bool) $settings->auto_print_receipt,
         ]);
 
         return response()->json($settings->fresh());
