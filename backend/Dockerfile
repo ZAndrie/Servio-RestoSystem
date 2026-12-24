@@ -48,6 +48,9 @@ RUN composer install \
 
 FROM php-base AS runtime
 
+LABEL org.opencontainers.image.source="https://github.com/zandrie/servio-restosystem"
+LABEL org.opencontainers.image.description="Servio Restaurant POS and Kitchen Backend API"
+
 COPY --from=composer-deps /var/www/html/vendor ./vendor
 COPY . .
 
