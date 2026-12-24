@@ -34,11 +34,21 @@ class MenuAndUserCrudTest extends TestCase
         $owner = User::factory()->owner()->create();
         Sanctum::actingAs($owner);
 
+        // Mismatched password_confirmation is rejected on staff creation when provided
+        $this->postJson('/api/users', [
+            'name' => 'Mismatch Hostess',
+            'email' => 'mismatch_hostess@servio.local',
+            'password' => 'temp1234',
+            'password_confirmation' => 'temp5678',
+            'role' => 'hostess',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['password_confirmation']);
+
         // Creating a staff member defaults is_active=true, must_change_password=true, is_owner=false, created_by=owner
         $createResponse = $this->postJson('/api/users', [
             'name' => 'New Hostess',
             'email' => 'hostess_new@servio.local',
             'password' => 'temp1234',
+            'password_confirmation' => 'temp1234',
             'role' => 'hostess',
         ]);
 
@@ -73,10 +83,17 @@ class MenuAndUserCrudTest extends TestCase
             ->assertOk()
             ->assertJsonPath('is_active', true);
 
-        // Reset temporary password sets must_change_password=true
+        // Mismatched password_confirmation is rejected on password reset when provided
         $staff->update(['must_change_password' => false]);
         $this->postJson("/api/users/{$userId}/reset-password", [
             'password' => 'reset999',
+            'password_confirmation' => 'reset000',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['password_confirmation']);
+
+        // Reset temporary password sets must_change_password=true
+        $this->postJson("/api/users/{$userId}/reset-password", [
+            'password' => 'reset999',
+            'password_confirmation' => 'reset999',
         ])->assertOk()
             ->assertJsonPath('user.must_change_password', true);
 

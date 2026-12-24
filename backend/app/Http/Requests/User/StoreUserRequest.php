@@ -32,6 +32,7 @@ class StoreUserRequest extends FormRequest
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email:rfc', 'max:120', Rule::unique('users', 'email')],
             'password' => ['required', 'string', 'max:255', Password::min(8)->letters()->numbers()],
+            'password_confirmation' => ['sometimes', 'required', 'string', 'max:255', 'same:password'],
             'role' => ['required', Rule::in(User::ROLES)],
         ];
     }

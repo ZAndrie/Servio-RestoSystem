@@ -19,6 +19,7 @@ class ResetPasswordRequest extends FormRequest
     {
         return [
             'password' => ['required', 'string', 'max:255', Password::min(8)->letters()->numbers()],
+            'password_confirmation' => ['sometimes', 'required', 'string', 'max:255', 'same:password'],
         ];
     }
 }

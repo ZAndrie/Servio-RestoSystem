@@ -365,53 +365,101 @@
           </div>
         </div>
 
-        <div class="space-y-1">
+        <div class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <label for="staff-pass" class="block text-sm font-medium text-[var(--color-ink)]">
+            <span class="block text-sm font-medium text-[var(--color-ink)]">
               Temporary password
-            </label>
+            </span>
             <button
               type="button"
-              class="min-h-[32px] px-2.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
+              class="min-h-[30px] px-2.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
               @click="fillGeneratedCreatePassword"
             >
               Generate strong password
             </button>
           </div>
-          <div class="flex items-center gap-2">
-            <input
-              id="staff-pass"
-              v-model="newStaff.password"
-              :type="showCreatePassword ? 'text' : 'password'"
-              required
-              minlength="6"
-              autocomplete="new-password"
-              placeholder="Enter or generate at least 6 characters"
-              :aria-invalid="createErrors.password ? 'true' : undefined"
-              :aria-describedby="createErrors.password ? 'staff-pass-error' : undefined"
-              class="flex-1 min-w-0 min-h-[40px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base font-mono text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-              :class="createErrors.password ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
-              @input="createErrors.password = ''; createErrors.server = ''"
-            />
-            <button
-              type="button"
-              class="inline-flex items-center justify-center w-10 min-h-[40px] rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
-              :aria-pressed="showCreatePassword"
-              :aria-label="showCreatePassword ? 'Hide password' : 'Show password'"
-              :title="showCreatePassword ? 'Hide password' : 'Show password'"
-              @click="showCreatePassword = !showCreatePassword"
-            >
-              <BaseIcon :name="showCreatePassword ? 'eye-off' : 'eye'" :size="18" />
-            </button>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label for="staff-pass" class="block text-xs font-medium text-[var(--color-muted)]">
+                Enter password
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input
+                  id="staff-pass"
+                  v-model="newStaff.password"
+                  :type="showCreatePassword ? 'text' : 'password'"
+                  required
+                  minlength="8"
+                  autocomplete="new-password"
+                  placeholder="8+ letters & numbers"
+                  :aria-invalid="createErrors.password ? 'true' : undefined"
+                  :aria-describedby="createErrors.password ? 'staff-pass-error' : undefined"
+                  class="flex-1 min-w-0 min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm sm:text-base font-mono text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                  :class="createErrors.password ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+                  @input="createErrors.password = ''; if (newStaff.confirmPassword) createErrors.confirmPassword = ''; createErrors.server = ''"
+                />
+                <button
+                  type="button"
+                  class="inline-flex items-center justify-center w-10 min-h-[40px] rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
+                  :aria-pressed="showCreatePassword"
+                  :aria-label="showCreatePassword ? 'Hide password' : 'Show password'"
+                  :title="showCreatePassword ? 'Hide password' : 'Show password'"
+                  @click="showCreatePassword = !showCreatePassword"
+                >
+                  <BaseIcon :name="showCreatePassword ? 'eye-off' : 'eye'" :size="18" />
+                </button>
+              </div>
+              <p
+                v-if="createErrors.password"
+                id="staff-pass-error"
+                role="alert"
+                class="text-xs font-semibold text-[var(--color-berry-ink)]"
+              >
+                {{ createErrors.password }}
+              </p>
+            </div>
+
+            <div class="space-y-1">
+              <label for="staff-pass-confirm" class="block text-xs font-medium text-[var(--color-muted)]">
+                Confirm password
+              </label>
+              <div class="flex items-center gap-1.5">
+                <input
+                  id="staff-pass-confirm"
+                  v-model="newStaff.confirmPassword"
+                  :type="showCreateConfirmPassword ? 'text' : 'password'"
+                  required
+                  minlength="8"
+                  autocomplete="new-password"
+                  placeholder="Re-enter password"
+                  :aria-invalid="createErrors.confirmPassword ? 'true' : undefined"
+                  :aria-describedby="createErrors.confirmPassword ? 'staff-pass-confirm-error' : undefined"
+                  class="flex-1 min-w-0 min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm sm:text-base font-mono text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+                  :class="createErrors.confirmPassword ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+                  @input="createErrors.confirmPassword = ''; createErrors.server = ''"
+                />
+                <button
+                  type="button"
+                  class="inline-flex items-center justify-center w-10 min-h-[40px] rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
+                  :aria-pressed="showCreateConfirmPassword"
+                  :aria-label="showCreateConfirmPassword ? 'Hide confirm password' : 'Show confirm password'"
+                  :title="showCreateConfirmPassword ? 'Hide confirm password' : 'Show confirm password'"
+                  @click="showCreateConfirmPassword = !showCreateConfirmPassword"
+                >
+                  <BaseIcon :name="showCreateConfirmPassword ? 'eye-off' : 'eye'" :size="18" />
+                </button>
+              </div>
+              <p
+                v-if="createErrors.confirmPassword"
+                id="staff-pass-confirm-error"
+                role="alert"
+                class="text-xs font-semibold text-[var(--color-berry-ink)]"
+              >
+                {{ createErrors.confirmPassword }}
+              </p>
+            </div>
           </div>
-          <p
-            v-if="createErrors.password"
-            id="staff-pass-error"
-            role="alert"
-            class="text-sm font-semibold text-[var(--color-berry-ink)]"
-          >
-            {{ createErrors.password }}
-          </p>
         </div>
       </form>
 
@@ -448,14 +496,14 @@
           {{ resetErrors.server }}
         </div>
 
-        <div class="space-y-1.5">
+        <div class="space-y-1">
           <div class="flex items-center justify-between gap-2">
             <label for="temp-reset-pass" class="block text-sm font-medium text-[var(--color-ink)]">
               Temporary password
             </label>
             <button
               type="button"
-              class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
+              class="min-h-[30px] px-2.5 rounded-[var(--radius-input)] text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-subtle)] transition-ui cursor-pointer"
               @click="fillGeneratedResetPassword"
             >
               Generate
@@ -467,18 +515,18 @@
               v-model="resetPasswordValue"
               :type="showResetPassword ? 'text' : 'password'"
               required
-              minlength="6"
+              minlength="8"
               autocomplete="new-password"
-              placeholder="At least 6 characters"
+              placeholder="8+ chars (letters & numbers)"
               :aria-invalid="resetErrors.password ? 'true' : undefined"
               :aria-describedby="resetErrors.password ? 'temp-reset-pass-error' : undefined"
-              class="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base font-mono text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              class="flex-1 min-w-0 min-h-[40px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base font-mono text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
               :class="resetErrors.password ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
-              @input="resetErrors.password = ''; resetErrors.server = ''"
+              @input="resetErrors.password = ''; if (resetConfirmPasswordValue) resetErrors.confirmPassword = ''; resetErrors.server = ''"
             />
             <button
               type="button"
-              class="inline-flex items-center justify-center w-11 min-h-[44px] rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
+              class="inline-flex items-center justify-center w-10 min-h-[40px] rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
               :aria-pressed="showResetPassword"
               :aria-label="showResetPassword ? 'Hide temporary password' : 'Show temporary password'"
               :title="showResetPassword ? 'Hide temporary password' : 'Show temporary password'"
@@ -491,9 +539,49 @@
             v-if="resetErrors.password"
             id="temp-reset-pass-error"
             role="alert"
-            class="text-sm font-semibold text-[var(--color-berry-ink)]"
+            class="text-xs font-semibold text-[var(--color-berry-ink)]"
           >
             {{ resetErrors.password }}
+          </p>
+        </div>
+
+        <div class="space-y-1">
+          <label for="temp-reset-pass-confirm" class="block text-sm font-medium text-[var(--color-ink)]">
+            Confirm temporary password
+          </label>
+          <div class="flex items-center gap-2">
+            <input
+              id="temp-reset-pass-confirm"
+              v-model="resetConfirmPasswordValue"
+              :type="showResetConfirmPassword ? 'text' : 'password'"
+              required
+              minlength="8"
+              autocomplete="new-password"
+              placeholder="Re-enter temporary password"
+              :aria-invalid="resetErrors.confirmPassword ? 'true' : undefined"
+              :aria-describedby="resetErrors.confirmPassword ? 'temp-reset-pass-confirm-error' : undefined"
+              class="flex-1 min-w-0 min-h-[40px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base font-mono text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              :class="resetErrors.confirmPassword ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+              @input="resetErrors.confirmPassword = ''; resetErrors.server = ''"
+            />
+            <button
+              type="button"
+              class="inline-flex items-center justify-center w-10 min-h-[40px] rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-surface)] text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer shrink-0"
+              :aria-pressed="showResetConfirmPassword"
+              :aria-label="showResetConfirmPassword ? 'Hide confirm temporary password' : 'Show confirm temporary password'"
+              :title="showResetConfirmPassword ? 'Hide confirm temporary password' : 'Show confirm temporary password'"
+              @click="showResetConfirmPassword = !showResetConfirmPassword"
+            >
+              <BaseIcon :name="showResetConfirmPassword ? 'eye-off' : 'eye'" :size="18" />
+            </button>
+          </div>
+          <p
+            v-if="resetErrors.confirmPassword"
+            id="temp-reset-pass-confirm-error"
+            role="alert"
+            class="text-xs font-semibold text-[var(--color-berry-ink)]"
+          >
+            {{ resetErrors.confirmPassword }}
           </p>
         </div>
       </form>
@@ -708,16 +796,19 @@ const isSubmitting = ref(false)
 
 const isAddModalOpen = ref(false)
 const showCreatePassword = ref(false)
+const showCreateConfirmPassword = ref(false)
 const newStaff = reactive({
   name: '',
   email: '',
   role: 'hostess' as Role,
   password: '',
+  confirmPassword: '',
 })
 const createErrors = reactive({
   name: '',
   email: '',
   password: '',
+  confirmPassword: '',
   server: '',
 })
 
@@ -737,9 +828,12 @@ const deleteTarget = ref<User | null>(null)
 
 const resetTarget = ref<User | null>(null)
 const resetPasswordValue = ref('')
+const resetConfirmPasswordValue = ref('')
 const showResetPassword = ref(false)
+const showResetConfirmPassword = ref(false)
 const resetErrors = reactive({
   password: '',
+  confirmPassword: '',
   server: '',
 })
 
@@ -785,25 +879,36 @@ const openAddModal = () => {
   newStaff.email = ''
   newStaff.role = 'hostess'
   newStaff.password = ''
+  newStaff.confirmPassword = ''
   showCreatePassword.value = false
+  showCreateConfirmPassword.value = false
   createErrors.name = ''
   createErrors.email = ''
   createErrors.password = ''
+  createErrors.confirmPassword = ''
   createErrors.server = ''
   isAddModalOpen.value = true
 }
 
 const fillGeneratedCreatePassword = () => {
-  newStaff.password = generateTempPassword()
+  const generated = generateTempPassword()
+  newStaff.password = generated
+  newStaff.confirmPassword = generated
   showCreatePassword.value = true
+  showCreateConfirmPassword.value = true
   createErrors.password = ''
+  createErrors.confirmPassword = ''
   createErrors.server = ''
 }
 
 const fillGeneratedResetPassword = () => {
-  resetPasswordValue.value = generateTempPassword()
+  const generated = generateTempPassword()
+  resetPasswordValue.value = generated
+  resetConfirmPasswordValue.value = generated
   showResetPassword.value = true
+  showResetConfirmPassword.value = true
   resetErrors.password = ''
+  resetErrors.confirmPassword = ''
   resetErrors.server = ''
 }
 
@@ -864,10 +969,28 @@ const handleToggleActive = async (staff: User) => {
   }
 }
 
+const validateTempPasswordPair = (
+  password: string,
+  confirmPassword: string,
+): { passwordError: string; confirmError: string } => {
+  const passwordError =
+    password.length >= 8 && /[A-Za-z]/.test(password) && /\d/.test(password)
+      ? ''
+      : 'Temporary password must be at least 8 characters and include letters and numbers.'
+  let confirmError = ''
+  if (!confirmPassword) {
+    confirmError = 'Please confirm the temporary password.'
+  } else if (password !== confirmPassword) {
+    confirmError = 'Passwords do not match.'
+  }
+  return { passwordError, confirmError }
+}
+
 const handleCreateUser = async () => {
   const cleanName = newStaff.name.trim()
   const cleanEmail = newStaff.email.trim().toLowerCase()
-  const cleanPassword = newStaff.password.trim()
+  const rawPassword = newStaff.password
+  const rawConfirmPassword = newStaff.confirmPassword
 
   createErrors.name = cleanName ? '' : 'Please enter the staff member’s full name.'
   if (!cleanEmail) {
@@ -877,13 +1000,15 @@ const handleCreateUser = async () => {
   } else {
     createErrors.email = ''
   }
-  createErrors.password =
-    cleanPassword.length >= 8 && /[A-Za-z]/.test(cleanPassword) && /\d/.test(cleanPassword)
-      ? ''
-      : 'Temporary password must be at least 8 characters and include letters and numbers.'
+
+  const { passwordError, confirmError } = validateTempPasswordPair(rawPassword, rawConfirmPassword)
+  createErrors.password = passwordError
+  createErrors.confirmPassword = confirmError
   createErrors.server = ''
 
-  if (createErrors.name || createErrors.email || createErrors.password) return
+  if (createErrors.name || createErrors.email || createErrors.password || createErrors.confirmPassword) {
+    return
+  }
 
   isSubmitting.value = true
   try {
@@ -891,7 +1016,8 @@ const handleCreateUser = async () => {
       name: cleanName,
       email: cleanEmail,
       role: newStaff.role,
-      password: cleanPassword,
+      password: rawPassword,
+      password_confirmation: rawConfirmPassword,
     })
     staffList.value.unshift(created)
     toastStore.success('Staff added', `${created.name} can now sign in.`)
@@ -899,7 +1025,9 @@ const handleCreateUser = async () => {
     newStaff.email = ''
     newStaff.role = 'hostess'
     newStaff.password = ''
+    newStaff.confirmPassword = ''
     showCreatePassword.value = false
+    showCreateConfirmPassword.value = false
     isAddModalOpen.value = false
   } catch (err: unknown) {
     createErrors.server = extractApiErrorMessage(err, 'Could not create account. Please try again.')
@@ -911,8 +1039,11 @@ const handleCreateUser = async () => {
 const openResetModal = (staff: User) => {
   resetTarget.value = staff
   resetPasswordValue.value = ''
+  resetConfirmPasswordValue.value = ''
   showResetPassword.value = false
+  showResetConfirmPassword.value = false
   resetErrors.password = ''
+  resetErrors.confirmPassword = ''
   resetErrors.server = ''
 }
 
@@ -987,20 +1118,24 @@ const confirmDeleteUser = async () => {
 
 const confirmResetPassword = async () => {
   if (!resetTarget.value) return
-  const cleanPass = resetPasswordValue.value.trim()
+  const rawPass = resetPasswordValue.value
+  const rawConfirm = resetConfirmPasswordValue.value
+  const { passwordError, confirmError } = validateTempPasswordPair(rawPass, rawConfirm)
+  resetErrors.password = passwordError
+  resetErrors.confirmPassword = confirmError
   resetErrors.server = ''
-  if (cleanPass.length < 8 || !/[A-Za-z]/.test(cleanPass) || !/\d/.test(cleanPass)) {
-    resetErrors.password =
-      'Temporary password must be at least 8 characters and include letters and numbers.'
-    return
-  }
-  resetErrors.password = ''
+
+  if (resetErrors.password || resetErrors.confirmPassword) return
+
   isSubmitting.value = true
   try {
-    await userService.resetPassword(resetTarget.value.id, cleanPass)
+    await userService.resetPassword(resetTarget.value.id, rawPass, rawConfirm)
     toastStore.success('Password reset', `${resetTarget.value.name} will update it on next login.`)
     resetTarget.value = null
     resetPasswordValue.value = ''
+    resetConfirmPasswordValue.value = ''
+    showResetPassword.value = false
+    showResetConfirmPassword.value = false
   } catch (err: unknown) {
     resetErrors.server = extractApiErrorMessage(err, 'Could not reset password. Please try again.')
   } finally {

@@ -17,6 +17,7 @@ export interface CreateUserPayload {
   email: string
   role: Role
   password: string
+  password_confirmation?: string
 }
 
 export interface UpdateUserPayload {
@@ -44,6 +45,7 @@ export const userService = {
       ...payload,
       name: payload.name.trim(),
       email: payload.email.toLowerCase().trim(),
+      password_confirmation: payload.password_confirmation ?? payload.password,
     }
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 120))
@@ -81,7 +83,11 @@ export const userService = {
     return res.data
   },
 
-  async resetPassword(userId: number, temporaryPassword: string): Promise<void> {
+  async resetPassword(
+    userId: number,
+    temporaryPassword: string,
+    passwordConfirmation?: string,
+  ): Promise<void> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 120))
       const user = memoryUsers.find((u) => u.id === userId)
@@ -89,7 +95,10 @@ export const userService = {
       user.must_change_password = true
       return
     }
-    await api.post(`/users/${userId}/reset-password`, { password: temporaryPassword })
+    await api.post(`/users/${userId}/reset-password`, {
+      password: temporaryPassword,
+      password_confirmation: passwordConfirmation ?? temporaryPassword,
+    })
   },
 
   async updateUser(userId: number, payload: UpdateUserPayload): Promise<User> {
