@@ -1,66 +1,62 @@
 <template>
-  <!-- Horizontal 80mm Thermal Z-Reading Modal Snapshot (Zero-scroll on-screen preview) -->
+  <!-- Single-Column 80mm Thermal Z-Reading Modal Snapshot -->
   <div
     v-if="format === 'thermal' && !forPrint"
-    class="mx-auto w-full bg-white border border-[var(--color-line)] rounded-[var(--radius-input)] p-3 font-mono text-[11px] leading-[1.35] text-black tabular-nums shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-4 items-start"
+    class="mx-auto w-full max-w-[350px] bg-white border border-[var(--color-line)] rounded-[var(--radius-input)] p-2.5 font-mono text-[11px] leading-[1.32] text-black tabular-nums shadow-sm space-y-1.5"
   >
-    <div class="space-y-2 sm:border-r sm:border-dashed sm:border-[#D1D5DB] sm:pr-4">
-      <div class="text-center space-y-0.5 pb-2 border-b border-dashed border-black">
-        <p class="text-sm font-bold tracking-wide uppercase">{{ storeSettings.restaurant_name || 'SERVIO KITCHEN' }}</p>
-        <p class="font-semibold">SHIFT SUMMARY · {{ periodLabel }}</p>
-        <p class="text-[10px] text-[#4B5563]">By {{ preparedByLabel }} · Philippine Time</p>
-      </div>
+    <div class="text-center space-y-0.5 pb-1.5 border-b border-dashed border-black">
+      <p class="text-sm font-bold tracking-wide uppercase">{{ storeSettings.restaurant_name || 'SERVIO KITCHEN' }}</p>
+      <p class="font-semibold">SHIFT SUMMARY · {{ periodLabel }}</p>
+      <p class="text-[10px] text-[#4B5563]">By {{ preparedByLabel }} (PHT)</p>
+    </div>
 
-      <div class="space-y-1">
-        <div class="flex justify-between gap-2">
-          <span>Settled / Cancelled</span>
-          <span class="font-semibold">{{ report.summary.order_count }} / {{ report.summary.cancelled_orders_count }}</span>
-        </div>
-        <div class="flex justify-between gap-2">
-          <span>Gross Sales</span>
-          <span>{{ formatCurrency(grossBeforeDiscounts) }}</span>
-        </div>
-        <div class="flex justify-between gap-2">
-          <span>Discounts / Refunds</span>
-          <span>-{{ formatCurrency(report.summary.discounts_total + report.summary.refunds_total) }}</span>
-        </div>
-        <div class="flex justify-between gap-2 text-xs font-bold pt-1 border-t border-dotted border-black">
-          <span>NET COLLECTED</span>
-          <span>{{ formatCurrency(netAfterRefunds) }}</span>
-        </div>
+    <div class="space-y-0.5 pb-1.5 border-b border-dashed border-black">
+      <div class="flex justify-between gap-2">
+        <span>Settled / Cancelled</span>
+        <span class="font-semibold">{{ report.summary.order_count }} / {{ report.summary.cancelled_orders_count }}</span>
+      </div>
+      <div class="flex justify-between gap-2">
+        <span>Gross Sales</span>
+        <span>{{ formatCurrency(grossBeforeDiscounts) }}</span>
+      </div>
+      <div class="flex justify-between gap-2">
+        <span>Discounts / Refunds</span>
+        <span>-{{ formatCurrency(report.summary.discounts_total + report.summary.refunds_total) }}</span>
+      </div>
+      <div class="flex justify-between gap-2 text-xs font-bold pt-1 border-t border-dotted border-black">
+        <span>NET COLLECTED</span>
+        <span>{{ formatCurrency(netAfterRefunds) }}</span>
       </div>
     </div>
 
-    <div class="space-y-2">
-      <div class="space-y-1 pb-2 border-b border-dashed border-black">
-        <p class="font-bold uppercase">Channel Split</p>
-        <div class="flex justify-between gap-2">
-          <span>Dine-in ({{ report.summary.by_order_type.dine_in.count }})</span>
-          <span>{{ formatCurrency(report.summary.by_order_type.dine_in.total) }}</span>
-        </div>
-        <div class="flex justify-between gap-2">
-          <span>Takeout ({{ report.summary.by_order_type.takeout.count }})</span>
-          <span>{{ formatCurrency(report.summary.by_order_type.takeout.total) }}</span>
-        </div>
+    <div class="space-y-0.5 pb-1.5 border-b border-dashed border-black">
+      <p class="font-bold uppercase">Channel Split</p>
+      <div class="flex justify-between gap-2">
+        <span>Dine-in ({{ report.summary.by_order_type.dine_in.count }})</span>
+        <span>{{ formatCurrency(report.summary.by_order_type.dine_in.total) }}</span>
       </div>
-
-      <div class="space-y-1 pb-2 border-b border-dashed border-black">
-        <p class="font-bold uppercase">Payment Mix</p>
-        <div
-          v-for="method in paymentMethodRows"
-          :key="`th-prev-${method.key}`"
-          class="flex justify-between gap-2"
-        >
-          <span>{{ method.label }} ({{ method.count }})</span>
-          <span>{{ formatCurrency(method.total) }}</span>
-        </div>
+      <div class="flex justify-between gap-2">
+        <span>Takeout ({{ report.summary.by_order_type.takeout.count }})</span>
+        <span>{{ formatCurrency(report.summary.by_order_type.takeout.total) }}</span>
       </div>
-
-      <p class="text-[10px] text-[#4B5563] text-center">
-        Receipt summary includes {{ includeItems ? `${report.items_sold.length} items` : 'no item list' }} ·
-        {{ includeOrders ? `${report.orders.length} orders` : 'no order list' }} &amp; manager signature.
-      </p>
     </div>
+
+    <div class="space-y-0.5 pb-1.5 border-b border-dashed border-black">
+      <p class="font-bold uppercase">Payment Mix</p>
+      <div
+        v-for="method in paymentMethodRows"
+        :key="`th-prev-${method.key}`"
+        class="flex justify-between gap-2"
+      >
+        <span>{{ method.label }} ({{ method.count }})</span>
+        <span>{{ formatCurrency(method.total) }}</span>
+      </div>
+    </div>
+
+    <p class="text-[10px] text-[#4B5563] text-center leading-snug">
+      Includes {{ includeItems ? `${report.items_sold.length} items` : 'no item list' }} ·
+      {{ includeOrders ? `${report.orders.length} orders` : 'no order list' }} &amp; signature.
+    </p>
   </div>
 
   <!-- Receipt-Size Sales Summary Print Layout -->
@@ -272,7 +268,7 @@
       <div class="border border-[#D1D5DB] rounded-[6px]" :class="forPrint ? 'p-3' : 'p-1.5 px-2'">
         <p class="text-[10px] font-semibold uppercase tracking-wide text-[#4B5563]">Orders &amp; Refunds</p>
         <p :class="forPrint ? 'mt-1 text-base sm:text-lg' : 'text-sm font-bold'" class="font-bold text-[#111827]">{{ report.summary.order_count }} settled</p>
-        <p class="text-[10px] text-[#6B7280] truncate">
+        <p class="text-[10px] text-[#6B7280] leading-tight">
           Avg {{ formatCurrency(report.summary.average_order_value) }} · Refunds {{ formatCurrency(report.summary.refunds_total) }}
         </p>
       </div>

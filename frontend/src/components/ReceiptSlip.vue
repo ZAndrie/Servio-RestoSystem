@@ -113,7 +113,7 @@
         class="space-y-0.5 break-inside-avoid"
       >
         <div class="flex justify-between gap-2 items-baseline">
-          <span :class="forPrint ? 'break-words' : 'truncate'">{{ item.quantity }}x {{ item.name }}</span>
+          <span class="break-words">{{ item.quantity }}x {{ item.name }}</span>
           <span class="text-right shrink-0">{{ formatCurrency(item.unit_price * item.quantity) }}</span>
         </div>
         <div

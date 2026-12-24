@@ -3,7 +3,7 @@
     :model-value="Boolean(order)"
     title="Order Reference Slip"
     :subtitle="order ? `Reference ${order.order_ref} — Present to Cashier for payment` : ''"
-    max-width="lg"
+    max-width="sm"
     @update:model-value="(open) => { if (!open) $emit('close') }"
   >
     <div v-if="order">
@@ -31,6 +31,9 @@
 <script setup lang="ts">
 import { watch, onUnmounted } from 'vue'
 import type { Order } from '@/types'
+import { useSettingsStore } from '@/stores/settings'
+import { useToastStore } from '@/stores/toast'
+import { printReferenceSlipFast } from '@/utils/thermalPrinter'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import OrderReferenceSlip from '@/components/OrderReferenceSlip.vue'
@@ -48,6 +51,9 @@ const props = withDefaults(
 defineEmits<{
   (e: 'close'): void
 }>()
+
+const settingsStore = useSettingsStore()
+const toastStore = useToastStore()
 
 watch(
   () => Boolean(props.order),
@@ -68,7 +74,11 @@ onUnmounted(() => {
   }
 })
 
-const printSlip = () => {
-  window.print()
+const printSlip = async () => {
+  if (!props.order) return
+  const mode = await printReferenceSlipFast(props.order, settingsStore.settings)
+  if (mode === 'thermal') {
+    toastStore.success('Reference slip printed', `${props.order.order_ref} sent to 80mm receipt printer.`)
+  }
 }
 </script>
