@@ -30,7 +30,7 @@
           </router-link>
 
           <p class="text-sm text-white/75 leading-relaxed max-w-[36ch]">
-            Restaurant ordering, upfront counter checkout, and kitchen display designed for modern
+            Restaurant ordering, counter checkout, and kitchen board designed for modern
             Philippine dining rooms and cafés.
           </p>
 
@@ -38,7 +38,7 @@
             class="inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-pill)] bg-white/[0.06] border border-white/12 text-xs font-medium text-white/85"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400" aria-hidden="true" />
-            <span>Store Wi-Fi Ready · Asia/Manila</span>
+            <span>Ready for Service · Philippines</span>
           </div>
         </div>
 
@@ -62,7 +62,7 @@
         <!-- Column 3: Staff Stations / Authenticated Workspace Links -->
         <div class="lg:col-span-3 space-y-3">
           <p class="text-xs font-bold uppercase tracking-wider text-[var(--color-accent-bright)]">
-            {{ authStore.isAuthenticated ? 'Your Workspace' : 'Staff Portal' }}
+            {{ authStore.isAuthenticated ? 'Your Workspace' : 'Staff Sign In' }}
           </p>
           <ul class="text-sm font-medium space-y-1.5">
             <li v-for="term in visibleTerminalLinks" :key="term.label">
@@ -89,15 +89,15 @@
             </li>
             <li class="flex items-center gap-2.5">
               <BaseIcon name="check" :size="14" custom-class="text-[var(--color-accent-bright)] shrink-0" />
-              <span>Cash, GCash, Card &amp; split tenders</span>
+              <span>Cash, GCash, Card &amp; split payments</span>
             </li>
             <li class="flex items-center gap-2.5">
               <BaseIcon name="check" :size="14" custom-class="text-[var(--color-accent-bright)] shrink-0" />
-              <span>BIR 12% VAT &amp; 20% Senior / PWD</span>
+              <span>12% VAT &amp; 20% Senior / PWD discounts</span>
             </li>
             <li class="flex items-center gap-2.5">
               <BaseIcon name="check" :size="14" custom-class="text-[var(--color-accent-bright)] shrink-0" />
-              <span>80mm thermal receipts &amp; shift closeout</span>
+              <span>Counter receipts &amp; cash drawer count</span>
             </li>
           </ul>
         </div>
@@ -108,10 +108,10 @@
         class="pt-6 border-t border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-white/65"
       >
         <p>© {{ currentYear }} Servio Restaurant System. All rights reserved.</p>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-white/60">
-          <span>Offline LAN Architecture</span>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-white/60">
+          <span>Dining · Counter · Kitchen · Office</span>
           <span class="hidden sm:inline text-white/25" aria-hidden="true">·</span>
-          <span>Hostess · Cashier · Kitchen · Admin</span>
+          <span>Hostess · Cashier · Kitchen · Manager</span>
         </div>
       </div>
     </div>
@@ -136,9 +136,9 @@ const visibleTerminalLinks = computed(() => {
   if (!authStore.isAuthenticated) {
     return [
       { label: 'Staff Sign In', to: '/login' },
-      { label: 'Role Workspaces', to: '/#roles' },
-      { label: 'Core Capabilities', to: '/#capabilities' },
-      { label: 'Operational FAQ', to: '/#guide' },
+      { label: 'Staff Roles', to: '/#roles' },
+      { label: 'What It Does', to: '/#capabilities' },
+      { label: 'Common Questions', to: '/#guide' },
     ]
   }
   if (authStore.isAdmin) {
@@ -157,7 +157,7 @@ const visibleTerminalLinks = computed(() => {
       { label: 'Pay Bill & Receipts', to: '/payment' },
       { label: 'Take Order', to: '/pos' },
       { label: 'Active Orders', to: '/orders' },
-      { label: 'Shift & Daily Audit', to: '/admin/operations' },
+      { label: 'Shift & Daily Records', to: '/admin/operations' },
     ]
   }
   return [

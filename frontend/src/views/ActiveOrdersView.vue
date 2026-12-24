@@ -149,7 +149,7 @@
       class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-berry)]/40 p-6 text-center space-y-3"
     >
       <p class="font-display text-lg font-semibold text-[var(--color-ink)]">
-        Could not sync active orders
+        Could not load active orders
       </p>
       <p class="text-sm text-[var(--color-muted)] prose-measure mx-auto">
         {{ ordersStore.error }}
@@ -536,7 +536,7 @@
           Done
         </BaseButton>
         <BaseButton variant="primary" size="md" icon="printer" @click="printVisibleReceipt">
-          Print 80mm receipt
+          Print receipt
         </BaseButton>
       </template>
     </BaseDialog>

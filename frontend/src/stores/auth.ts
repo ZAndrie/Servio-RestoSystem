@@ -112,14 +112,14 @@ export const useAuthStore = defineStore('auth', {
     isSuperAdmin: (state) => state.user?.role === 'admin' && Boolean(state.user?.is_owner),
     isAdmin: (state) => state.user?.role === 'admin',
     roleLabel: (state): string => {
-      if (!state.user) return 'Station'
+      if (!state.user) return 'Staff'
       if (state.user.role === 'admin') {
-        return state.user.is_owner ? 'System Admin' : 'Admin (Manager)'
+        return state.user.is_owner ? 'Store Owner' : 'Manager'
       }
       if (state.user.role === 'hostess') return 'Hostess'
       if (state.user.role === 'cashier') return 'Cashier'
       if (state.user.role === 'kitchen') return 'Kitchen'
-      return 'Station'
+      return 'Staff'
     },
     isHostess: (state) => state.user?.role === 'hostess',
     isCashier: (state) => state.user?.role === 'cashier',
@@ -381,7 +381,7 @@ export const useAuthStore = defineStore('auth', {
         }
         if (MOCK_USERS.some((u) => u.role === 'admin')) {
           const lockedMsg =
-            'Store setup is already complete. Please sign in or ask an existing Admin to add your account.'
+            'Store setup is already complete. Please sign in or ask your Store Owner or Manager to add your account.'
           this.error = lockedMsg
           this.setupNeeded = false
           this.setupChecked = true

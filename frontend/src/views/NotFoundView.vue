@@ -6,12 +6,12 @@
       </div>
 
       <div class="space-y-2">
-        <p class="font-mono text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">404 · Not Found</p>
+        <p class="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">Page Not Found</p>
         <h1 class="font-display text-2xl font-bold text-[var(--color-ink)] tracking-tight">
-          Page not found
+          We couldn't find that page
         </h1>
         <p class="text-sm sm:text-base text-[var(--color-muted)] text-pretty">
-          This route does not exist. Check the address or return to your workspace.
+          Check the web address or go back to your Servio workspace.
         </p>
       </div>
 

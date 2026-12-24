@@ -150,7 +150,7 @@
           Welcome back
         </h1>
         <p class="text-sm text-[var(--color-muted)] leading-snug text-pretty">
-          Enter the email and password issued by your System Admin (Super Admin).
+          Enter the email and password given by your Store Owner or Manager.
         </p>
       </header>
 

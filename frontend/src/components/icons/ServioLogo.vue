@@ -48,17 +48,16 @@ const wrapperClass = computed(() => {
     return `${dim} bg-white ${props.dark ? 'border border-white/15 shadow-xs' : 'border border-[var(--color-line)] shadow-xs'}`
   }
 
-  if (props.dark) {
-    const pad =
-      props.size === 'sm'
-        ? 'px-2 py-1 rounded-[8px]'
-        : props.size === 'lg'
-          ? 'px-3.5 py-1.5 rounded-[10px]'
-          : 'px-2.5 py-1 rounded-[9px]'
-    return `${pad} bg-white/95 border border-white/20 shadow-xs`
-  }
+  const pad =
+    props.size === 'sm'
+      ? 'px-2 py-1 rounded-[8px]'
+      : props.size === 'lg'
+        ? 'px-3.5 py-1.5 rounded-[10px]'
+        : 'px-2.5 py-1 rounded-[9px]'
 
-  return 'px-1 py-0.5 rounded-[8px] bg-white'
+  return props.dark
+    ? `${pad} bg-white/95 border border-white/20 shadow-xs`
+    : `${pad} bg-white border border-transparent`
 })
 
 const imgClass = computed(() => {

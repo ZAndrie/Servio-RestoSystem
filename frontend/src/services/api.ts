@@ -43,7 +43,7 @@ export function extractApiErrorMessage(err: unknown, fallback: string): string {
       return data.message.trim()
     }
     if (!err.response) {
-      return 'Cannot connect right now. Make sure Servio is running on the main computer and try again.'
+      return 'Cannot connect right now. Please check your internet connection and try again.'
     }
     return fallback
   }

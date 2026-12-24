@@ -186,7 +186,7 @@ watch(
       method.value = props.order?.payment_method || 'cash'
       amount.value = res.net_paid
     } catch (err: unknown) {
-      loadError.value = extractApiErrorMessage(err, 'Could not load order payment ledger.')
+      loadError.value = extractApiErrorMessage(err, 'Could not load payment details.')
     } finally {
       isLoading.value = false
     }

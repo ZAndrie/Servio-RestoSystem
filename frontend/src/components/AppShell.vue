@@ -32,7 +32,7 @@
               Restaurant
             </p>
             <p class="text-xs font-medium text-[var(--color-sidebar-muted)] truncate leading-tight">
-              {{ authStore.isSuperAdmin ? 'System Admin' : authStore.isAdmin ? 'Admin (Manager)' : 'Staff Portal' }}
+              {{ authStore.isSuperAdmin ? 'Store Owner' : authStore.isAdmin ? 'Manager' : 'Staff Menu' }}
             </p>
           </div>
         </router-link>
@@ -329,7 +329,7 @@ const navGroups = computed<NavGroup[]>(() => {
             badge: pendingStaffCount.value,
             badgeTone: 'amber',
           },
-          { label: 'Shift & Audit', shortLabel: 'Audit', to: '/admin/operations', matchPrefix: '/admin/operations', icon: 'shield' },
+          { label: 'Shift & Records', shortLabel: 'Records', to: '/admin/operations', matchPrefix: '/admin/operations', icon: 'shield' },
           { label: 'Store Settings', shortLabel: 'Store', to: '/admin/settings', matchPrefix: '/admin/settings', icon: 'settings' },
         ],
       },
@@ -374,8 +374,8 @@ const navGroups = computed<NavGroup[]>(() => {
             badge: readyCount,
           },
           {
-            label: 'Daily Audit',
-            shortLabel: 'Audit',
+            label: 'Daily Records',
+            shortLabel: 'Records',
             to: '/admin/operations',
             matchPrefix: '/admin/operations',
             icon: 'shield',

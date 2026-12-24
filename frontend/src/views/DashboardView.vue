@@ -5,7 +5,7 @@
       <div class="space-y-0.5 min-w-0">
         <div class="flex items-center gap-2">
           <h1 class="servio-page-title text-[var(--color-ink)]">
-            {{ isReportRoute ? 'Sales & BIR Report' : greeting }}
+            {{ isReportRoute ? 'Sales Report' : greeting }}
           </h1>
           <span
             v-if="!isReportRoute"
@@ -18,8 +18,8 @@
         <p class="text-sm text-[var(--color-muted)]">
           {{
             isReportRoute
-              ? 'Settled revenue, discounts, refunds, hourly peaks, and staff performance · Asia/Manila'
-              : `${todayLabel} · Daily sales, floor status, and kitchen queue`
+              ? 'Completed sales, discounts, refunds, busy hours, and staff summary'
+              : `${todayLabel} · Daily sales, tables, and kitchen orders`
           }}
         </p>
       </div>
@@ -42,7 +42,7 @@
             :disabled="isInvalidRange || !salesReport"
             @click="exportSalesCsv"
           >
-            Export CSV
+            Download Spreadsheet
           </BaseButton>
           <BaseButton
             variant="dark"
@@ -85,7 +85,7 @@
         class="px-3 py-1.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs font-semibold text-[var(--color-ink)] inline-flex items-center gap-1.5"
       >
         <BaseIcon name="shield" :size="13" />
-        <span>Shift &amp; Audit</span>
+        <span>Shift &amp; Records</span>
       </router-link>
       <router-link
         to="/admin/settings"
@@ -493,10 +493,10 @@
           <div class="flex items-center justify-between gap-2">
             <div>
               <h2 class="font-display text-base sm:text-lg font-bold text-[var(--color-ink)]">
-                Period net reconciliation
+                Net Sales Summary
               </h2>
               <p class="text-xs sm:text-sm text-[var(--color-muted)]">
-                Gross billing minus BIR/promo discounts &amp; refunds
+                Total sales minus discounts &amp; refunds
               </p>
             </div>
           </div>
@@ -1066,9 +1066,9 @@
           <table class="w-full text-base text-left">
             <thead>
               <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/60 text-sm text-[var(--color-muted)]">
-                <th class="py-3 px-5 font-semibold">Target</th>
+                <th class="py-3 px-5 font-semibold">Table / Type</th>
                 <th class="py-3 px-5 font-semibold">Order</th>
-                <th class="py-3 px-5 font-semibold">Server</th>
+                <th class="py-3 px-5 font-semibold">Staff</th>
                 <th class="py-3 px-5 font-semibold">Status</th>
                 <th class="py-3 px-5 font-semibold text-right">Total</th>
               </tr>
@@ -1493,7 +1493,7 @@ const csvCell = (val: unknown): string => {
 const exportSalesCsv = () => {
   if (!salesReport.value) return
   const lines: string[] = [
-    ['Servio Sales Report', `${startDate.value} to ${endDate.value}`, 'Asia/Manila'].map(csvCell).join(','),
+    ['Servio Sales Report', `${startDate.value} to ${endDate.value}`, 'Philippine Time'].map(csvCell).join(','),
     ['Net Sales', totalRevenue.value.toFixed(2), 'Discounts', discountsTotal.value.toFixed(2), 'Refunds', refundsTotal.value.toFixed(2)].map(csvCell).join(','),
     '',
     ['Date', 'Orders', 'Discounts (PHP)', 'Refunds (PHP)', 'Net Sales (PHP)'].map(csvCell).join(','),
@@ -1501,7 +1501,7 @@ const exportSalesCsv = () => {
       [d.date, d.order_count, d.discounts_total.toFixed(2), d.refunds_total.toFixed(2), d.total_sales.toFixed(2)].map(csvCell).join(','),
     ),
     '',
-    ['Order Ref', 'Target', 'Server', 'Discount Type', 'Payment Method', 'Total (PHP)', 'Paid At'].map(csvCell).join(','),
+    ['Order Ref', 'Table / Type', 'Staff', 'Discount Type', 'Payment Method', 'Total (PHP)', 'Paid At'].map(csvCell).join(','),
     ...reportOrders.value.map((o) =>
       [
         o.order_ref,

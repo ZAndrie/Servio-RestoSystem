@@ -306,16 +306,16 @@ const roleWorkspaces: RoleWorkspace[] = [
     icon: 'credit-card',
     tabLabel: 'Cashier',
     areaLabel: 'Counter & Billing',
-    deviceNote: 'Used on counter computers and payment terminals',
+    deviceNote: 'Used at the cashier counter',
     deviceBadge: 'Counter Pay',
     benefits: [
       'One-tap Philippine bill buttons (₱1,000, ₱500, Exact) for fast change',
-      'Automatic VAT & 20% Senior/PWD discount calculation with zero manual math',
+      'Automatic VAT & 20% Senior/PWD discount calculation with no manual math',
       'Tidy printed counter receipts for Cash, GCash, Card, and split bills',
     ],
     headline: 'Collect counter payments cleanly before dishes cook.',
     summary:
-      'Cashiers handle takeout orders, apply Senior Citizen, PWD, or promo discounts, settle Cash, GCash, Card, or split bills, and print tidy 80mm counter receipts.',
+      'Cashiers handle takeout orders, apply Senior Citizen, PWD, or promo discounts, settle Cash, GCash, Card, or split bills, and print tidy counter receipts.',
     tasks: [
       {
         title: 'Review Unpaid Bills',
@@ -323,7 +323,7 @@ const roleWorkspaces: RoleWorkspace[] = [
       },
       {
         title: 'Settle Payment Upfront',
-        detail: 'Accept Cash, GCash, Card, or split payments before firing to cooks.',
+        detail: 'Accept Cash, GCash, Card, or split payments before sending to cooks.',
       },
       {
         title: 'Take Counter Takeout',
@@ -331,13 +331,13 @@ const roleWorkspaces: RoleWorkspace[] = [
       },
       {
         title: 'Print Neat Receipts',
-        detail: 'Issue itemized 80mm customer slips with exact change calculations.',
+        detail: 'Print itemized customer receipts with clear change totals.',
       },
     ],
     protections: [
       { label: 'Double-tap safety', value: 'Prevents duplicate bills' },
-      { label: 'Paid refunds', value: 'Restricted to Admin' },
-      { label: 'Kitchen dispatch', value: 'Fires only after payment' },
+      { label: 'Paid refunds', value: 'Restricted to Manager' },
+      { label: 'Sent to kitchen', value: 'Only after payment' },
       { label: 'Order changes', value: 'Locked once settled' },
     ],
   },
@@ -346,7 +346,7 @@ const roleWorkspaces: RoleWorkspace[] = [
     icon: 'cooking',
     tabLabel: 'Kitchen Team',
     areaLabel: 'Kitchen Pass',
-    deviceNote: 'Used on kitchen display screens and tablets',
+    deviceNote: 'Used on kitchen screens or tablets',
     deviceBadge: 'Kitchen Line',
     benefits: [
       'High-contrast dark display built to read comfortably near warm kitchen lighting',
@@ -355,11 +355,11 @@ const roleWorkspaces: RoleWorkspace[] = [
     ],
     headline: 'Focus strictly on cooking queues and dish notes.',
     summary:
-      'Kitchen screens refresh automatically every few seconds, arranging confirmed paid tickets from oldest to newest so dishes leave the kitchen in steady rhythm.',
+      'Kitchen screens update automatically every few seconds, arranging confirmed paid orders from oldest to newest so dishes leave the kitchen in steady rhythm.',
     tasks: [
       {
         title: 'See Confirmed Orders Only',
-        detail: 'Only orders with completed payment reach the screen — zero wasted prep on drafts.',
+        detail: 'Only orders with completed payment reach the screen — no wasted prep on unpaid orders.',
       },
       {
         title: 'Check Cooking Notes Fast',
@@ -367,7 +367,7 @@ const roleWorkspaces: RoleWorkspace[] = [
       },
       {
         title: 'Tap Forward to Ready',
-        detail: 'Move tickets clearly from New to Cooking to Ready without accidental mix-ups.',
+        detail: 'Move orders clearly from New to Cooking to Ready without accidental mix-ups.',
       },
       {
         title: 'Keep Pickup Pass Tidy',
@@ -376,9 +376,9 @@ const roleWorkspaces: RoleWorkspace[] = [
     ],
     protections: [
       { label: 'Price clutter', value: 'Hidden from kitchen screens' },
-      { label: 'Unpaid orders', value: 'Held back until settled' },
+      { label: 'Unpaid orders', value: 'Only paid orders are shown' },
       { label: 'Other screens', value: 'Focused on kitchen tasks' },
-      { label: 'Live updates', value: 'Refreshes hands-free' },
+      { label: 'Live updates', value: 'Updates hands-free' },
     ],
   },
   {

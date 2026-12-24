@@ -181,7 +181,7 @@
       >
         <div class="flex items-center justify-between gap-2">
           <span class="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-            80mm Receipt Preview
+            Receipt Preview
           </span>
           <span class="text-xs font-medium text-[var(--color-accent)]">
             Live Dine-in Sample

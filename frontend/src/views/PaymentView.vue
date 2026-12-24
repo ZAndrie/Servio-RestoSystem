@@ -681,7 +681,7 @@
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold uppercase tracking-wider text-[var(--color-ink)]">
-                  Tender {{ idx + 1 }}
+                  Payment {{ idx + 1 }}
                 </span>
                 <button
                   v-if="splitLegs.length > 2"
@@ -743,7 +743,7 @@
                 icon="plus"
                 @click="addSplitLeg"
               >
-                Add tender
+                Add payment
               </BaseButton>
               <BaseButton
                 v-if="splitRemaining > 0"
@@ -822,7 +822,7 @@
           Done
         </BaseButton>
         <BaseButton variant="primary" size="md" icon="printer" @click="printVisibleReceipt">
-          Print 80mm receipt
+          Print receipt
         </BaseButton>
       </template>
     </BaseDialog>
@@ -1202,7 +1202,7 @@ const splitRemaining = computed(() => {
 
 const splitValidationNote = computed(() => {
   const t = splitTotals.value
-  if (t.hasZeroOrNegative) return 'Each tender must be greater than ₱0.00.'
+  if (t.hasZeroOrNegative) return 'Each payment must be greater than ₱0.00.'
   if (t.nonCashCents > t.orderTotalCents) {
     return 'GCash/Card portions cannot exceed the total bill.'
   }
@@ -1217,7 +1217,7 @@ const splitStatusText = computed(() => {
   if (t.tenderedCents < t.orderTotalCents) return 'Amount still needed'
   if (t.hasCash && t.tenderedCents > t.orderTotalCents) return 'Change to give back'
   if (t.nonCashCents > t.orderTotalCents || (!t.hasCash && t.tenderedCents !== t.orderTotalCents)) {
-    return 'Over-tendered non-cash'
+    return 'Non-cash total is too high'
   }
   return 'Exact total covered'
 })

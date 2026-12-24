@@ -5,10 +5,10 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
         <div class="min-w-0">
           <h1 class="servio-page-title text-[var(--color-ink)]">
-            {{ authStore.isCashier ? 'Daily Audit & Shift Closeout' : 'Shift & Audit' }}
+            {{ authStore.isCashier ? 'Daily Records & Cash Count' : 'Shift & Records' }}
           </h1>
           <p class="text-sm text-[var(--color-muted)]">
-            {{ authStore.isCashier ? 'Marked-as-done orders, cash drawer closeout, and daily activity log · Today (Manila UTC+8)' : 'Marked-as-done orders, cash drawer reconciliation, and activity log · Manila (UTC+8)' }}
+            {{ authStore.isCashier ? 'Completed orders, cash drawer count, and daily activity · Today' : 'Completed orders, cash drawer count, and daily activity' }}
           </p>
         </div>
 
@@ -43,7 +43,7 @@
         </div>
       </div>
 
-      <nav aria-label="Operations audit sections" class="-mb-px flex items-center gap-6 overflow-x-auto" role="tablist">
+      <nav aria-label="Daily record sections" class="-mb-px flex items-center gap-6 overflow-x-auto" role="tablist">
         <button
           type="button"
           role="tab"
@@ -56,7 +56,7 @@
           "
           @click="switchToDoneTab"
         >
-          <span>Done Orders (Audit)</span>
+          <span>Completed Orders</span>
           <span class="text-xs tabular-nums px-1.5 py-0.5 rounded bg-[var(--color-surface-alt)] text-[var(--color-muted)]">
             {{ auditReport?.summary.completed_orders_count ?? 0 }}
           </span>
@@ -74,7 +74,7 @@
           "
           @click="activeTab = 'closeout'"
         >
-          <span>Cash Closeout</span>
+          <span>Cash Count</span>
           <span class="text-xs tabular-nums px-1.5 py-0.5 rounded bg-[var(--color-surface-alt)] text-[var(--color-muted)]">
             {{ closeouts.length }}
           </span>
@@ -92,13 +92,13 @@
           "
           @click="switchToAuditTab"
         >
-          <span>Refunds &amp; Voids Log</span>
+          <span>Refunds &amp; Cancelled</span>
         </button>
       </nav>
     </header>
 
-    <!-- TAB 0: MARKED-AS-DONE ORDERS (FOR CASHIER & ADMIN AUDITING) -->
-    <section v-if="activeTab === 'done'" aria-label="Marked as done orders audit" class="space-y-4">
+    <!-- TAB 0: COMPLETED ORDERS -->
+    <section v-if="activeTab === 'done'" aria-label="Completed orders" class="space-y-4">
       <div v-if="authStore.isAdmin" class="flex flex-wrap items-center justify-end gap-2">
         <label for="done-start" class="text-xs font-medium text-[var(--color-muted)]">From</label>
         <input
@@ -130,7 +130,7 @@
           </div>
           <div class="px-4 py-3">
             <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-              Audited Total Value
+              Completed Orders Total
             </p>
             <p class="text-lg font-bold tabular-nums text-[var(--color-accent)]">
               {{ formatCurrency(auditReport?.summary.completed_orders_total ?? 0) }}
@@ -139,9 +139,9 @@
         </div>
 
         <div v-if="(auditReport?.completed_orders?.length ?? 0) === 0" class="px-6 py-10 text-center space-y-1">
-          <p class="text-sm font-semibold text-[var(--color-ink)]">No orders marked as done yet</p>
+          <p class="text-sm font-semibold text-[var(--color-ink)]">No completed orders yet</p>
           <p class="text-xs text-[var(--color-muted)]">
-            Once kitchen orders are cooked, served, and marked as done, they appear here for Cashier and Admin auditing.
+            Once kitchen orders are cooked, served, and finished, they appear here for review.
           </p>
         </div>
 
@@ -351,7 +351,7 @@
             :loading="isSavingCloseout"
             custom-class="w-full"
           >
-            Save Shift Closeout
+            Save Cash Count
           </BaseButton>
         </form>
       </div>
@@ -360,7 +360,7 @@
       <section class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden">
         <div class="px-4 py-2.5 border-b border-[var(--color-line)] bg-[var(--color-bg)]/60 flex items-center justify-between gap-2">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-            Closeout History
+            Cash Count History
           </h2>
           <span class="text-xs text-[var(--color-muted)] tabular-nums">
             {{ closeouts.length }} {{ closeouts.length === 1 ? 'record' : 'records' }}
@@ -368,7 +368,7 @@
         </div>
 
         <div v-if="closeouts.length === 0" class="px-4 py-8 text-center text-sm text-[var(--color-muted)]">
-          No shift closeouts recorded yet. Save today's drawer count above to start your log.
+          No cash counts recorded yet. Save today's drawer count above to start your list.
         </div>
 
         <div v-else class="overflow-x-auto">
@@ -380,7 +380,7 @@
                 <th class="py-2.5 px-3 text-right">Net Sales</th>
                 <th class="py-2.5 px-3 text-right">Expected Drawer</th>
                 <th class="py-2.5 px-3 text-right">Counted Cash</th>
-                <th class="py-2.5 px-3 text-right">Variance</th>
+                <th class="py-2.5 px-3 text-right">Difference</th>
                 <th class="py-2.5 px-4">Notes</th>
               </tr>
             </thead>
@@ -483,7 +483,7 @@
       <div class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden">
         <div class="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[var(--color-line)] border-b border-[var(--color-line)] bg-[var(--color-bg)]/50">
           <div class="px-4 py-2.5">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">Events</p>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">Records</p>
             <p class="text-lg font-bold tabular-nums text-[var(--color-ink)]">{{ auditReport?.summary.total_events ?? 0 }}</p>
           </div>
           <div class="px-4 py-2.5">
@@ -497,15 +497,15 @@
             <p class="text-lg font-bold tabular-nums text-[var(--color-honey-ink)]">{{ auditReport?.summary.cancellation_count ?? 0 }}</p>
           </div>
           <div class="px-4 py-2.5">
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">Table Overrides</p>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted)]">Manual Table Clears</p>
             <p class="text-lg font-bold tabular-nums text-[var(--color-ink)]">{{ auditReport?.summary.force_clear_count ?? 0 }}</p>
           </div>
         </div>
 
         <div v-if="(auditReport?.events.length ?? 0) === 0" class="px-6 py-10 text-center space-y-1">
-          <p class="text-sm font-semibold text-[var(--color-ink)]">No sensitive actions logged</p>
+          <p class="text-sm font-semibold text-[var(--color-ink)]">No activity recorded</p>
           <p class="text-xs text-[var(--color-muted)]">
-            No refunds, cancellations, or table overrides occurred between {{ auditStartDate }} and {{ auditEndDate }}.
+            No refunds, cancellations, or manual table clears occurred between {{ auditStartDate }} and {{ auditEndDate }}.
           </p>
         </div>
 
@@ -514,9 +514,9 @@
             <thead>
               <tr class="border-b border-[var(--color-line)] text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
                 <th class="py-2.5 px-4">Date &amp; Time</th>
-                <th class="py-2.5 px-3">Event</th>
+                <th class="py-2.5 px-3">Action</th>
                 <th class="py-2.5 px-3">Order / Table</th>
-                <th class="py-2.5 px-3">Actor</th>
+                <th class="py-2.5 px-3">Staff Member</th>
                 <th class="py-2.5 px-3 text-right">Amount</th>
                 <th class="py-2.5 px-4">Reason</th>
               </tr>
@@ -537,7 +537,7 @@
                           : 'bg-[var(--color-bg)] border border-[var(--color-line)] text-[var(--color-ink)]'
                     "
                   >
-                    {{ evt.type === 'refund' ? 'Refund' : evt.type === 'cancellation' ? 'Cancellation' : 'Table Override' }}
+                    {{ evt.type === 'refund' ? 'Refund' : evt.type === 'cancellation' ? 'Cancellation' : 'Table Cleared' }}
                   </span>
                 </td>
                 <td class="py-2.5 px-3 whitespace-nowrap">
@@ -660,7 +660,7 @@ const loadCloseoutData = async (resetCash: boolean = false) => {
       actualCash.value = Number((Number(openingFloat.value || 0) + res.today_summary.expected_cash).toFixed(2))
     }
   } catch (err: unknown) {
-    toastStore.error('Closeout', extractApiErrorMessage(err, 'Could not load shift closeout summary.'))
+    toastStore.error('Cash count', extractApiErrorMessage(err, 'Could not load cash count summary.'))
   } finally {
     isLoadingCloseout.value = false
   }
@@ -684,9 +684,9 @@ const submitCloseout = async () => {
     }
     closeoutNotes.value = ''
     closeoutIdempotencyKey.value = createCloseoutKey()
-    toastStore.success('Shift closeout saved', `Recorded drawer count for ${saved.shift_date}.`)
+    toastStore.success('Cash count saved', `Recorded drawer count for ${saved.shift_date}.`)
   } catch (err: unknown) {
-    toastStore.error('Save failed', extractApiErrorMessage(err, 'Could not save shift closeout.'))
+    toastStore.error('Save failed', extractApiErrorMessage(err, 'Could not save cash count.'))
   } finally {
     isSavingCloseout.value = false
   }
@@ -701,7 +701,7 @@ const loadAuditData = async () => {
       auditType.value,
     )
   } catch (err: unknown) {
-    toastStore.error('Activity log', extractApiErrorMessage(err, 'Could not load audit log.'))
+    toastStore.error('Activity records', extractApiErrorMessage(err, 'Could not load activity records.'))
   } finally {
     isLoadingAudit.value = false
   }

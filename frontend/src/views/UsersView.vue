@@ -7,7 +7,7 @@
           Staff &amp; Access
         </h1>
         <p class="text-sm text-[var(--color-muted)]">
-          {{ authStore.isSuperAdmin ? 'Create Admin (Manager) and station staff accounts, manage roles, or disable inactive team accounts.' : 'Create and manage Hostess, Cashier, and Kitchen accounts. Only the System Admin (Owner) can create or manage Admin accounts.' }}
+          {{ authStore.isSuperAdmin ? 'Create Manager and staff accounts, update roles, or turn off inactive accounts.' : 'Create and manage Hostess, Cashier, and Kitchen accounts. Only the Store Owner can create or manage Manager accounts.' }}
         </p>
       </div>
 
@@ -652,7 +652,7 @@ const roleOptions: SelectOption<Role>[] = [
   { label: 'Hostess', value: 'hostess' },
   { label: 'Cashier', value: 'cashier' },
   { label: 'Kitchen', value: 'kitchen' },
-  { label: 'Admin (Manager)', value: 'admin' },
+  { label: 'Manager', value: 'admin' },
 ]
 
 const createRoleOptions = computed<SelectOption<Role>[]>(() => {
@@ -687,7 +687,7 @@ const filterTabs = computed<{ label: string; value: StaffFilter; count: number }
   { label: 'All Staff', value: 'all', count: staffList.value.length },
   { label: 'Pending Approval', value: 'pending', count: pendingStaffList.value.length },
   { label: 'Active', value: 'active', count: staffList.value.filter((u) => u.is_active).length },
-  { label: 'Admin', value: 'admin', count: staffList.value.filter((u) => u.role === 'admin').length },
+  { label: 'Manager', value: 'admin', count: staffList.value.filter((u) => u.role === 'admin').length },
   { label: 'Cashier', value: 'cashier', count: staffList.value.filter((u) => u.role === 'cashier').length },
   { label: 'Hostess', value: 'hostess', count: staffList.value.filter((u) => u.role === 'hostess').length },
   { label: 'Kitchen', value: 'kitchen', count: staffList.value.filter((u) => u.role === 'kitchen').length },
@@ -828,14 +828,14 @@ const toggleRevealEmail = (id: number) => {
 }
 
 const formatRoleLabel = (role: Role): string => {
-  if (role === 'admin') return 'Admin (Manager)'
+  if (role === 'admin') return 'Manager'
   if (role === 'kitchen') return 'Kitchen'
   if (role === 'cashier') return 'Cashier'
   return 'Hostess'
 }
 
 const formatUserRoleLabel = (user: User): string => {
-  if (user.role === 'admin' && user.is_owner) return 'System Admin (Super Admin)'
+  if (user.role === 'admin' && user.is_owner) return 'Store Owner'
   return formatRoleLabel(user.role)
 }
 

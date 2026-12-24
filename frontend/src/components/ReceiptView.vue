@@ -9,7 +9,7 @@
         Done
       </BaseButton>
       <BaseButton variant="primary" size="md" icon="printer" @click="printReceipt">
-        Print 80mm receipt
+        Print receipt
       </BaseButton>
     </div>
 

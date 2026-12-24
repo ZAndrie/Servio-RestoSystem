@@ -88,8 +88,8 @@ export const useTablesStore = defineStore('tables', {
         if (table && prevStatus) table.status = prevStatus
         const toastStore = useToastStore()
         toastStore.error(
-          'Table sync warning',
-          extractApiErrorMessage(err, 'Could not update table status on server.'),
+          'Table update',
+          extractApiErrorMessage(err, 'Could not save this table update right now.'),
         )
       })
     },

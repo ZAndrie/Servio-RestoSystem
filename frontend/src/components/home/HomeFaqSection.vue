@@ -83,7 +83,7 @@
             </h2>
             <p class="text-sm sm:text-[15px] text-[var(--color-muted)] leading-relaxed max-w-[56ch]">
               Sign in with your staff account to jump straight into Dining Tables, Counter Pay,
-              Kitchen Display, or the Owner Dashboard.
+              Kitchen Board, or the Owner Dashboard.
             </p>
           </div>
 
@@ -136,18 +136,18 @@ const workspacePath = computed(() => {
 })
 
 const reliabilitySummary = [
-  { icon: 'wifi', label: 'If store internet drops', value: 'Keeps working on Wi-Fi' },
+  { icon: 'clock', label: 'Live shift updates', value: 'Dining, counter & kitchen' },
   { icon: 'users', label: 'Separate staff views', value: 'Tailored per job role' },
   { icon: 'shield', label: 'Accidental double-taps', value: 'Blocked automatically' },
-  { icon: 'printer', label: 'Counter paper support', value: '80mm thermal receipts' },
+  { icon: 'printer', label: 'Customer receipts', value: 'Standard receipt printers' },
 ]
 
 const commonQuestions: AccordionItem[] = [
   {
-    id: 'faq-offline',
-    question: 'Does Servio keep working if our restaurant internet goes down?',
+    id: 'faq-updates',
+    question: 'How do dining tables, the counter, and the kitchen stay updated together?',
     answer:
-      'Yes. Everything needed to run Servio lives right on your local store network, so dining tablets, counter computers, and the kitchen screen keep taking orders and settling bills over store Wi-Fi even during an internet outage.',
+      'As soon as a hostess saves an order or a cashier settles a bill, tables and the kitchen board update automatically so everyone sees the latest status without paper slips or shouting across the room.',
   },
   {
     id: 'faq-pay-first',

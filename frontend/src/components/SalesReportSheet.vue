@@ -7,8 +7,8 @@
     <div class="space-y-2 sm:border-r sm:border-dashed sm:border-[#D1D5DB] sm:pr-4">
       <div class="text-center space-y-0.5 pb-2 border-b border-dashed border-black">
         <p class="text-sm font-bold tracking-wide uppercase">{{ storeSettings.restaurant_name || 'SERVIO KITCHEN' }}</p>
-        <p class="font-semibold">Z-READING · {{ periodLabel }}</p>
-        <p class="text-[10px] text-[#4B5563]">By {{ preparedByLabel }} · Manila (UTC+8)</p>
+        <p class="font-semibold">SHIFT SUMMARY · {{ periodLabel }}</p>
+        <p class="text-[10px] text-[#4B5563]">By {{ preparedByLabel }} · Philippine Time</p>
       </div>
 
       <div class="space-y-1">
@@ -57,13 +57,13 @@
       </div>
 
       <p class="text-[10px] text-[#4B5563] text-center">
-        80mm roll includes {{ includeItems ? `${report.items_sold.length} items` : 'no item list' }} ·
-        {{ includeOrders ? `${report.orders.length} orders` : 'no order log' }} &amp; manager signature.
+        Receipt summary includes {{ includeItems ? `${report.items_sold.length} items` : 'no item list' }} ·
+        {{ includeOrders ? `${report.orders.length} orders` : 'no order list' }} &amp; manager signature.
       </p>
     </div>
   </div>
 
-  <!-- 80mm Thermal Z-Reading Print Layout -->
+  <!-- Receipt-Size Sales Summary Print Layout -->
   <div
     v-else-if="format === 'thermal'"
     class="w-full font-mono text-[12px] leading-[1.45] text-black tabular-nums"
@@ -72,7 +72,7 @@
       <p class="text-base font-bold tracking-wide uppercase">{{ storeSettings.restaurant_name || 'SERVIO KITCHEN' }}</p>
       <p v-if="storeSettings.branch_address" class="text-[11px]">{{ storeSettings.branch_address }}</p>
       <p v-if="storeSettings.tin" class="text-[11px]">TIN: {{ storeSettings.tin }}</p>
-      <p>Z-READING · SALES SUMMARY</p>
+      <p>SHIFT SALES SUMMARY</p>
       <p>{{ periodLabel }}</p>
     </div>
 
@@ -86,8 +86,8 @@
         <span class="text-right font-semibold">{{ preparedByLabel }}</span>
       </div>
       <div class="flex justify-between gap-2">
-        <span>Timezone</span>
-        <span>Manila (UTC+8)</span>
+        <span>Time</span>
+        <span>Philippine Time</span>
       </div>
     </div>
 
@@ -221,7 +221,7 @@
           Sales &amp; Operations Report
         </h2>
         <p class="text-[11px] text-[#4B5563]">
-          Period: <strong class="text-[#111827]">{{ periodLabel }}</strong> · Asia/Manila
+          Period: <strong class="text-[#111827]">{{ periodLabel }}</strong> · Philippine Time
           <template v-if="forPrint && storeSettings.branch_address">
             · {{ storeSettings.branch_address }}
           </template>
@@ -264,7 +264,7 @@
       </div>
 
       <div class="border border-[#D1D5DB] rounded-[6px]" :class="forPrint ? 'p-3' : 'p-1.5 px-2'">
-        <p class="text-[10px] font-semibold uppercase tracking-wide text-[#4B5563]">BIR / Promo Disc.</p>
+        <p class="text-[10px] font-semibold uppercase tracking-wide text-[#4B5563]">Discounts</p>
         <p :class="forPrint ? 'mt-1 text-base sm:text-lg' : 'text-sm font-bold'" class="font-bold text-[#111827]">{{ formatCurrency(report.summary.discounts_total) }}</p>
         <p class="text-[10px] text-[#6B7280]">Senior, PWD &amp; promo</p>
       </div>
@@ -419,7 +419,7 @@
     <!-- Individual Paid Orders Ledger (Printed output only — keeps modal snapshot zero-scroll) -->
     <section v-if="forPrint && includeOrders" class="border border-[#D1D5DB] rounded-[6px] overflow-hidden">
       <div class="px-3.5 py-2 bg-[#F3F4F6] border-b border-[#D1D5DB] font-bold text-xs uppercase tracking-wider text-[#111827]">
-        Settled Order Ledger ({{ report.orders.length }})
+        Paid Orders List ({{ report.orders.length }})
       </div>
       <div v-if="report.orders.length === 0" class="px-3.5 py-4 text-center text-[#6B7280]">
         No paid orders recorded for this period.
@@ -428,8 +428,8 @@
         <thead>
           <tr class="border-b border-[#E5E7EB] text-[11px] text-[#4B5563]">
             <th class="py-2 px-3.5 font-semibold">Order</th>
-            <th class="py-2 px-3.5 font-semibold">Target</th>
-            <th class="py-2 px-3.5 font-semibold">Server</th>
+            <th class="py-2 px-3.5 font-semibold">Table / Type</th>
+            <th class="py-2 px-3.5 font-semibold">Staff</th>
             <th class="py-2 px-3.5 font-semibold">Method</th>
             <th class="py-2 px-3.5 font-semibold text-right">Total</th>
           </tr>

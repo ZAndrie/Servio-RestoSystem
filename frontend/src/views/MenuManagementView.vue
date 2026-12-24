@@ -761,7 +761,7 @@
         </div>
 
         <div class="flex items-center justify-between pt-1">
-          <span id="promo-active-label" class="text-sm font-semibold text-[var(--color-ink)]">Active on POS &amp; Cashier</span>
+          <span id="promo-active-label" class="text-sm font-semibold text-[var(--color-ink)]">Active for Ordering &amp; Counter</span>
           <BaseSwitch v-model="promoForm.is_active" aria-labelledby="promo-active-label" />
         </div>
       </form>

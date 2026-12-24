@@ -33,7 +33,7 @@
             Welcome to Servio
           </p>
           <h2 class="font-display text-[1.75rem] xl:text-[2.15rem] font-bold text-white leading-tight tracking-tight max-w-[19ch]">
-            Every table, bill, and kitchen order in sync.
+            Every table, bill, and kitchen order working together.
           </h2>
           <p class="text-sm text-white/85 leading-relaxed max-w-[44ch]">
             Sign in to welcome guests, take orders, settle bills at the counter, keep dishes moving in the kitchen, or review daily sales.
@@ -54,7 +54,7 @@
             <dd class="mt-0.5 text-xs font-semibold text-white">Cooking Board</dd>
           </div>
           <div>
-            <dt class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent-bright)]">Admin</dt>
+            <dt class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent-bright)]">Owner</dt>
             <dd class="mt-0.5 text-xs font-semibold text-white">Managers &amp; Sales</dd>
           </div>
         </dl>
@@ -76,7 +76,7 @@
         <div class="flex items-center gap-2 shrink-0">
           <ServioLogo size="sm" alt="Servio" />
           <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-[var(--radius-pill)] bg-[var(--color-bg)] border border-[var(--color-line)] text-[11px] font-medium text-[var(--color-muted)]">
-            Staff Portal
+            Staff Sign In
           </span>
         </div>
       </header>
@@ -91,7 +91,7 @@
 
       <!-- Bottom Station Help Anchor Matching Left Showcase Rail -->
       <footer class="w-full pt-2 border-t border-[var(--color-line)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)] shrink-0">
-        <span>Need an account? Ask the System Admin (Super Admin).</span>
+        <span>Need an account? Ask your Store Owner or Manager.</span>
         <span class="inline-flex items-center gap-1.5 font-semibold text-[var(--color-ink)]">
           <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
           <span>Cash · GCash · Card Ready</span>

@@ -62,7 +62,7 @@ export const menuService = {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 110))
       if (shouldFail) {
-        throw new Error('Could not reach the kitchen server. Availability was restored.')
+        throw new Error('Could not save right now. Availability was restored.')
       }
       const item = memoryItems.find((i) => i.id === itemId)
       if (item) {

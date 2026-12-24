@@ -2,7 +2,7 @@
   <BaseDialog
     :model-value="modelValue"
     title="Print Sales Report"
-    subtitle="Choose A4 executive statement or 80mm thermal Z-reading closeout."
+    subtitle="Choose full-page report or receipt-size sales summary."
     max-width="xl"
     @update:model-value="(open) => emit('update:modelValue', open)"
   >
@@ -29,7 +29,7 @@
               "
               @click="printFormat = 'a4'"
             >
-              Full Report (A4 / PDF)
+              Full Page Report
             </button>
             <button
               type="button"
@@ -42,7 +42,7 @@
               "
               @click="printFormat = 'thermal'"
             >
-              80mm Z-Reading
+              Receipt Summary
             </button>
           </div>
         </div>
@@ -66,13 +66,13 @@
                 type="checkbox"
                 class="w-4 h-4 accent-[var(--color-accent)] rounded cursor-pointer"
               />
-              <span>Order ledger ({{ report.orders.length }})</span>
+              <span>Order list ({{ report.orders.length }})</span>
             </label>
           </div>
         </div>
 
         <p class="text-[11px] leading-relaxed text-[var(--color-muted)] rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] p-2.5">
-          Preview shows closeout totals so everything fits cleanly on screen. Printing outputs the complete report with itemized tables and signature lines.
+          Preview shows summary totals so everything fits cleanly on screen. Printing outputs the complete report with itemized tables and signature lines.
         </p>
       </aside>
 
@@ -102,7 +102,7 @@
           :disabled="!report"
           @click="triggerPrint"
         >
-          {{ printFormat === 'thermal' ? 'Print 80mm Z-Reading' : 'Print Report / Save PDF' }}
+          {{ printFormat === 'thermal' ? 'Print Receipt Summary' : 'Print Report / Save PDF' }}
         </BaseButton>
       </div>
     </template>

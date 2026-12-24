@@ -54,22 +54,16 @@
    ATMOSPHERIC BACKGROUNDS & SURFACES
    -------------------------------------------------------------------------- */
 
-/* Layered cinematic obsidian scrim over dining room photography */
+/* Balanced obsidian scrim preserving warm dining room ambiance behind centered hero */
 .site-hero-scrim {
   background:
-    radial-gradient(ellipse 65% 55% at 22% 24%, rgba(234, 88, 12, 0.16) 0%, transparent 65%),
-    radial-gradient(ellipse 55% 50% at 80% 78%, rgba(249, 115, 22, 0.11) 0%, transparent 65%),
-    linear-gradient(
-      95deg,
-      rgba(9, 10, 13, 0.92) 0%,
-      rgba(9, 10, 13, 0.80) 48%,
-      rgba(9, 10, 13, 0.68) 100%
-    ),
+    radial-gradient(ellipse 65% 58% at 50% 44%, rgba(9, 10, 13, 0.52) 0%, rgba(9, 10, 13, 0.22) 68%, transparent 100%),
+    radial-gradient(ellipse 70% 55% at 50% 35%, rgba(234, 88, 12, 0.12) 0%, transparent 65%),
     linear-gradient(
       180deg,
-      rgba(9, 10, 13, 0.72) 0%,
-      rgba(9, 10, 13, 0.38) 42%,
-      rgba(9, 10, 13, 0.94) 100%
+      rgba(9, 10, 13, 0.66) 0%,
+      rgba(9, 10, 13, 0.36) 44%,
+      rgba(9, 10, 13, 0.88) 100%
     );
 }
 

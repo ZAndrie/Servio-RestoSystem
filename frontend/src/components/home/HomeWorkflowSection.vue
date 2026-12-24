@@ -204,13 +204,13 @@
             class="text-xs font-semibold text-[var(--color-ink)] bg-[var(--color-surface)] hover:text-[var(--color-accent)] px-3 py-1.5 rounded-[var(--radius-pill)] border border-[var(--color-line)] hover:border-[var(--color-accent)]/40 transition-ui cursor-pointer"
             @click="selectedServiceStep = null"
           >
-            Show all tools
+            Show all features
           </button>
           <span
             v-else
             class="text-xs text-[var(--color-muted)] bg-[var(--color-surface)]/80 border border-[var(--color-line)] px-3 py-1.5 rounded-[var(--radius-pill)]"
           >
-            Tip: Click any workflow step above to spotlight its tools
+            Tip: Click any step above to highlight its features
           </span>
         </div>
       </div>
@@ -307,12 +307,12 @@
                 Features &amp; Benefits
               </p>
               <h3 class="site-display-lg text-white">
-                Built to protect margins, speed up service, and stay online when Wi-Fi is all you have.
+                Built to cut kitchen waste, speed up service, and keep every shift organized.
               </h3>
             </div>
             <p class="text-sm text-white/70 max-w-[38ch] leading-relaxed">
-              Every operational guardrail is engineered for real Philippine dining-room pressure —
-              from lunch rush peaks to end-of-shift cash counts.
+              Designed for real Philippine dining-room rush hours — from busy lunch crowds to
+              end-of-shift cash counts.
             </p>
           </div>
 
@@ -369,8 +369,8 @@ const serviceSteps: ServiceStep[] = [
     place: 'Floor & Counter',
     title: 'Take dine-in or takeout orders',
     detail:
-      'Tap an open table or start a takeout bag, choose dishes from live availability, and add notes like less spicy or no ice.',
-    handoff: 'Draft Order',
+      'Tap an open table or start a takeout order, choose dishes from live availability, and add notes like less spicy or no ice.',
+    handoff: 'Order Taken',
     relatedTags: ['Tables', 'Menu'],
   },
   {
@@ -465,7 +465,7 @@ const restaurantFeatures: RestaurantFeature[] = [
     icon: 'receipt',
     title: 'Senior, PWD & Promo Savings',
     description:
-      'Clean Philippine tax and statutory discount calculations built right into checkout.',
+      'Accurate Philippine VAT and Senior Citizen / PWD discount calculations built right into checkout.',
     highlights: [
       'Clear 12% VAT breakdown shown on standard guest bills',
       'One-tap 20% Senior Citizen & PWD discount with VAT removed',
@@ -481,7 +481,7 @@ const restaurantFeatures: RestaurantFeature[] = [
     highlights: [
       'Quick Philippine bill buttons with instant change shown',
       'Split one bill across Cash, GCash, and Card with reference notes',
-      'One-click printing formatted for standard 80mm thermal paper',
+      'Print tidy customer bills formatted for counter receipt printers',
     ],
   },
   {
@@ -489,9 +489,9 @@ const restaurantFeatures: RestaurantFeature[] = [
     icon: 'cooking',
     title: 'Focused, Easy-to-Read Kitchen Board',
     description:
-      'A dark, glare-free kitchen screen designed to stay legible from across the pass.',
+      'A dark, glare-free kitchen screen designed to stay easy to read across the counter.',
     highlights: [
-      'Shows paid orders only so unpaid drafts never waste ingredients',
+      'Shows paid orders only so unpaid orders never waste ingredients',
       'Displays dish quantities and notes cleanly with zero prices',
       'Simple step buttons move dishes smoothly from cooking to ready',
     ],
@@ -512,32 +512,32 @@ const restaurantFeatures: RestaurantFeature[] = [
 
 const keyBenefits = [
   {
-    icon: 'wifi',
-    metric: '100% LAN',
-    title: 'Zero Internet Downtime',
+    icon: 'users',
+    metric: '4 ROLES',
+    title: 'Clear Staff Views',
     detail:
-      'Runs right on your local store network so rush-hour service never stalls if ISP internet drops.',
+      'Hostess, Cashier, Kitchen, and Owner screens each show only the buttons needed for their station.',
   },
   {
     icon: 'shield',
     metric: 'PAY FIRST',
     title: 'Stop Kitchen Waste',
     detail:
-      'Cooks only see settled tickets, eliminating wasted ingredients from unpaid drafts or walk-outs.',
+      'Cooks only see paid orders, stopping wasted ingredients from unpaid orders or walk-outs.',
   },
   {
     icon: 'receipt',
     metric: '12% + 20%',
-    title: 'Exact Centavo BIR Math',
+    title: 'Accurate VAT & Discounts',
     detail:
-      'Automatic VAT-inclusive totals and VAT-exempt Senior Citizen & PWD discounts with zero manual calculator errors.',
+      'Automatic VAT-inclusive totals and VAT-exempt Senior Citizen & PWD discounts with no manual calculator errors.',
   },
   {
     icon: 'printer',
-    metric: '80MM READY',
-    title: 'Thermal Receipts & Closeouts',
+    metric: 'RECEIPTS',
+    title: 'Counter Receipts & Cash Count',
     detail:
-      'Cleanly formatted counter receipts, Z-reading shift closeouts, and cash-drawer variance tracking built in.',
+      'Cleanly formatted guest receipts, end-of-shift sales summaries, and cash drawer count tracking built in.',
   },
 ]
 </script>

@@ -73,7 +73,7 @@ export const useMenuStore = defineStore('menu', {
         await menuService.toggleAvailability(itemId, item.is_available, simulateFailure)
         toastStore.success(
           item.name,
-          item.is_available ? 'Back on the menu for waiters.' : 'Marked sold out across POS screens.',
+          item.is_available ? 'Back on the menu for staff.' : 'Marked sold out on ordering screens.',
         )
       } catch (err: unknown) {
         item.is_available = previousState

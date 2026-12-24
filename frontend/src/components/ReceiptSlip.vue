@@ -31,7 +31,7 @@
           <span class="font-semibold text-right">{{ order.customer_name }}</span>
         </div>
         <div class="flex justify-between gap-2">
-          <span class="text-[var(--color-muted)]">Server</span>
+          <span class="text-[var(--color-muted)]">Staff</span>
           <span>{{ formatDiscreetStaffName(order.server_name) }}</span>
         </div>
         <div class="flex justify-between gap-2">
@@ -112,7 +112,7 @@
             <span class="uppercase font-semibold">{{ order.payment_method }}</span>
           </div>
           <div v-if="order.amount_paid != null" class="flex justify-between gap-2">
-            <span class="text-[var(--color-muted)]">Tendered</span>
+            <span class="text-[var(--color-muted)]">Amount Paid</span>
             <span class="text-right">{{ formatCurrency(order.amount_paid) }}</span>
           </div>
         </template>
@@ -182,7 +182,7 @@
         <span class="font-semibold text-right">{{ order.customer_name }}</span>
       </div>
       <div class="flex justify-between gap-2">
-        <span :class="forPrint ? 'text-black' : 'text-[var(--color-muted)]'">Server</span>
+        <span :class="forPrint ? 'text-black' : 'text-[var(--color-muted)]'">Staff</span>
         <span>{{ formatDiscreetStaffName(order.server_name) }}</span>
       </div>
       <div class="flex justify-between gap-2">
@@ -302,7 +302,7 @@
         </div>
 
         <div v-if="order.amount_paid != null" class="flex justify-between gap-2">
-          <span :class="forPrint ? 'text-black' : 'text-[var(--color-muted)]'">Tendered</span>
+          <span :class="forPrint ? 'text-black' : 'text-[var(--color-muted)]'">Amount Paid</span>
           <span class="text-right">{{ formatCurrency(order.amount_paid) }}</span>
         </div>
       </template>
