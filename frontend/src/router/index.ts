@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 import { useToastStore } from '@/stores/toast'
 
 import HomeView from '@/views/HomeView.vue'
@@ -232,13 +233,23 @@ router.beforeEach(async (to) => {
     !authStore.isAuthenticated &&
     (to.path === '/login' || to.path === '/register' || to.path === '/setup' || to.meta.requiresAuth)
   ) {
-    const needsSetup = await authStore.checkSetupStatus()
-    if (needsSetup === true && to.path !== '/setup') {
+    if (to.path === '/setup') {
+      const needsSetup = await authStore.checkSetupStatus()
+      if (needsSetup === false) {
+        return '/login'
+      }
+      return true
+    }
+
+    if (authStore.setupChecked && authStore.setupNeeded === true) {
       return '/setup'
     }
-    if (needsSetup === false && to.path === '/setup') {
-      return '/login'
+
+    // Never block navigating to /login while idle/offline/waking database; LoginView checks setup status asynchronously.
+    if (!authStore.setupChecked) {
+      void authStore.checkSetupStatus()
     }
+
     if (to.meta.requiresAuth) {
       return { path: '/login', query: { redirect: to.fullPath } }
     }
@@ -278,6 +289,9 @@ const upsertMeta = (name: string, content: string) => {
 }
 
 router.afterEach((to) => {
+  if (to.meta.requiresAuth) {
+    void useSettingsStore().refreshIfStale()
+  }
   if (typeof document === 'undefined') return
   document.title = typeof to.meta.title === 'string' ? to.meta.title : DEFAULT_TITLE
   upsertMeta(

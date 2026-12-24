@@ -20,6 +20,7 @@ interface AuthState {
 }
 
 const VALID_ROLES: ReadonlySet<Role> = new Set(['admin', 'hostess', 'cashier', 'kitchen'])
+let inFlightSetupCheck: Promise<boolean | null> | null = null
 
 // Strip non-essential fields (email, created_at, extra DB columns) from persisted client storage
 function toMinimalSessionUser(raw: Partial<User>): User {
@@ -196,9 +197,15 @@ export const useAuthStore = defineStore('auth', {
         persistMinimalSession(this.token, this.user)
         this.sessionVerified = true
         return true
-      } catch {
-        this.clearLocalSession()
-        return false
+      } catch (err: unknown) {
+        const status = axios.isAxiosError(err) ? err.response?.status : undefined
+        if (status === 401 || status === 403) {
+          this.clearLocalSession()
+          return false
+        }
+        // Keep active station signed in across temporary cold-start timeouts or Wi-Fi hiccups
+        this.sessionVerified = false
+        return true
       }
     },
 
@@ -331,17 +338,31 @@ export const useAuthStore = defineStore('auth', {
         return needs
       }
 
-      try {
-        const response = await api.get('/setup/status')
-        const needs = Boolean(response.data?.needs_setup)
-        this.setupNeeded = needs
-        this.setupChecked = true
-        return needs
-      } catch {
-        this.setupNeeded = null
-        this.setupChecked = false
-        return null
+      if (inFlightSetupCheck && !force) {
+        return inFlightSetupCheck
       }
+
+      let requestPromise: Promise<boolean | null> | null = null
+      requestPromise = (async () => {
+        try {
+          const response = await api.get('/setup/status')
+          const needs = Boolean(response.data?.needs_setup)
+          this.setupNeeded = needs
+          this.setupChecked = true
+          return needs
+        } catch {
+          this.setupNeeded = null
+          this.setupChecked = false
+          return null
+        } finally {
+          if (inFlightSetupCheck === requestPromise) {
+            inFlightSetupCheck = null
+          }
+        }
+      })()
+
+      inFlightSetupCheck = requestPromise
+      return requestPromise
     },
 
     async setupAdmin(payload: {

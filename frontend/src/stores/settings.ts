@@ -9,6 +9,7 @@ import {
 import type { StoreSetting } from '@/types'
 
 const SETTINGS_CACHE_KEY = 'servio_store_settings_v1'
+const SETTINGS_REFRESH_TTL_MS = 45_000
 
 function loadCachedSettings(): StoreSetting {
   if (typeof window === 'undefined') return { ...DEFAULT_SETTINGS }
@@ -42,6 +43,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const isLoaded = ref(false)
   const isLoading = ref(false)
   const isSaving = ref(false)
+  let lastFetchedAt = 0
   let activeFetchPromise: Promise<StoreSetting> | null = null
 
   const restaurantName = computed(() => settings.value.restaurant_name || DEFAULT_SETTINGS.restaurant_name)
@@ -50,7 +52,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const serviceChargeRate = computed(() => Number(settings.value.service_charge_rate ?? 0))
 
   async function fetchSettings(force = false): Promise<StoreSetting> {
-    if (isLoaded.value && !force) {
+    const isFresh = isLoaded.value && Date.now() - lastFetchedAt < SETTINGS_REFRESH_TTL_MS
+    if (!force && isFresh) {
       return settings.value
     }
     if (activeFetchPromise) {
@@ -64,6 +67,7 @@ export const useSettingsStore = defineStore('settings', () => {
         settings.value = fresh
         saveCachedSettings(fresh)
         isLoaded.value = true
+        lastFetchedAt = Date.now()
         return fresh
       } catch {
         // Retry once cleanly if single-threaded local dev server reset an initial concurrent request
@@ -71,6 +75,7 @@ export const useSettingsStore = defineStore('settings', () => {
         settings.value = fresh
         saveCachedSettings(fresh)
         isLoaded.value = true
+        lastFetchedAt = Date.now()
         return fresh
       } finally {
         isLoading.value = false
@@ -81,6 +86,17 @@ export const useSettingsStore = defineStore('settings', () => {
     return activeFetchPromise
   }
 
+  async function refreshIfStale(): Promise<void> {
+    if (isLoaded.value && Date.now() - lastFetchedAt < SETTINGS_REFRESH_TTL_MS) {
+      return
+    }
+    try {
+      await fetchSettings(true)
+    } catch {
+      // Preserve last known settings cleanly if backend is temporarily unreachable
+    }
+  }
+
   async function saveSettings(payload: UpdateStoreSettingPayload): Promise<StoreSetting> {
     isSaving.value = true
     try {
@@ -88,6 +104,7 @@ export const useSettingsStore = defineStore('settings', () => {
       settings.value = updated
       saveCachedSettings(updated)
       isLoaded.value = true
+      lastFetchedAt = Date.now()
       return updated
     } finally {
       isSaving.value = false
@@ -104,6 +121,7 @@ export const useSettingsStore = defineStore('settings', () => {
     vatEnabled,
     serviceChargeRate,
     fetchSettings,
+    refreshIfStale,
     saveSettings,
   }
 })

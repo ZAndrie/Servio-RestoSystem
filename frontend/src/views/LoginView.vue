@@ -291,7 +291,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { USE_MOCK } from '@/services/api'
@@ -303,6 +303,15 @@ import BaseIcon from '@/components/icons/BaseIcon.vue'
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+
+onMounted(async () => {
+  if (!authStore.isAuthenticated && !authStore.loggingOut && !authStore.setupChecked) {
+    const needs = await authStore.checkSetupStatus()
+    if (needs === true && !authStore.isAuthenticated && !authStore.loggingOut) {
+      void router.replace('/setup')
+    }
+  }
+})
 
 const isMockMode = USE_MOCK
 const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
