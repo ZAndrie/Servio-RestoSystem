@@ -103,12 +103,10 @@ return [
                     ? 'require'
                     : 'prefer'
             ),
-            // Neon PgBouncer transaction poolers require emulated prepares unless using a direct host.
-            'options' => extension_loaded('pdo_pgsql') && (
-                filter_var(env('DB_PGSQL_EMULATE_PREPARES', false), FILTER_VALIDATE_BOOLEAN)
-                || str_contains((string) env('DB_URL', ''), '-pooler.')
-                || str_contains((string) env('DB_HOST', ''), '-pooler.')
-            )
+            // Neon's pooler supports protocol-level prepared statements; keep PDO emulation opt-in
+            // so Laravel's boolean bindings are not cast to integer literals on strict PostgreSQL columns.
+            'options' => extension_loaded('pdo_pgsql')
+                && filter_var(env('DB_PGSQL_EMULATE_PREPARES', false), FILTER_VALIDATE_BOOLEAN)
                 ? [PDO::ATTR_EMULATE_PREPARES => true]
                 : [],
         ],

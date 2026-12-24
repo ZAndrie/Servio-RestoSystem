@@ -37,15 +37,23 @@ Artisan::command('servio:ensure-system-admin', function () {
 Artisan::command('servio:seed-if-empty', function () {
     $this->call(SystemAdminSeeder::class);
 
-    if (Category::query()->exists() || MenuItem::query()->exists() || Table::query()->exists()) {
-        $this->info('Starter tables/menu already exist (skipping initial seeding).');
+    $seededAny = false;
 
-        return self::SUCCESS;
+    if (! Table::query()->exists()) {
+        $this->call(TableSeeder::class);
+        $seededAny = true;
     }
 
-    $this->call(TableSeeder::class);
-    $this->call(MenuSeeder::class);
-    $this->info('Seeded starter dining tables and menu catalog.');
+    if (! Category::query()->exists() && ! MenuItem::query()->exists()) {
+        $this->call(MenuSeeder::class);
+        $seededAny = true;
+    }
+
+    $this->info(
+        $seededAny
+            ? 'Seeded starter dining tables and/or menu catalog.'
+            : 'Starter tables/menu already exist (skipping initial seeding).'
+    );
 
     return self::SUCCESS;
 })->purpose('Seed starter dining tables and menu catalog once when the database is empty');
