@@ -174,6 +174,7 @@ class ReportsAndMigrationsTest extends TestCase
     {
         $tables = [
             'users',
+            'password_reset_tokens',
             'categories',
             'menu_items',
             'tables',

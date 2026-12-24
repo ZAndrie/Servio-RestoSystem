@@ -7,8 +7,10 @@ use App\Models\MenuItem;
 use App\Models\Order;
 use App\Models\Table;
 use App\Models\User;
+use App\Notifications\ServioResetPasswordNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -546,5 +548,92 @@ class AuthAndRoleAccessTest extends TestCase
         $this->assertSame(0, $owner->tokens()->count());
         $this->app['auth']->forgetGuards();
         $this->withToken($tokenB)->getJson('/api/me')->assertUnauthorized();
+    }
+
+    public function test_self_serve_forgot_and_reset_password_flow_revokes_tokens(): void
+    {
+        Notification::fake();
+        config(['app.frontend_url' => 'https://servio.example.com/']);
+
+        $owner = User::factory()->owner()->create([
+            'name' => 'Elena Reyes',
+            'email' => 'owner.recover@servio.local',
+            'password' => 'InitialPass123',
+            'is_active' => true,
+            'must_change_password' => true,
+        ]);
+
+        $inactive = User::factory()->cashier()->inactive()->create([
+            'email' => 'inactive.recover@servio.local',
+            'password' => 'OldPass123',
+        ]);
+
+        $existingToken = $owner->createToken('existing-device')->plainTextToken;
+        $this->assertSame(1, $owner->tokens()->count());
+
+        // Unknown & inactive emails return identical generic 200 without sending email (prevents enumeration)
+        $this->postJson('/api/forgot-password', ['email' => 'nobody@servio.local'])
+            ->assertOk()
+            ->assertJsonStructure(['message']);
+        $this->postJson('/api/forgot-password', ['email' => $inactive->email])
+            ->assertOk()
+            ->assertJsonStructure(['message']);
+
+        Notification::assertNothingSent();
+
+        // Active account receives ServioResetPasswordNotification pointing to frontend /reset-password
+        $this->postJson('/api/forgot-password', ['email' => 'OWNER.RECOVER@servio.local'])
+            ->assertOk();
+
+        $capturedToken = null;
+        Notification::assertSentTo($owner, ServioResetPasswordNotification::class, function (ServioResetPasswordNotification $notification) use ($owner, &$capturedToken): bool {
+            $capturedToken = $notification->token;
+            $mail = $notification->toMail($owner);
+            $this->assertStringStartsWith('https://servio.example.com/reset-password?token=', (string) $mail->actionUrl);
+            $this->assertStringContainsString(urlencode($owner->email), (string) $mail->actionUrl);
+
+            return true;
+        });
+
+        $this->assertNotEmpty($capturedToken);
+
+        // Wrong token or mismatched confirmation is rejected
+        $this->postJson('/api/reset-password', [
+            'token' => 'wrong-token-value',
+            'email' => $owner->email,
+            'password' => 'Recovered999',
+            'password_confirmation' => 'Recovered999',
+        ])->assertUnprocessable();
+
+        $this->postJson('/api/reset-password', [
+            'token' => $capturedToken,
+            'email' => $owner->email,
+            'password' => 'Recovered999',
+            'password_confirmation' => 'Mismatch999',
+        ])->assertUnprocessable();
+
+        // Valid token resets password, clears must_change_password, and revokes all Sanctum tokens
+        $this->postJson('/api/reset-password', [
+            'token' => $capturedToken,
+            'email' => $owner->email,
+            'password' => 'Recovered999',
+            'password_confirmation' => 'Recovered999',
+        ])->assertOk();
+
+        $owner->refresh();
+        $this->assertTrue(Hash::check('Recovered999', $owner->password));
+        $this->assertFalse((bool) $owner->must_change_password);
+        $this->assertSame(0, $owner->tokens()->count());
+
+        // Old token cannot authenticate; token cannot be reused
+        $this->app['auth']->forgetGuards();
+        $this->withToken($existingToken)->getJson('/api/me')->assertUnauthorized();
+
+        $this->postJson('/api/reset-password', [
+            'token' => $capturedToken,
+            'email' => $owner->email,
+            'password' => 'AnotherPass999',
+            'password_confirmation' => 'AnotherPass999',
+        ])->assertUnprocessable();
     }
 }

@@ -505,5 +505,85 @@ export const useAuthStore = defineStore('auth', {
         this.isLoading = false
       }
     },
+
+    async requestPasswordReset(
+      email: string,
+    ): Promise<{ ok: boolean; message: string; unavailable?: boolean }> {
+      this.isLoading = true
+      this.error = null
+      const cleanEmail = email.trim().toLowerCase()
+
+      try {
+        if (USE_MOCK) {
+          await new Promise((r) => setTimeout(r, 180))
+          return {
+            ok: true,
+            message: 'If an active account exists for that email, a password reset link has been sent.',
+          }
+        }
+        const res = await api.post('/forgot-password', { email: cleanEmail })
+        return {
+          ok: true,
+          message:
+            (typeof res.data?.message === 'string' && res.data.message.trim()) ||
+            'If an active account exists for that email, a password reset link has been sent.',
+        }
+      } catch (err: unknown) {
+        const status = axios.isAxiosError(err) ? err.response?.status : undefined
+        const msg = extractApiErrorMessage(
+          err,
+          'Could not send a recovery email right now. Please try again shortly.',
+        )
+        this.error = msg
+        return { ok: false, message: msg, unavailable: status === 503 }
+      } finally {
+        this.isLoading = false
+      }
+    },
+
+    async confirmPasswordReset(payload: {
+      token: string
+      email: string
+      password: string
+      password_confirmation: string
+    }): Promise<{ ok: boolean; message: string }> {
+      this.isLoading = true
+      this.error = null
+      const cleanEmail = payload.email.trim().toLowerCase()
+
+      try {
+        if (USE_MOCK) {
+          await new Promise((r) => setTimeout(r, 180))
+          if (payload.password !== payload.password_confirmation) {
+            const msg = 'Passwords do not match.'
+            this.error = msg
+            return { ok: false, message: msg }
+          }
+          DEV_MOCK_PASSWORDS[cleanEmail] = payload.password
+          return { ok: true, message: 'Your password has been updated. You can now sign in.' }
+        }
+        const res = await api.post('/reset-password', {
+          token: payload.token,
+          email: cleanEmail,
+          password: payload.password,
+          password_confirmation: payload.password_confirmation,
+        })
+        return {
+          ok: true,
+          message:
+            (typeof res.data?.message === 'string' && res.data.message.trim()) ||
+            'Your password has been updated. You can now sign in.',
+        }
+      } catch (err: unknown) {
+        const msg = extractApiErrorMessage(
+          err,
+          'This reset link is invalid or has expired. Please request a new one.',
+        )
+        this.error = msg
+        return { ok: false, message: msg }
+      } finally {
+        this.isLoading = false
+      }
+    },
   },
 })

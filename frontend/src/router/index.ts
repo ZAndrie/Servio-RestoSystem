@@ -52,6 +52,30 @@ const routes: RouteRecordRaw[] = [
     redirect: '/login',
   },
   {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: () => import('@/views/ResetPasswordView.vue'),
+    meta: {
+      guestOnly: true,
+      fullScreen: true,
+      title: 'Reset Password | Servio',
+      description: 'Request a password recovery link for your Servio restaurant account.',
+      noindex: true,
+    },
+  },
+  {
+    path: '/reset-password',
+    name: 'reset-password',
+    component: () => import('@/views/ResetPasswordView.vue'),
+    meta: {
+      guestOnly: true,
+      fullScreen: true,
+      title: 'Set New Password | Servio',
+      description: 'Choose a new password for your Servio restaurant account.',
+      noindex: true,
+    },
+  },
+  {
     path: '/tables',
     name: 'tables',
     component: () => import('@/views/TablesView.vue'),
@@ -231,7 +255,12 @@ router.beforeEach(async (to) => {
 
   if (
     !authStore.isAuthenticated &&
-    (to.path === '/login' || to.path === '/register' || to.path === '/setup' || to.meta.requiresAuth)
+    (to.path === '/login' ||
+      to.path === '/register' ||
+      to.path === '/setup' ||
+      to.path === '/forgot-password' ||
+      to.path === '/reset-password' ||
+      to.meta.requiresAuth)
   ) {
     if (to.path === '/setup') {
       const needsSetup = await authStore.checkSetupStatus()

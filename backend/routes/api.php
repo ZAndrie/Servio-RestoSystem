@@ -20,6 +20,8 @@ Route::get('/setup/status', [SetupController::class, 'status'])->middleware('thr
 Route::post('/setup/admin', [SetupController::class, 'createAdmin'])->middleware('throttle:setup');
 Route::get('/settings', [StoreSettingController::class, 'show'])->middleware('throttle:60,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login');
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->middleware('throttle:password-reset');
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset');
 
 // Protected API endpoints (Sanctum token + active staff account + general API rate ceiling)
 Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function (): void {

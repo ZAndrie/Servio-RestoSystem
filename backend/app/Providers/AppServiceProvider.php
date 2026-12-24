@@ -61,6 +61,18 @@ class AppServiceProvider extends ServiceProvider
                 });
         });
 
+        RateLimiter::for('password-reset', function (Request $request): array {
+            $email = strtolower(trim((string) $request->input('email', '')));
+            $tooMany = static fn () => response()->json([
+                'message' => 'Too many password reset requests. Please wait a minute and try again.',
+            ], 429);
+
+            return [
+                Limit::perMinute(5)->by($email.'|'.$request->ip())->response($tooMany),
+                Limit::perMinute(15)->by('ip|'.$request->ip())->response($tooMany),
+            ];
+        });
+
         RateLimiter::for('sensitive-write', function (Request $request): Limit {
             $key = ($request->user()?->id ?? 'guest').'|'.$request->ip();
 

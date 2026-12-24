@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\ChangePasswordRequest;
+use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Models\User;
 use App\Support\SecurityLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Laravel\Sanctum\PersonalAccessToken;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -181,6 +184,97 @@ class AuthController extends Controller
         return response()->json([
             'message' => 'Password updated successfully.',
             'user' => $user->fresh(),
+        ]);
+    }
+
+    public function forgotPassword(ForgotPasswordRequest $request): JsonResponse
+    {
+        if (
+            ! app()->environment(['testing', 'local'])
+            && in_array(config('mail.default'), ['log', 'array', null, ''], true)
+        ) {
+            return response()->json([
+                'message' => 'Password recovery email is not set up on this server yet. Please ask another Manager or the Store Owner to reset your password inside Staff & Access.',
+            ], Response::HTTP_SERVICE_UNAVAILABLE);
+        }
+
+        $email = $request->validated('email');
+        $user = User::query()->where('email', $email)->first();
+
+        if ($user !== null && $user->is_active) {
+            try {
+                Password::broker()->sendResetLink(['email' => $email]);
+                SecurityLogger::record('auth.password.reset_requested', $request, [
+                    'user_id' => $user->id,
+                    'role' => $user->role,
+                ]);
+            } catch (\Throwable $exception) {
+                report($exception);
+
+                return response()->json([
+                    'message' => 'Unable to send the recovery email right now. Please try again shortly or ask your Manager for a temporary password.',
+                ], Response::HTTP_SERVICE_UNAVAILABLE);
+            }
+        } else {
+            SecurityLogger::record('auth.password.reset_ignored', $request, [
+                'email' => $email,
+                'reason' => $user === null ? 'unknown_email' : 'inactive_account',
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'If an active account exists for that email, a password reset link has been sent.',
+        ]);
+    }
+
+    public function resetPassword(ResetPasswordRequest $request): JsonResponse
+    {
+        $credentials = $request->validated();
+        $user = User::query()->where('email', $credentials['email'])->first();
+
+        if ($user !== null && ! $user->is_active) {
+            return response()->json([
+                'message' => 'This reset link is invalid or has expired.',
+                'errors' => [
+                    'email' => ['This reset link is invalid or has expired.'],
+                ],
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        $status = Password::broker()->reset(
+            [
+                'email' => $credentials['email'],
+                'token' => $credentials['token'],
+                'password' => $credentials['password'],
+                'password_confirmation' => $credentials['password'],
+            ],
+            function (User $resetUser, string $password) use ($request): void {
+                $resetUser->forceFill([
+                    'password' => $password,
+                    'must_change_password' => false,
+                ])->save();
+
+                $revoked = $resetUser->tokens()->delete();
+
+                SecurityLogger::record('auth.password.reset_self_service', $request, [
+                    'user_id' => $resetUser->id,
+                    'role' => $resetUser->role,
+                    'revoked_sessions' => $revoked,
+                ]);
+            }
+        );
+
+        if ($status !== Password::PASSWORD_RESET) {
+            return response()->json([
+                'message' => 'This reset link is invalid or has expired.',
+                'errors' => [
+                    'token' => ['This reset link is invalid or has expired.'],
+                ],
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return response()->json([
+            'message' => 'Your password has been updated. You can now sign in.',
         ]);
     }
 }

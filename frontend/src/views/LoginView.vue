@@ -201,9 +201,18 @@
         </div>
 
         <div class="space-y-1">
-          <label for="login-password" class="block text-sm font-semibold text-[var(--color-ink)]">
-            Password
-          </label>
+          <div class="flex items-center justify-between gap-2">
+            <label for="login-password" class="block text-sm font-semibold text-[var(--color-ink)]">
+              Password
+            </label>
+            <router-link
+              :to="email.trim() ? { path: '/forgot-password', query: { email: email.trim().toLowerCase() } } : '/forgot-password'"
+              class="text-xs font-semibold text-[var(--color-accent)] hover:underline"
+              @click="authStore.error = null"
+            >
+              Forgot password?
+            </router-link>
+          </div>
           <div class="relative flex items-center group">
             <BaseIcon
               name="lock"
