@@ -30,6 +30,22 @@
         </div>
 
         <button
+          type="button"
+          class="min-h-[42px] sm:min-h-[48px] px-3 sm:px-4 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border text-sm sm:text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
+          :class="
+            soundMuted
+              ? 'border-[var(--color-kds-line)] text-[var(--color-kds-muted)]'
+              : 'border-[var(--color-kds-honey)]/45 text-[var(--color-kds-honey)]'
+          "
+          :aria-pressed="!soundMuted"
+          :title="soundMuted ? 'Turn on order alert sound' : 'Mute order alert sound'"
+          @click="toggleSound"
+        >
+          <BaseIcon :name="soundMuted ? 'volume-x' : 'volume-2'" :size="18" />
+          <span class="hidden sm:inline">{{ soundMuted ? 'Muted' : 'Sound On' }}</span>
+        </button>
+
+        <button
           v-if="authStore.isAdmin"
           type="button"
           class="min-h-[42px] sm:min-h-[48px] px-3 sm:px-4 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] hover:bg-[var(--color-kds-surface-hover)] border border-[var(--color-kds-line)] text-[var(--color-kds-ink)] text-sm sm:text-base font-medium inline-flex items-center gap-2 transition-ui cursor-pointer"
@@ -99,6 +115,7 @@
               v-for="order in ordersStore.kdsPendingOrders"
               :key="order.id"
               :order="order"
+              :highlight="newlyArrivedIds.has(order.id)"
               kds
             >
               <template #actions>
@@ -207,7 +224,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrdersStore } from '@/stores/orders'
 import { useAuthStore } from '@/stores/auth'
@@ -218,19 +235,153 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 import ServioLogo from '@/components/icons/ServioLogo.vue'
 
+const SOUND_MUTE_KEY = 'servio_kds_sound_muted'
+
 const router = useRouter()
 const ordersStore = useOrdersStore()
 const authStore = useAuthStore()
 const { now, start: startTicker, stop: stopTicker } = useTicker()
 
-onMounted(() => {
+const soundMuted = ref(
+  typeof window !== 'undefined' && window.localStorage.getItem(SOUND_MUTE_KEY) === '1',
+)
+const feedInitialized = ref(false)
+const knownPendingIds = new Set<number>()
+const newlyArrivedIds = ref<Set<number>>(new Set())
+const highlightTimers = new Map<number, number>()
+let audioCtx: AudioContext | null = null
+
+const getAudioContext = (): AudioContext | null => {
+  if (typeof window === 'undefined') return null
+  const Ctor =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+  if (!Ctor) return null
+  if (!audioCtx || audioCtx.state === 'closed') {
+    audioCtx = new Ctor()
+  }
+  return audioCtx
+}
+
+const unlockAudio = () => {
+  try {
+    const ctx = getAudioContext()
+    if (ctx && ctx.state === 'suspended') {
+      void ctx.resume()
+    }
+  } catch {
+    // Ignore audio context restriction errors
+  }
+}
+
+const playOrderChime = () => {
+  if (soundMuted.value) return
+  try {
+    const ctx = getAudioContext()
+    if (!ctx) return
+    if (ctx.state === 'suspended') {
+      void ctx.resume()
+    }
+
+    const startAt = ctx.currentTime
+    const notes = [523.25, 659.25] // C5 -> E5 gentle kitchen bell
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      const t = startAt + idx * 0.14
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(freq, t)
+      gain.gain.setValueAtTime(0.0001, t)
+      gain.gain.exponentialRampToValueAtTime(0.16, t + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.24)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.26)
+    })
+  } catch {
+    // Gracefully skip audio if blocked by browser autoplay policy
+  }
+}
+
+const toggleSound = () => {
+  soundMuted.value = !soundMuted.value
+  if (typeof window !== 'undefined') {
+    window.localStorage.setItem(SOUND_MUTE_KEY, soundMuted.value ? '1' : '0')
+  }
+  if (!soundMuted.value) {
+    unlockAudio()
+    playOrderChime()
+  }
+}
+
+const markNewlyArrived = (orderId: number) => {
+  const next = new Set(newlyArrivedIds.value)
+  next.add(orderId)
+  newlyArrivedIds.value = next
+
+  const existingTimer = highlightTimers.get(orderId)
+  if (existingTimer !== undefined) {
+    window.clearTimeout(existingTimer)
+  }
+  const timer = window.setTimeout(() => {
+    const updated = new Set(newlyArrivedIds.value)
+    updated.delete(orderId)
+    newlyArrivedIds.value = updated
+    highlightTimers.delete(orderId)
+  }, 8000)
+  highlightTimers.set(orderId, timer)
+}
+
+watch(
+  () => ordersStore.kdsPendingOrders.map((o) => o.id),
+  (pendingIds) => {
+    if (!feedInitialized.value) {
+      pendingIds.forEach((id) => knownPendingIds.add(id))
+      return
+    }
+
+    let arrivedCount = 0
+    for (const id of pendingIds) {
+      if (!knownPendingIds.has(id)) {
+        knownPendingIds.add(id)
+        markNewlyArrived(id)
+        arrivedCount += 1
+      }
+    }
+
+    if (arrivedCount > 0) {
+      playOrderChime()
+    }
+  },
+  { immediate: true },
+)
+
+onMounted(async () => {
   startTicker()
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pointerdown', unlockAudio, { once: true })
+    window.addEventListener('keydown', unlockAudio, { once: true })
+  }
+  await ordersStore.fetchOrders(ordersStore.orders.length > 0, 'active')
+  ordersStore.kdsPendingOrders.forEach((o) => knownPendingIds.add(o.id))
+  feedInitialized.value = true
   ordersStore.startPolling(3500, 'active')
 })
 
 onUnmounted(() => {
   stopTicker()
   ordersStore.stopPolling()
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pointerdown', unlockAudio)
+    window.removeEventListener('keydown', unlockAudio)
+  }
+  highlightTimers.forEach((timer) => window.clearTimeout(timer))
+  highlightTimers.clear()
+  if (audioCtx && audioCtx.state !== 'closed') {
+    void audioCtx.close().catch(() => {})
+    audioCtx = null
+  }
 })
 
 const lastSyncedText = computed(() =>

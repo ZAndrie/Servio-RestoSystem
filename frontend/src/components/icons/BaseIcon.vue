@@ -303,6 +303,18 @@
       <path d="m9 12 2 2 4-4" />
     </template>
 
+    <template v-else-if="name === 'volume-2'">
+      <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </template>
+
+    <template v-else-if="name === 'volume-x'">
+      <path d="M11 5 6 9H2v6h4l5 4V5Z" />
+      <path d="m22 9-6 6" />
+      <path d="m16 9 6 6" />
+    </template>
+
     <template v-else>
       <circle cx="12" cy="12" r="9" />
     </template>

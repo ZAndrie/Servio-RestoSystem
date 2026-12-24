@@ -176,9 +176,11 @@ const props = withDefaults(
   defineProps<{
     order: Order
     kds?: boolean
+    highlight?: boolean
   }>(),
   {
     kds: false,
+    highlight: false,
   },
 )
 
@@ -220,6 +222,9 @@ const hiddenCount = computed(() => Math.max(0, props.order.items.length - 4))
 
 const cardClasses = computed(() => {
   if (props.kds) {
+    if (props.highlight) {
+      return 'bg-[var(--color-kds-surface)] border-[var(--color-kds-honey)] ring-2 ring-[var(--color-kds-honey)]/55 shadow-[0_0_24px_-6px_rgba(251,191,36,0.45)]'
+    }
     return isOverdue.value
       ? 'bg-[var(--color-kds-surface)] border-[var(--color-kds-berry)]'
       : 'bg-[var(--color-kds-surface)] border-[var(--color-kds-line)]'
