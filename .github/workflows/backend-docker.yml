@@ -95,6 +95,8 @@ jobs:
 
           docker logs servio-smoke-api
           if [ "$READY" != "true" ]; then
+            docker ps -a --filter name=servio-smoke
+            curl -sSi http://127.0.0.1:18080/api/health || true
             echo "Container failed health smoke test"
             exit 1
           fi

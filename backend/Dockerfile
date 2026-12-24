@@ -24,12 +24,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         pgsql \
         zip \
     && a2enmod rewrite headers \
-    && printf "ServerTokens Prod\nServerSignature Off\n" > /etc/apache2/conf-available/servio-security.conf \
+    && printf "ServerName localhost\nServerTokens Prod\nServerSignature Off\n" > /etc/apache2/conf-available/servio-security.conf \
     && a2enconf servio-security \
     && rm -rf /var/lib/apt/lists/*
 
 COPY docker/php.ini /usr/local/etc/php/conf.d/99-servio.ini
 COPY docker/000-default.conf /etc/apache2/sites-available/000-default.conf
+RUN apache2ctl -t
 
 WORKDIR /var/www/html
 
