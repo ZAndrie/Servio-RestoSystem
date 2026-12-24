@@ -6,7 +6,7 @@
     <Teleport to="body">
       <div
         ref="dialogWrapRef"
-        class="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 safe-pb transition-ui"
+        class="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 safe-pb transition-opacity duration-150"
         :class="
           modelValue
             ? 'opacity-100 pointer-events-auto visible'
@@ -138,7 +138,7 @@ watch(
       focusables?.[0]?.focus()
     } else {
       unlockScroll()
-      previouslyFocused?.focus?.()
+      previouslyFocused?.focus?.({ preventScroll: true })
       previouslyFocused = null
     }
   },

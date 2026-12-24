@@ -4,7 +4,7 @@
     type="button"
     :disabled="!item.is_available"
     :aria-label="item.is_available ? `Add ${item.name} to order` : `${item.name} is sold out`"
-    class="group text-left flex flex-col rounded-[var(--radius-card)] bg-[var(--color-surface)] border overflow-hidden transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
+    class="group text-left flex flex-col rounded-[var(--radius-card)] bg-[var(--color-surface)] border overflow-hidden transition-colors duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]"
     :class="[
       !item.is_available
         ? 'border-[var(--color-line)] opacity-60 cursor-not-allowed'

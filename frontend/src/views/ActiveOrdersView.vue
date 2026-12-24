@@ -554,7 +554,6 @@ import { useToastStore } from '@/stores/toast'
 import { orderService } from '@/services/orderService'
 import { extractApiErrorMessage } from '@/services/api'
 import { formatOrderTarget, getManilaDateISO } from '@/utils/format'
-import { executeViewTransition } from '@/utils/transition'
 import OrderCard from '@/components/OrderCard.vue'
 import CancelOrderModal from '@/components/CancelOrderModal.vue'
 import OrderReferenceSlipModal from '@/components/OrderReferenceSlipModal.vue'
@@ -698,17 +697,13 @@ const filteredOrders = computed(() => {
 
 const startTakeout = () => {
   cartStore.setTakeout('')
-  executeViewTransition(() => {
-    router.push('/pos')
-  })
+  void router.push('/pos')
 }
 
 const addMoreItems = (order: Order) => {
   if (order.order_type === 'takeout' || order.table_id == null) return
   cartStore.loadForAddon(order.table_id, order.id, order.order_ref)
-  executeViewTransition(() => {
-    router.push('/pos')
-  })
+  void router.push('/pos')
 }
 
 const completeTakeout = async (order: Order) => {
@@ -719,9 +714,7 @@ const completeTakeout = async (order: Order) => {
 }
 
 const goToCheckout = (orderId: number) => {
-  executeViewTransition(() => {
-    router.push(`/payment/${orderId}`)
-  })
+  void router.push(`/payment/${orderId}`)
 }
 
 const printVisibleReceipt = () => {

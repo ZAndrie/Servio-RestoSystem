@@ -230,16 +230,16 @@ body {
   outline-offset: 2px;
 }
 
-/* Calm, restrained transitions */
+/* Calm, snappy transitions */
 .transition-ui {
   transition-property: color, background-color, border-color, opacity;
-  transition-duration: 160ms;
+  transition-duration: 100ms;
   transition-timing-function: ease-out;
 }
 
 .transition-sheet {
   transition-property: transform, opacity;
-  transition-duration: 200ms;
+  transition-duration: 140ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -284,12 +284,6 @@ body {
   }
 }
 
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 160ms;
-  animation-timing-function: ease-out;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -300,13 +294,7 @@ body {
   .transition-ui,
   .transition-sheet {
     transition-property: opacity, background-color, border-color, color !important;
-    transition-duration: 100ms !important;
-  }
-
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation-duration: 100ms !important;
+    transition-duration: 80ms !important;
   }
 }
 

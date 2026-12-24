@@ -574,7 +574,6 @@ import { useCartStore } from '@/stores/cart'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency, formatElapsedClock, formatOrderTarget, formatTableLabel, getManilaGreeting } from '@/utils/format'
 import { useTicker } from '@/composables/useTicker'
-import { executeViewTransition } from '@/utils/transition'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
@@ -698,9 +697,7 @@ const handleDeleteTable = async () => {
 
 const startTakeout = () => {
   cartStore.setTakeout('')
-  executeViewTransition(() => {
-    router.push('/pos')
-  })
+  void router.push('/pos')
 }
 
 const selectedTableOrders = computed(() =>
@@ -845,13 +842,9 @@ const handleTableTap = (entry: TableEntry) => {
   if (!entry.isOccupied) {
     cartStore.clearCart()
     cartStore.setTable(entry.table.id, null, null)
-    executeViewTransition(() => {
-      router.push('/pos')
-    })
+    void router.push('/pos')
   } else if (entry.order?.payment_status === 'unpaid' && authStore.canCollectPayment) {
-    executeViewTransition(() => {
-      router.push(`/payment/${entry.order!.id}`)
-    })
+    void router.push(`/payment/${entry.order!.id}`)
   } else {
     confirmForceClear.value = false
     selectedOccupied.value = entry
@@ -863,18 +856,14 @@ const addFoodToOccupied = () => {
   const { table, order } = selectedOccupied.value
   cartStore.loadForAddon(table.id, order.id, order.order_ref)
   closeOccupiedModal()
-  executeViewTransition(() => {
-    router.push('/pos')
-  })
+  void router.push('/pos')
 }
 
 const payOccupiedBill = () => {
   if (!selectedOccupied.value?.order) return
   const id = selectedOccupied.value.order.id
   closeOccupiedModal()
-  executeViewTransition(() => {
-    router.push(`/payment/${id}`)
-  })
+  void router.push(`/payment/${id}`)
 }
 
 const clearOccupiedTable = async (force: boolean = false) => {
@@ -891,8 +880,6 @@ const clearOccupiedTable = async (force: boolean = false) => {
 
 const viewOccupiedOrder = () => {
   closeOccupiedModal()
-  executeViewTransition(() => {
-    router.push('/orders')
-  })
+  void router.push('/orders')
 }
 </script>

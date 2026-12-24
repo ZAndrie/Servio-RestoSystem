@@ -10,6 +10,9 @@ interface TablesState {
   error: string | null
 }
 
+let tablesMutationEpoch = 0
+let activeTableMutations = 0
+
 export const useTablesStore = defineStore('tables', {
   state: (): TablesState => ({
     tables: [],
@@ -28,9 +31,15 @@ export const useTablesStore = defineStore('tables', {
       if (!silent) {
         this.isLoading = true
         this.error = null
+      } else if (activeTableMutations > 0) {
+        return
       }
+      const pollEpoch = tablesMutationEpoch
       try {
         const incoming = await tableService.getTables()
+        if (silent && (activeTableMutations > 0 || pollEpoch !== tablesMutationEpoch)) {
+          return
+        }
         if (this.tables.length === 0) {
           this.tables = incoming
         } else {
@@ -65,6 +74,7 @@ export const useTablesStore = defineStore('tables', {
     },
 
     markTableOccupiedLocally(tableId: number, orderId: number, orderRef: string) {
+      tablesMutationEpoch += 1
       const table = this.tables.find((t) => t.id === tableId)
       if (table) {
         table.status = 'occupied'
@@ -77,6 +87,8 @@ export const useTablesStore = defineStore('tables', {
     },
 
     occupyTable(tableId: number, orderId: number, orderRef: string) {
+      tablesMutationEpoch += 1
+      activeTableMutations += 1
       const table = this.tables.find((t) => t.id === tableId)
       const prevStatus = table?.status
       if (table) {
@@ -84,17 +96,23 @@ export const useTablesStore = defineStore('tables', {
         table.active_order_id = orderId
         table.active_order_ref = orderRef
       }
-      tableService.occupyTable(tableId, orderId, orderRef).catch((err: unknown) => {
-        if (table && prevStatus) table.status = prevStatus
-        const toastStore = useToastStore()
-        toastStore.error(
-          'Table update',
-          extractApiErrorMessage(err, 'Could not save this table update right now.'),
-        )
-      })
+      tableService
+        .occupyTable(tableId, orderId, orderRef)
+        .catch((err: unknown) => {
+          if (table && prevStatus) table.status = prevStatus
+          const toastStore = useToastStore()
+          toastStore.error(
+            'Table update',
+            extractApiErrorMessage(err, 'Could not save this table update right now.'),
+          )
+        })
+        .finally(() => {
+          activeTableMutations = Math.max(0, activeTableMutations - 1)
+        })
     },
 
     markTableAvailableLocally(tableId: number) {
+      tablesMutationEpoch += 1
       const table = this.tables.find((t) => t.id === tableId)
       if (table) {
         table.status = 'available'
@@ -104,35 +122,57 @@ export const useTablesStore = defineStore('tables', {
     },
 
     async releaseTable(tableId: number, force: boolean = false) {
+      tablesMutationEpoch += 1
+      activeTableMutations += 1
       this.markTableAvailableLocally(tableId)
       try {
         await tableService.releaseTable(tableId, force)
       } catch {
         // Error surfaced by caller or next poll
+      } finally {
+        activeTableMutations = Math.max(0, activeTableMutations - 1)
       }
     },
 
     async createTable(payload: { table_number: string; capacity: number }): Promise<DiningTable> {
-      const created = await tableService.createTable(payload)
-      this.tables.push(created)
-      return created
+      tablesMutationEpoch += 1
+      activeTableMutations += 1
+      try {
+        const created = await tableService.createTable(payload)
+        this.tables.push(created)
+        return created
+      } finally {
+        activeTableMutations = Math.max(0, activeTableMutations - 1)
+      }
     },
 
     async updateTable(
       tableId: number,
       payload: { table_number: string; capacity: number },
     ): Promise<DiningTable> {
-      const updated = await tableService.updateTable(tableId, payload)
-      const idx = this.tables.findIndex((t) => t.id === updated.id)
-      if (idx !== -1) {
-        this.tables[idx] = updated
+      tablesMutationEpoch += 1
+      activeTableMutations += 1
+      try {
+        const updated = await tableService.updateTable(tableId, payload)
+        const idx = this.tables.findIndex((t) => t.id === updated.id)
+        if (idx !== -1) {
+          this.tables[idx] = updated
+        }
+        return updated
+      } finally {
+        activeTableMutations = Math.max(0, activeTableMutations - 1)
       }
-      return updated
     },
 
     async deleteTable(tableId: number): Promise<void> {
-      await tableService.deleteTable(tableId)
-      this.tables = this.tables.filter((t) => t.id !== tableId)
+      tablesMutationEpoch += 1
+      activeTableMutations += 1
+      try {
+        await tableService.deleteTable(tableId)
+        this.tables = this.tables.filter((t) => t.id !== tableId)
+      } finally {
+        activeTableMutations = Math.max(0, activeTableMutations - 1)
+      }
     },
   },
 })

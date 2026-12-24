@@ -12,7 +12,7 @@
       :type="type"
       :form="form"
       :class="[
-        'inline-flex items-center justify-center gap-2 font-semibold select-none transition-ui',
+        'inline-flex items-center justify-center gap-2 font-semibold select-none transition-colors duration-100',
         shapeClass,
         sizeClass,
         variantClass,

@@ -9,7 +9,6 @@
           : 'aspect-[4/3] w-full',
       tileTintClass,
     ]"
-    :style="viewTransitionName ? { viewTransitionName } : undefined"
   >
     <!-- Actual dish photograph when provided and healthy -->
     <img
@@ -63,7 +62,6 @@ const props = withDefaults(
     compact?: boolean
     fill?: boolean
     desaturated?: boolean
-    viewTransitionName?: string
   }>(),
   {
     image: undefined,
@@ -71,7 +69,6 @@ const props = withDefaults(
     compact: false,
     fill: false,
     desaturated: false,
-    viewTransitionName: undefined,
   },
 )
 

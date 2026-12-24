@@ -104,7 +104,6 @@
             :allow-clear="false"
             placeholder="Choose table..."
             aria-label="Select dining table"
-            view-transition-name="table-selector-pill"
             input-class="tabular-nums font-semibold"
             @select="onSelectTable"
           />
@@ -336,7 +335,6 @@ import { useOrdersStore } from '@/stores/orders'
 import { useToastStore } from '@/stores/toast'
 import type { MenuItem, Order } from '@/types'
 import { formatCurrency, formatTableLabel, getManilaGreeting } from '@/utils/format'
-import { executeViewTransition } from '@/utils/transition'
 import BaseCombobox from '@/components/base/BaseCombobox.vue'
 import type { ComboboxOption } from '@/components/base/BaseCombobox.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -426,9 +424,7 @@ const getCartQty = (menuItemId: number) =>
     .reduce((sum, i) => sum + i.quantity, 0)
 
 const backToTables = () => {
-  executeViewTransition(() => {
-    router.push(authStore.canManageTables ? '/tables' : '/orders')
-  })
+  void router.push(authStore.canManageTables ? '/tables' : '/orders')
 }
 
 const switchToDineIn = () => {
@@ -478,19 +474,15 @@ const onSelectTable = (opt: ComboboxOption) => {
   // If the chosen table already has an unpaid bill, take cashiers/admins to payment or hostess to orders
   if (existing && existing.payment_status === 'unpaid') {
     cartStore.setTable(tableId, existing.id, existing.order_ref)
-    executeViewTransition(() => {
-      router.push(authStore.canCollectPayment ? `/payment/${existing.id}` : '/orders')
-    })
+    void router.push(authStore.canCollectPayment ? `/payment/${existing.id}` : '/orders')
     return
   }
 
-  executeViewTransition(() => {
-    if (existing) {
-      cartStore.loadForAddon(tableId, existing.id, existing.order_ref)
-    } else {
-      cartStore.setTable(tableId, null, null)
-    }
-  })
+  if (existing) {
+    cartStore.loadForAddon(tableId, existing.id, existing.order_ref)
+  } else {
+    cartStore.setTable(tableId, null, null)
+  }
 }
 
 const onSelectSearchDish = (opt: ComboboxOption) => {
@@ -514,9 +506,7 @@ const handleCancelEdit = () => {
   const editId = cartStore.editingOrderId
   cartStore.clearCart()
   isMobileSheetOpen.value = false
-  executeViewTransition(() => {
-    router.push(authStore.canCollectPayment ? (editId ? `/payment/${editId}` : '/payment') : '/orders')
-  })
+  void router.push(authStore.canCollectPayment ? (editId ? `/payment/${editId}` : '/payment') : '/orders')
 }
 
 // Pay-First, Dine-After: handles (1) editing an unpaid order, (2) Extra Food pay-first add-on, (3) new Dine-in or Takeout order
@@ -599,9 +589,7 @@ const handlePlaceOrder = async () => {
       referenceSlipOrder.value = createdOrderForSlip
       return
     }
-    executeViewTransition(() => {
-      router.push(authStore.canCollectPayment ? `/payment/${targetOrderId}` : '/orders')
-    })
+    void router.push(authStore.canCollectPayment ? `/payment/${targetOrderId}` : '/orders')
   } catch {
     // Error toast already shown by store
   }
@@ -609,8 +597,6 @@ const handlePlaceOrder = async () => {
 
 const closeReferenceSlip = () => {
   referenceSlipOrder.value = null
-  executeViewTransition(() => {
-    router.push('/orders')
-  })
+  void router.push('/orders')
 }
 </script>

@@ -2,7 +2,6 @@
   <section
     aria-label="Current table order status"
     class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden transition-ui"
-    style="view-transition-name: status-strip-card"
   >
     <button
       type="button"
@@ -120,7 +119,6 @@ import { useRouter } from 'vue-router'
 import type { Order } from '@/types'
 import { useTicker } from '@/composables/useTicker'
 import { formatCurrency, formatElapsedClock, formatTableLabel, getElapsedMinutes } from '@/utils/format'
-import { executeViewTransition } from '@/utils/transition'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
@@ -203,21 +201,15 @@ const timelineSteps = computed(() => {
 })
 
 const toggleExpand = () => {
-  executeViewTransition(() => {
-    isExpanded.value = !isExpanded.value
-  })
+  isExpanded.value = !isExpanded.value
 }
 
 const goToOrders = () => {
-  executeViewTransition(() => {
-    router.push('/orders')
-  })
+  void router.push('/orders')
 }
 
 const goToPayment = () => {
   if (!props.activeOrder) return
-  executeViewTransition(() => {
-    router.push(`/payment/${props.activeOrder!.id}`)
-  })
+  void router.push(`/payment/${props.activeOrder.id}`)
 }
 </script>

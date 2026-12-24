@@ -28,6 +28,8 @@ interface OrdersState {
 const isOrderPaid = (o: Order) => o.payment_status === 'paid' || o.status === 'paid'
 
 let visibilityHandler: (() => void) | null = null
+let ordersMutationEpoch = 0
+let activeOrdersMutations = 0
 
 export const useOrdersStore = defineStore('orders', {
   state: (): OrdersState => ({
@@ -107,9 +109,12 @@ export const useOrdersStore = defineStore('orders', {
       if (!silent) {
         this.isLoading = true
         this.error = null
+      } else if (activeOrdersMutations > 0) {
+        return
       }
 
       const resolvedScope = scope ?? this.pollingScope
+      const pollEpoch = ordersMutationEpoch
 
       try {
         const authStore = useAuthStore()
@@ -129,6 +134,11 @@ export const useOrdersStore = defineStore('orders', {
             activeOnly: !authStore.isKitchen && resolvedScope === 'active',
             date: !authStore.isKitchen && resolvedScope === 'today' ? getManilaDateISO() : undefined,
           })
+        }
+
+        // Discard stale background polls if a user mutation started or is still running
+        if (silent && (activeOrdersMutations > 0 || pollEpoch !== ordersMutationEpoch)) {
+          return
         }
 
         if (this.orders.length === 0) {
@@ -259,6 +269,8 @@ export const useOrdersStore = defineStore('orders', {
     async createOrderForPayment(payload: CreateOrderPayload): Promise<Order> {
       const toastStore = useToastStore()
       const tablesStore = useTablesStore()
+      ordersMutationEpoch += 1
+      activeOrdersMutations += 1
       this.isSubmitting = true
 
       try {
@@ -273,11 +285,13 @@ export const useOrdersStore = defineStore('orders', {
         toastStore.error('Order could not be created', msg)
         throw err
       } finally {
+        activeOrdersMutations = Math.max(0, activeOrdersMutations - 1)
         this.isSubmitting = false
       }
     },
 
     async lookupOrderByReference(orderRef: string): Promise<Order> {
+      ordersMutationEpoch += 1
       const order = await orderService.getOrderByReference(orderRef)
       const existingIndex = this.orders.findIndex((o) => o.id === order.id)
       if (existingIndex !== -1) {
@@ -302,6 +316,8 @@ export const useOrdersStore = defineStore('orders', {
     ): Promise<Order> {
       const toastStore = useToastStore()
       const tablesStore = useTablesStore()
+      ordersMutationEpoch += 1
+      activeOrdersMutations += 1
       this.isSubmitting = true
 
       try {
@@ -325,6 +341,7 @@ export const useOrdersStore = defineStore('orders', {
         toastStore.error('Update failed', msg)
         throw err
       } finally {
+        activeOrdersMutations = Math.max(0, activeOrdersMutations - 1)
         this.isSubmitting = false
       }
     },
@@ -338,6 +355,8 @@ export const useOrdersStore = defineStore('orders', {
       const order = this.orders.find((o) => o.id === orderId)
       if (!order) return false
 
+      ordersMutationEpoch += 1
+      activeOrdersMutations += 1
       const previousStatus = order.status
       order.status = nextStatus
       const toastStore = useToastStore()
@@ -358,12 +377,16 @@ export const useOrdersStore = defineStore('orders', {
         const msg = extractApiErrorMessage(err, 'Restored previous status.')
         toastStore.error('Status change could not be saved', msg)
         return false
+      } finally {
+        activeOrdersMutations = Math.max(0, activeOrdersMutations - 1)
       }
     },
 
     async cancelOrder(orderId: number, reason: string, cancelledByUserId: number): Promise<boolean> {
       const toastStore = useToastStore()
       const tablesStore = useTablesStore()
+      ordersMutationEpoch += 1
+      activeOrdersMutations += 1
       this.isSubmitting = true
 
       try {
@@ -394,6 +417,7 @@ export const useOrdersStore = defineStore('orders', {
         toastStore.error('Could not cancel order', msg)
         return false
       } finally {
+        activeOrdersMutations = Math.max(0, activeOrdersMutations - 1)
         this.isSubmitting = false
       }
     },
@@ -401,6 +425,8 @@ export const useOrdersStore = defineStore('orders', {
     async settlePayment(orderId: number, legs: PaymentLegInput[]): Promise<Order | null> {
       const toastStore = useToastStore()
       const tablesStore = useTablesStore()
+      ordersMutationEpoch += 1
+      activeOrdersMutations += 1
       this.isSubmitting = true
 
       try {
@@ -424,6 +450,7 @@ export const useOrdersStore = defineStore('orders', {
         toastStore.error('Payment not completed', msg)
         return null
       } finally {
+        activeOrdersMutations = Math.max(0, activeOrdersMutations - 1)
         this.isSubmitting = false
       }
     },
@@ -438,6 +465,8 @@ export const useOrdersStore = defineStore('orders', {
       },
     ): Promise<boolean> {
       const toastStore = useToastStore()
+      ordersMutationEpoch += 1
+      activeOrdersMutations += 1
       this.isSubmitting = true
 
       try {
@@ -453,6 +482,7 @@ export const useOrdersStore = defineStore('orders', {
         toastStore.error('Refund failed', msg)
         return false
       } finally {
+        activeOrdersMutations = Math.max(0, activeOrdersMutations - 1)
         this.isSubmitting = false
       }
     },
@@ -460,6 +490,8 @@ export const useOrdersStore = defineStore('orders', {
     async clearTableAfterDining(tableId: number, force: boolean = false): Promise<boolean> {
       const toastStore = useToastStore()
       const tablesStore = useTablesStore()
+      ordersMutationEpoch += 1
+      activeOrdersMutations += 1
       this.isSubmitting = true
 
       try {
@@ -478,6 +510,7 @@ export const useOrdersStore = defineStore('orders', {
         toastStore.error('Could not clear table', msg)
         return false
       } finally {
+        activeOrdersMutations = Math.max(0, activeOrdersMutations - 1)
         this.isSubmitting = false
       }
     },

@@ -288,9 +288,33 @@ const upsertMeta = (name: string, content: string) => {
   tag.content = content
 }
 
+let prefetchedForRole: string | null = null
+
+export function prefetchWorkspaceRoutes(role: string | null | undefined): void {
+  if (!role || prefetchedForRole === role || typeof window === 'undefined') return
+  prefetchedForRole = role
+
+  const schedulePrefetch = () => {
+    for (const route of routes) {
+      if (!('component' in route) || typeof route.component !== 'function') continue
+      const roles = route.meta?.roles as string[] | undefined
+      if (!roles || !roles.includes(role)) continue
+      void (route.component as () => Promise<unknown>)().catch(() => {})
+    }
+  }
+
+  if (typeof window.requestIdleCallback === 'function') {
+    window.requestIdleCallback(schedulePrefetch, { timeout: 1000 })
+  } else {
+    window.setTimeout(schedulePrefetch, 150)
+  }
+}
+
 router.afterEach((to) => {
   if (to.meta.requiresAuth) {
+    const authStore = useAuthStore()
     void useSettingsStore().refreshIfStale()
+    prefetchWorkspaceRoutes(authStore.role)
   }
   if (typeof document === 'undefined') return
   document.title = typeof to.meta.title === 'string' ? to.meta.title : DEFAULT_TITLE
