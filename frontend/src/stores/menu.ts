@@ -113,10 +113,16 @@ export const useMenuStore = defineStore('menu', {
       itemId: number,
       dailyStock: number | null,
       lowStockThreshold?: number,
+      defaultDailyStock?: number | null,
     ): Promise<boolean> {
       const toastStore = useToastStore()
       try {
-        const updated = await menuService.updateStock(itemId, dailyStock, lowStockThreshold)
+        const updated = await menuService.updateStock(
+          itemId,
+          dailyStock,
+          lowStockThreshold,
+          defaultDailyStock,
+        )
         const idx = this.items.findIndex((i) => i.id === updated.id)
         if (idx !== -1) {
           this.items[idx] = updated
@@ -130,6 +136,24 @@ export const useMenuStore = defineStore('menu', {
         return true
       } catch (err: unknown) {
         toastStore.error('Stock update failed', extractApiErrorMessage(err, 'Unable to update stock.'))
+        return false
+      }
+    },
+
+    async resetDailyStock(): Promise<boolean> {
+      const toastStore = useToastStore()
+      try {
+        const res = await menuService.resetDailyStock()
+        if (res.items.length > 0) {
+          this.items = res.items
+        }
+        toastStore.success('Opening stock reset', res.message)
+        return true
+      } catch (err: unknown) {
+        toastStore.error(
+          'Reset failed',
+          extractApiErrorMessage(err, 'Could not reset daily portion stock.'),
+        )
         return false
       }
     },

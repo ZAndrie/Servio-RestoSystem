@@ -18,6 +18,7 @@ class UpdateMenuItemStockRequest extends FormRequest
     {
         return [
             'daily_stock' => ['present', 'nullable', 'integer', 'min:0', 'max:9999'],
+            'default_daily_stock' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:9999'],
             'low_stock_threshold' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'is_available' => ['sometimes', 'boolean'],
         ];

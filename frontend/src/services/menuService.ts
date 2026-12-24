@@ -28,6 +28,12 @@ const normalizeMenuItem = (raw: Record<string, unknown>): MenuItem => {
       raw.daily_stock !== null && raw.daily_stock !== undefined && raw.daily_stock !== ''
         ? Number(raw.daily_stock)
         : null,
+    default_daily_stock:
+      raw.default_daily_stock !== null &&
+      raw.default_daily_stock !== undefined &&
+      raw.default_daily_stock !== ''
+        ? Number(raw.default_daily_stock)
+        : null,
     low_stock_threshold:
       raw.low_stock_threshold != null ? Number(raw.low_stock_threshold) : 5,
     image: raw.image ? String(raw.image) : undefined,
@@ -111,6 +117,7 @@ export const menuService = {
         is_available: item.is_available ?? true,
         is_popular: item.is_popular ?? false,
         daily_stock: item.daily_stock ?? null,
+        default_daily_stock: item.default_daily_stock ?? null,
         low_stock_threshold: item.low_stock_threshold ?? 5,
         image: resolvedImage || undefined,
         artwork: item.artwork || defaultArtwork,
@@ -129,6 +136,12 @@ export const menuService = {
       if (item.is_popular !== undefined) formData.append('is_popular', item.is_popular ? '1' : '0')
       if (item.daily_stock !== undefined) {
         formData.append('daily_stock', item.daily_stock === null ? '' : String(item.daily_stock))
+      }
+      if (item.default_daily_stock !== undefined) {
+        formData.append(
+          'default_daily_stock',
+          item.default_daily_stock === null ? '' : String(item.default_daily_stock),
+        )
       }
       if (item.low_stock_threshold !== undefined) {
         formData.append('low_stock_threshold', String(item.low_stock_threshold))
@@ -164,12 +177,14 @@ export const menuService = {
     itemId: number,
     dailyStock: number | null,
     lowStockThreshold?: number,
+    defaultDailyStock?: number | null,
   ): Promise<MenuItem> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 80))
       const found = memoryItems.find((i) => i.id === itemId)
       if (!found) throw new Error('Dish not found')
       found.daily_stock = dailyStock
+      if (defaultDailyStock !== undefined) found.default_daily_stock = defaultDailyStock
       if (lowStockThreshold !== undefined) found.low_stock_threshold = lowStockThreshold
       if (dailyStock !== null && dailyStock <= 0) found.is_available = false
       else if (dailyStock === null || dailyStock > 0) found.is_available = true
@@ -180,8 +195,45 @@ export const menuService = {
     if (lowStockThreshold !== undefined) {
       payload.low_stock_threshold = lowStockThreshold
     }
+    if (defaultDailyStock !== undefined) {
+      payload.default_daily_stock = defaultDailyStock
+    }
     const res = await api.patch(`/menu-items/${itemId}/stock`, payload)
     return normalizeMenuItem(res.data)
+  },
+
+  async resetDailyStock(): Promise<{ message: string; updated_count: number; items: MenuItem[] }> {
+    if (USE_MOCK) {
+      await new Promise((r) => setTimeout(r, 90))
+      let updatedCount = 0
+      memoryItems.forEach((item) => {
+        if (item.default_daily_stock != null) {
+          const target = Number(item.default_daily_stock)
+          const avail = target > 0
+          if (item.daily_stock !== target || item.is_available !== avail) {
+            item.daily_stock = target
+            item.is_available = avail
+            updatedCount += 1
+          }
+        }
+      })
+      return {
+        message:
+          updatedCount > 0
+            ? `Opening portion stock reset for ${updatedCount} dish(es).`
+            : 'All tracked dishes are already at their opening portion stock.',
+        updated_count: updatedCount,
+        items: JSON.parse(JSON.stringify(memoryItems)),
+      }
+    }
+
+    const res = await api.post('/menu-items/reset-daily-stock')
+    const rawItems = Array.isArray(res.data?.items) ? res.data.items : []
+    return {
+      message: String(res.data?.message || 'Opening stock reset complete.'),
+      updated_count: Number(res.data?.updated_count ?? 0),
+      items: rawItems.map(normalizeMenuItem),
+    }
   },
 
   async deleteMenuItem(itemId: number): Promise<void> {

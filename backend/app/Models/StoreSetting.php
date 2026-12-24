@@ -15,6 +15,14 @@ class StoreSetting extends Model
         'receipt_footer',
         'vat_enabled',
         'service_charge_rate',
+        'last_stock_reset_date',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    protected $hidden = [
+        'last_stock_reset_date',
     ];
 
     /**
@@ -25,6 +33,7 @@ class StoreSetting extends Model
         return [
             'vat_enabled' => 'boolean',
             'service_charge_rate' => 'float',
+            'last_stock_reset_date' => 'date:Y-m-d',
         ];
     }
 

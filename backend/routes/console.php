@@ -4,11 +4,13 @@ use App\Models\Category;
 use App\Models\MenuItem;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\DailyStockResetService;
 use Database\Seeders\MenuSeeder;
 use Database\Seeders\SystemAdminSeeder;
 use Database\Seeders\TableSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -57,3 +59,14 @@ Artisan::command('servio:seed-if-empty', function () {
 
     return self::SUCCESS;
 })->purpose('Seed starter dining tables and menu catalog once when the database is empty');
+
+Artisan::command('servio:reset-daily-stock', function (DailyStockResetService $resetService) {
+    $count = $resetService->resetAllTracked();
+    $this->info("Daily stock reset complete ({$count} dish(es) updated).");
+
+    return self::SUCCESS;
+})->purpose('Refill all menu items with an opening default_daily_stock amount');
+
+Schedule::command('servio:reset-daily-stock')
+    ->dailyAt('05:00')
+    ->timezone((string) config('app.timezone', 'Asia/Manila'));

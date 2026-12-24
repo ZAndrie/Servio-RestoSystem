@@ -15,6 +15,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\DailyStockResetService;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -233,6 +234,8 @@ class OrderController extends Controller
 
     public function store(StoreOrderRequest $request): JsonResponse
     {
+        app(DailyStockResetService::class)->ensureResetForToday();
+
         $validated = $request->validated();
         $user = $request->user();
 
@@ -664,6 +667,8 @@ class OrderController extends Controller
 
     public function pay(PayOrderRequest $request, Order $order): JsonResponse
     {
+        app(DailyStockResetService::class)->ensureResetForToday();
+
         $validated = $request->validated();
         $actorId = $request->user()?->id;
 

@@ -34,6 +34,7 @@ class UpdateMenuItemRequest extends FormRequest
             'is_available' => ['sometimes', 'boolean'],
             'is_popular' => ['sometimes', 'boolean'],
             'daily_stock' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:9999'],
+            'default_daily_stock' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:9999'],
             'low_stock_threshold' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'artwork' => ['sometimes', 'nullable', Rule::in(MenuItem::ARTWORKS)],
             'image' => $imageRules,

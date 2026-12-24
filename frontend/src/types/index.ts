@@ -30,6 +30,7 @@ export interface MenuItem {
   is_available: boolean
   is_popular?: boolean
   daily_stock?: number | null
+  default_daily_stock?: number | null
   low_stock_threshold?: number
   image?: string
   artwork?: DishArtworkKind

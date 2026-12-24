@@ -56,6 +56,7 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
         Route::get('/menu-items', [MenuItemController::class, 'index']);
         Route::get('/menu-items/{menuItem}', [MenuItemController::class, 'show']);
         Route::middleware('role:admin')->group(function (): void {
+            Route::post('/menu-items/reset-daily-stock', [MenuItemController::class, 'resetDailyStock']);
             Route::post('/menu-items', [MenuItemController::class, 'store']);
             Route::put('/menu-items/{menuItem}', [MenuItemController::class, 'update']);
             Route::delete('/menu-items/{menuItem}', [MenuItemController::class, 'destroy']);

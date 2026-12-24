@@ -8,6 +8,7 @@ use App\Http\Requests\MenuItem\UpdateMenuItemRequest;
 use App\Http\Requests\MenuItem\UpdateMenuItemStockRequest;
 use App\Models\Category;
 use App\Models\MenuItem;
+use App\Services\DailyStockResetService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,8 +18,10 @@ use Symfony\Component\HttpFoundation\Response;
 
 class MenuItemController extends Controller
 {
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, DailyStockResetService $stockResetService): JsonResponse
     {
+        $stockResetService->ensureResetForToday();
+
         $query = MenuItem::query()->with('category');
 
         if ($request->filled('category_id')) {
@@ -45,6 +48,13 @@ class MenuItemController extends Controller
     public function store(StoreMenuItemRequest $request): JsonResponse
     {
         $data = $request->validated();
+        if (
+            ! array_key_exists('daily_stock', $data)
+            && array_key_exists('default_daily_stock', $data)
+            && $data['default_daily_stock'] !== null
+        ) {
+            $data['daily_stock'] = (int) $data['default_daily_stock'];
+        }
         $data['is_available'] = array_key_exists('is_available', $data)
             ? (bool) $data['is_available']
             : true;
@@ -179,6 +189,11 @@ class MenuItemController extends Controller
         if (array_key_exists('low_stock_threshold', $data)) {
             $updates['low_stock_threshold'] = (int) $data['low_stock_threshold'];
         }
+        if (array_key_exists('default_daily_stock', $data)) {
+            $updates['default_daily_stock'] = $data['default_daily_stock'] !== null
+                ? (int) $data['default_daily_stock']
+                : null;
+        }
 
         if ($stock !== null && $stock <= 0) {
             $updates['is_available'] = false;
@@ -191,6 +206,24 @@ class MenuItemController extends Controller
         $menuItem->update($updates);
 
         return response()->json($menuItem->fresh('category'));
+    }
+
+    public function resetDailyStock(DailyStockResetService $stockResetService): JsonResponse
+    {
+        $updatedCount = $stockResetService->resetAllTracked();
+        $items = MenuItem::query()
+            ->with('category')
+            ->orderBy('category_id')
+            ->orderBy('id')
+            ->get();
+
+        return response()->json([
+            'message' => $updatedCount > 0
+                ? "Opening portion stock reset for {$updatedCount} dish(es)."
+                : 'All tracked dishes are already at their opening portion stock.',
+            'updated_count' => $updatedCount,
+            'items' => $items,
+        ]);
     }
 
     private function defaultArtworkForCategory(int $categoryId): string

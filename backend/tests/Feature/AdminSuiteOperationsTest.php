@@ -764,4 +764,77 @@ class AdminSuiteOperationsTest extends TestCase
         // 5. Literal ! and % search characters work cleanly with ANSI ESCAPE '!'
         $this->getJson('/api/orders?search=!')->assertOk()->assertJsonCount(0);
     }
+
+    public function test_daily_stock_opening_template_resets_automatically_next_day_and_via_manual_endpoint(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-12-24 10:00:00', 'Asia/Manila'));
+
+        $admin = User::factory()->admin()->create();
+        $cashier = User::factory()->cashier()->create();
+        $cat = Category::create(['name' => 'Dishes', 'slug' => 'dishes']);
+
+        Sanctum::actingAs($admin);
+
+        // Creating a dish with default_daily_stock initializes daily_stock when omitted
+        $dishId = $this->postJson('/api/menu-items', [
+            'category_id' => $cat->id,
+            'name' => 'Special Lechon',
+            'price' => 450,
+            'default_daily_stock' => 12,
+        ])->assertCreated()
+            ->assertJsonPath('daily_stock', 12)
+            ->assertJsonPath('default_daily_stock', 12)
+            ->json('id');
+
+        // Initialize today's reset marker on first catalog load without resetting mid-day edits
+        $this->getJson('/api/menu-items')->assertOk();
+
+        // Simulate selling out mid-shift
+        $this->patchJson("/api/menu-items/{$dishId}/stock", [
+            'daily_stock' => 0,
+        ])->assertOk()
+            ->assertJsonPath('daily_stock', 0)
+            ->assertJsonPath('is_available', false);
+
+        // Same day subsequent load must preserve sold-out count (no unwanted mid-day overwrite)
+        $this->getJson('/api/menu-items')->assertOk();
+        $this->assertDatabaseHas('menu_items', [
+            'id' => $dishId,
+            'daily_stock' => 0,
+            'is_available' => false,
+        ]);
+
+        // Non-admins cannot trigger manual reset endpoint
+        Sanctum::actingAs($cashier);
+        $this->postJson('/api/menu-items/reset-daily-stock')->assertForbidden();
+
+        // Admin manual one-tap reset refills immediately
+        Sanctum::actingAs($admin);
+        $this->postJson('/api/menu-items/reset-daily-stock')
+            ->assertOk()
+            ->assertJsonPath('updated_count', 1);
+
+        $this->assertDatabaseHas('menu_items', [
+            'id' => $dishId,
+            'daily_stock' => 12,
+            'is_available' => true,
+        ]);
+
+        // Simulate ordering down to 3 left today, then rolling over to tomorrow morning
+        $this->patchJson("/api/menu-items/{$dishId}/stock", [
+            'daily_stock' => 3,
+        ])->assertOk();
+
+        Carbon::setTestNow(Carbon::parse('2026-12-25 07:30:00', 'Asia/Manila'));
+
+        $this->getJson('/api/menu-items')->assertOk();
+
+        $this->assertDatabaseHas('menu_items', [
+            'id' => $dishId,
+            'daily_stock' => 12,
+            'is_available' => true,
+        ]);
+
+        Carbon::setTestNow();
+    }
 }

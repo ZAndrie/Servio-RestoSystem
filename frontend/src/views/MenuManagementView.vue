@@ -14,6 +14,16 @@
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
           <template v-if="activeTab === 'menu'">
+            <BaseButton
+              v-if="trackedOpeningCount > 0"
+              variant="outline"
+              size="sm"
+              icon="refresh"
+              :loading="isResettingStock"
+              @click="handleResetDailyStock"
+            >
+              Reset Opening Stock
+            </BaseButton>
             <BaseButton variant="outline" size="sm" @click="openCategoriesModal">
               Categories ({{ menuStore.categories.length }})
             </BaseButton>
@@ -530,9 +540,9 @@
             />
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="space-y-1">
-              <label for="dish-daily-stock" class="block text-sm font-semibold text-[var(--color-ink)]">Daily portion limit</label>
+              <label for="dish-daily-stock" class="block text-sm font-semibold text-[var(--color-ink)]">Remaining today</label>
               <input
                 id="dish-daily-stock"
                 v-model="form.daily_stock"
@@ -541,6 +551,20 @@
                 max="9999"
                 step="1"
                 placeholder="Unlimited"
+                class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              />
+            </div>
+
+            <div class="space-y-1">
+              <label for="dish-default-stock" class="block text-sm font-semibold text-[var(--color-ink)]">Auto-refill daily to</label>
+              <input
+                id="dish-default-stock"
+                v-model="form.default_daily_stock"
+                type="number"
+                min="0"
+                max="9999"
+                step="1"
+                placeholder="Manual only"
                 class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
               />
             </div>
@@ -690,6 +714,15 @@
             />
           </div>
         </div>
+
+        <label class="flex items-center gap-2 text-xs sm:text-sm text-[var(--color-ink)] cursor-pointer select-none">
+          <input
+            v-model="stockModalSaveAsOpening"
+            type="checkbox"
+            class="w-4 h-4 rounded accent-[var(--color-accent)] cursor-pointer"
+          />
+          <span>Auto-refill to this amount every morning</span>
+        </label>
       </form>
       <template #footer>
         <BaseButton variant="outline" size="md" @click="isStockModalOpen = false">Cancel</BaseButton>
@@ -835,9 +868,11 @@ const promoForm = reactive({
 
 const isStockModalOpen = ref(false)
 const isSavingStock = ref(false)
+const isResettingStock = ref(false)
 const stockTarget = ref<MenuItem | null>(null)
 const stockModalValue = ref('')
 const stockModalThreshold = ref(5)
+const stockModalSaveAsOpening = ref(false)
 
 const isCategoriesOpen = ref(false)
 const newCategoryName = ref('')
@@ -863,6 +898,7 @@ const form = reactive({
   description: '',
   is_popular: false,
   daily_stock: '' as string | number,
+  default_daily_stock: '' as string | number,
   low_stock_threshold: 5,
   image: undefined as string | undefined,
 })
@@ -929,6 +965,9 @@ const searchOptions = computed<ComboboxOption[]>(() =>
 
 const availableCount = computed(() => menuStore.items.filter((i) => i.is_available).length)
 const lowStockCount = computed(() => menuStore.lowStockItems.length)
+const trackedOpeningCount = computed(
+  () => menuStore.items.filter((i) => i.default_daily_stock != null).length,
+)
 const soldOutCount = computed(() => menuStore.items.filter((i) => !i.is_available).length)
 const popularCount = computed(() => menuStore.items.filter((i) => i.is_popular).length)
 
@@ -983,6 +1022,7 @@ const openStockModal = (item: MenuItem) => {
   stockTarget.value = item
   stockModalValue.value = item.daily_stock != null ? String(item.daily_stock) : ''
   stockModalThreshold.value = item.low_stock_threshold ?? 5
+  stockModalSaveAsOpening.value = item.default_daily_stock != null
   isStockModalOpen.value = true
 }
 
@@ -992,14 +1032,26 @@ const saveStockModal = async () => {
   try {
     const trimmed = String(stockModalValue.value ?? '').trim()
     const parsed = trimmed === '' ? null : Math.max(0, Math.floor(Number(trimmed)))
+    const nextDefault = stockModalSaveAsOpening.value ? parsed : null
     const ok = await menuStore.updateStock(
       stockTarget.value.id,
       parsed,
       Math.max(1, Math.floor(Number(stockModalThreshold.value) || 5)),
+      nextDefault,
     )
     if (ok) isStockModalOpen.value = false
   } finally {
     isSavingStock.value = false
+  }
+}
+
+const handleResetDailyStock = async () => {
+  if (isResettingStock.value) return
+  isResettingStock.value = true
+  try {
+    await menuStore.resetDailyStock()
+  } finally {
+    isResettingStock.value = false
   }
 }
 
@@ -1132,6 +1184,7 @@ const openEditor = (item?: MenuItem) => {
     form.description = item.description ?? ''
     form.is_popular = Boolean(item.is_popular)
     form.daily_stock = item.daily_stock != null ? item.daily_stock : ''
+    form.default_daily_stock = item.default_daily_stock != null ? item.default_daily_stock : ''
     form.low_stock_threshold = item.low_stock_threshold ?? 5
     form.image = item.image
     imagePreviewUrl.value = item.image ?? null
@@ -1143,6 +1196,7 @@ const openEditor = (item?: MenuItem) => {
     form.description = ''
     form.is_popular = false
     form.daily_stock = ''
+    form.default_daily_stock = ''
     form.low_stock_threshold = 5
     form.image = undefined
     imagePreviewUrl.value = null
@@ -1234,6 +1288,9 @@ const saveDish = async () => {
   try {
     const rawStock = String(form.daily_stock ?? '').trim()
     const parsedStock = rawStock === '' ? null : Math.max(0, Math.floor(Number(rawStock)))
+    const rawDefaultStock = String(form.default_daily_stock ?? '').trim()
+    const parsedDefaultStock =
+      rawDefaultStock === '' ? null : Math.max(0, Math.floor(Number(rawDefaultStock)))
     const ok = await menuStore.saveItem(
       {
         id: form.id,
@@ -1243,6 +1300,7 @@ const saveDish = async () => {
         description: form.description,
         is_popular: form.is_popular,
         daily_stock: parsedStock,
+        default_daily_stock: parsedDefaultStock,
         low_stock_threshold: Math.max(1, Math.floor(Number(form.low_stock_threshold) || 5)),
         image: form.image,
       },
