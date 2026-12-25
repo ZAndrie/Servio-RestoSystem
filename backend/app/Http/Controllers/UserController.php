@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\User\ResetPasswordRequest;
 use App\Http\Requests\User\StoreUserRequest;
 use App\Http\Requests\User\UpdateUserRequest;
+use App\Models\Branch;
 use App\Models\User;
+use App\Support\BranchContext;
 use App\Support\SecurityLogger;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -14,9 +16,13 @@ use Symfony\Component\HttpFoundation\Response;
 
 class UserController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: true);
+
         $users = User::query()
+            ->with('branch:id,name,code,is_default,is_active')
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->orderByRaw("CASE
                 WHEN role = 'admin' AND is_owner = true THEN 1
                 WHEN role = 'admin' THEN 2
@@ -49,6 +55,19 @@ class UserController extends Controller
             ], Response::HTTP_FORBIDDEN);
         }
 
+        if ($actor->branch_id !== null) {
+            if (array_key_exists('branch_id', $data) && $data['branch_id'] !== null && (int) $data['branch_id'] !== (int) $actor->branch_id) {
+                return response()->json([
+                    'message' => 'Forbidden. You can only assign staff to your own branch.',
+                ], Response::HTTP_FORBIDDEN);
+            }
+            $data['branch_id'] = (int) $actor->branch_id;
+        } elseif (! array_key_exists('branch_id', $data)) {
+            $data['branch_id'] = $data['role'] === User::ROLE_ADMIN
+                ? null
+                : BranchContext::resolveWriteBranch($request, $actor, requireActive: false)->id;
+        }
+
         $data['is_owner'] = false;
         $data['is_active'] = true;
         $data['must_change_password'] = true;
@@ -60,20 +79,24 @@ class UserController extends Controller
             'actor_id' => $actor->id,
             'target_user_id' => $user->id,
             'target_role' => $user->role,
+            'branch_id' => $user->branch_id,
         ]);
 
-        return response()->json($user->fresh(), Response::HTTP_CREATED);
+        return response()->json($user->fresh('branch:id,name,code,is_default,is_active'), Response::HTTP_CREATED);
     }
 
-    public function show(User $user): JsonResponse
+    public function show(Request $request, User $user): JsonResponse
     {
-        return response()->json($user);
+        BranchContext::assertCanAccessBranch($request->user(), $user->branch_id);
+
+        return response()->json($user->load('branch:id,name,code,is_default,is_active'));
     }
 
     public function update(UpdateUserRequest $request, User $user): JsonResponse
     {
         /** @var User|null $actor */
         $actor = $request->user();
+        BranchContext::assertCanAccessBranch($actor, $user->branch_id);
         $data = $request->validated();
 
         if (array_key_exists('password', $data) && ($data['password'] === null || $data['password'] === '')) {
@@ -104,6 +127,21 @@ class UserController extends Controller
             ], Response::HTTP_FORBIDDEN);
         }
 
+        if ($actor?->branch_id !== null && array_key_exists('branch_id', $data) && (int) $data['branch_id'] !== (int) $actor->branch_id) {
+            return response()->json([
+                'message' => 'Forbidden. You cannot reassign staff to another branch.',
+            ], Response::HTTP_FORBIDDEN);
+        }
+
+        if ($user->isOwner()) {
+            $data['branch_id'] = null;
+        } else {
+            $effectiveRole = (string) ($data['role'] ?? $user->role);
+            if ($effectiveRole !== User::ROLE_ADMIN && array_key_exists('branch_id', $data) && $data['branch_id'] === null) {
+                $data['branch_id'] = Branch::defaultBranch()->id;
+            }
+        }
+
         $passwordChanged = array_key_exists('password', $data);
         if ($passwordChanged && ! $isSelf) {
             $data['must_change_password'] = true;
@@ -115,13 +153,14 @@ class UserController extends Controller
             $user->tokens()->delete();
         }
 
-        return response()->json($user->fresh());
+        return response()->json($user->fresh('branch:id,name,code,is_default,is_active'));
     }
 
     public function toggleActive(Request $request, User $user): JsonResponse
     {
         /** @var User|null $actor */
         $actor = $request->user();
+        BranchContext::assertCanAccessBranch($actor, $user->branch_id);
 
         if ($actor?->id === $user->id && $user->is_active) {
             return response()->json([
@@ -154,13 +193,14 @@ class UserController extends Controller
             'is_active' => $nextActive,
         ]);
 
-        return response()->json($user->fresh());
+        return response()->json($user->fresh('branch:id,name,code,is_default,is_active'));
     }
 
     public function resetPassword(ResetPasswordRequest $request, User $user): JsonResponse
     {
         /** @var User|null $actor */
         $actor = $request->user();
+        BranchContext::assertCanAccessBranch($actor, $user->branch_id);
 
         if ($actor?->id !== $user->id && $user->isOwner()) {
             return response()->json([
@@ -189,7 +229,7 @@ class UserController extends Controller
 
         return response()->json([
             'message' => 'Temporary password set. The staff member must change it on next sign-in.',
-            'user' => $user->fresh(),
+            'user' => $user->fresh('branch:id,name,code,is_default,is_active'),
         ]);
     }
 
@@ -197,6 +237,7 @@ class UserController extends Controller
     {
         /** @var User|null $actor */
         $actor = $request->user();
+        BranchContext::assertCanAccessBranch($actor, $user->branch_id);
 
         if ($actor?->id === $user->id) {
             return response()->json([

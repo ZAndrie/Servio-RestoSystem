@@ -173,6 +173,8 @@ class ReportsAndMigrationsTest extends TestCase
     public function test_migrations_can_be_rolled_back_and_re_migrated_cleanly(): void
     {
         $tables = [
+            'branches',
+            'branch_menu_items',
             'users',
             'password_reset_tokens',
             'categories',

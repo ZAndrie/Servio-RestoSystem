@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Auth\SetupAdminRequest;
+use App\Models\Branch;
 use App\Models\User;
 use App\Support\SecurityLogger;
 use Illuminate\Http\JsonResponse;
@@ -61,11 +62,13 @@ class SetupController extends Controller
                     'email' => $user->email,
                 ]);
 
+                Branch::defaultBranch();
+
                 return response()->json([
                     'token' => $token,
                     'token_type' => 'Bearer',
                     'expires_at' => $expiresAt->toIso8601String(),
-                    'user' => $user->fresh(),
+                    'user' => $user->fresh('branch:id,name,code,is_default,is_active'),
                 ], Response::HTTP_CREATED);
             });
         });

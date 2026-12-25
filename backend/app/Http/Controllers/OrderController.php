@@ -9,13 +9,16 @@ use App\Http\Requests\Order\StoreOrderRequest;
 use App\Http\Requests\Order\UpdateOrderItemsRequest;
 use App\Http\Requests\Order\UpdateOrderStatusRequest;
 use App\Http\Resources\KitchenOrderResource;
+use App\Models\Branch;
 use App\Models\MenuItem;
 use App\Models\StoreSetting;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\BranchCatalogService;
 use App\Services\DailyStockResetService;
+use App\Support\BranchContext;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +40,10 @@ class OrderController extends Controller
     public function index(Request $request): JsonResponse
     {
         $isKitchen = $request->user()?->role === User::ROLE_KITCHEN;
-        $query = Order::query()->with($isKitchen ? $this->kitchenRelations() : $this->orderRelations());
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: ! $isKitchen);
+        $query = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
+            ->with($isKitchen ? $this->kitchenRelations() : $this->orderRelations());
 
         $statuses = [];
         if ($request->filled('status')) {
@@ -234,10 +240,36 @@ class OrderController extends Controller
 
     public function store(StoreOrderRequest $request): JsonResponse
     {
-        app(DailyStockResetService::class)->ensureResetForToday();
-
         $validated = $request->validated();
         $user = $request->user();
+        $orderType = (string) ($validated['order_type'] ?? Order::TYPE_DINE_IN);
+
+        $branch = null;
+        if ($orderType === Order::TYPE_DINE_IN) {
+            /** @var Table $tableForBranch */
+            $tableForBranch = Table::query()->findOrFail($validated['table_id']);
+            BranchContext::assertCanAccessBranch($user, $tableForBranch->branch_id);
+
+            $rawBranchHeader = $request->input('branch_id') ?? $request->query('branch_id') ?? $request->header('X-Branch-Id');
+            if ($rawBranchHeader !== null && trim((string) $rawBranchHeader) !== '' && strtolower(trim((string) $rawBranchHeader)) !== 'all') {
+                if ((int) $rawBranchHeader !== (int) $tableForBranch->branch_id) {
+                    throw ValidationException::withMessages([
+                        'table_id' => ["Table {$tableForBranch->table_number} belongs to a different branch."],
+                    ]);
+                }
+            }
+
+            $branch = Branch::query()->find($tableForBranch->branch_id) ?? Branch::defaultBranch();
+            if (! $branch->is_active) {
+                throw ValidationException::withMessages([
+                    'branch_id' => ["Branch '{$branch->name}' is currently inactive."],
+                ]);
+            }
+        } else {
+            $branch = BranchContext::resolveWriteBranch($request, $user);
+        }
+
+        app(DailyStockResetService::class)->ensureResetForToday($branch->id);
 
         $rawIdempotencyKey = $request->header('Idempotency-Key');
         $idempotencyKey = is_string($rawIdempotencyKey) ? trim($rawIdempotencyKey) : '';
@@ -247,7 +279,7 @@ class OrderController extends Controller
             ]);
         }
 
-        $createOrder = function () use ($validated, $user): Order {
+        $createOrder = function () use ($validated, $user, $branch): Order {
             $orderType = (string) ($validated['order_type'] ?? Order::TYPE_DINE_IN);
             $allowOccupied = (bool) ($validated['allow_occupied'] ?? false);
             $discountType = (string) ($validated['discount_type'] ?? Order::DISCOUNT_NONE);
@@ -255,7 +287,7 @@ class OrderController extends Controller
                 ? (float) $validated['discount_amount']
                 : null;
 
-            return DB::transaction(function () use ($validated, $orderType, $allowOccupied, $discountType, $promoDiscount, $user): Order {
+            return DB::transaction(function () use ($validated, $orderType, $allowOccupied, $discountType, $promoDiscount, $user, $branch): Order {
                 $table = null;
                 if ($orderType === Order::TYPE_DINE_IN) {
                     /** @var Table $table */
@@ -268,14 +300,15 @@ class OrderController extends Controller
                     }
                 }
 
-                [$linePayloads, $subtotalCents] = $this->prepareValidatedLines($validated['items']);
-                $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $orderType);
+                [$linePayloads, $subtotalCents] = $this->prepareValidatedLines($validated['items'], [], $branch->id);
+                $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $orderType, $branch);
 
                 $customerName = isset($validated['customer_name']) && trim((string) $validated['customer_name']) !== ''
                     ? trim((string) $validated['customer_name'])
                     : null;
 
                 $order = Order::query()->create([
+                    'branch_id' => $branch->id,
                     'order_type' => $orderType,
                     'table_id' => $table?->id,
                     'customer_name' => $customerName,
@@ -371,6 +404,8 @@ class OrderController extends Controller
 
     public function show(Request $request, Order $order): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $order->branch_id);
+
         if ($request->user()?->role === User::ROLE_KITCHEN) {
             if ($order->payment_status !== Order::PAYMENT_PAID) {
                 return response()->json([
@@ -388,6 +423,7 @@ class OrderController extends Controller
 
     public function updateItems(UpdateOrderItemsRequest $request, Order $order): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $order->branch_id);
         $validated = $request->validated();
         $actor = $request->user();
 
@@ -446,20 +482,27 @@ class OrderController extends Controller
                 $nextTable = Table::query()->lockForUpdate()->findOrFail((int) $nextTableId);
             }
 
+            if ($nextTable !== null && (int) $nextTable->branch_id !== (int) $lockedOrder->branch_id) {
+                throw ValidationException::withMessages([
+                    'table_id' => ["Table {$nextTable->table_number} belongs to a different branch."],
+                ]);
+            }
+
             if ($nextTable !== null && (int) $nextTable->id !== (int) $oldTableId && ! $allowOccupied && $nextTable->status !== Table::STATUS_AVAILABLE) {
                 throw ValidationException::withMessages([
                     'table_id' => ["Table {$nextTable->table_number} is currently occupied and cannot be assigned."],
                 ]);
             }
 
-            [$linePayloads, $subtotalCents] = $this->prepareValidatedLines($validated['items']);
+            $orderBranch = Branch::query()->find($lockedOrder->branch_id) ?? Branch::defaultBranch();
+            [$linePayloads, $subtotalCents] = $this->prepareValidatedLines($validated['items'], [], $orderBranch->id);
 
             $discountType = (string) ($validated['discount_type'] ?? $lockedOrder->discount_type ?? Order::DISCOUNT_NONE);
             $promoDiscount = array_key_exists('discount_amount', $validated)
                 ? ($validated['discount_amount'] !== null ? (float) $validated['discount_amount'] : null)
                 : ($discountType === Order::DISCOUNT_PROMO ? (float) $lockedOrder->discount_amount : null);
 
-            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $nextOrderType);
+            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $nextOrderType, $orderBranch);
 
             $customerName = array_key_exists('customer_name', $validated)
                 ? (isset($validated['customer_name']) && trim((string) $validated['customer_name']) !== ''
@@ -523,6 +566,7 @@ class OrderController extends Controller
 
     public function addItems(UpdateOrderItemsRequest $request, Order $order): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $order->branch_id);
         $validated = $request->validated();
         $actor = $request->user();
 
@@ -555,7 +599,8 @@ class OrderController extends Controller
                 $existingQtyByMenuItem[$mid] = ($existingQtyByMenuItem[$mid] ?? 0) + (int) $existingItem->quantity;
             }
 
-            [$linePayloads, $addedCents] = $this->prepareValidatedLines($validated['items'], $existingQtyByMenuItem);
+            $orderBranch = Branch::query()->find($lockedOrder->branch_id) ?? Branch::defaultBranch();
+            [$linePayloads, $addedCents] = $this->prepareValidatedLines($validated['items'], $existingQtyByMenuItem, $orderBranch->id);
 
             $subtotalCents = $existingCents + $addedCents;
             $discountType = (string) ($validated['discount_type'] ?? $lockedOrder->discount_type ?? Order::DISCOUNT_NONE);
@@ -563,7 +608,7 @@ class OrderController extends Controller
                 ? ($validated['discount_amount'] !== null ? (float) $validated['discount_amount'] : null)
                 : ($discountType === Order::DISCOUNT_PROMO ? (float) $lockedOrder->discount_amount : null);
 
-            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $lockedOrder->order_type ?? Order::TYPE_DINE_IN);
+            $pricing = $this->computePricing($subtotalCents, $discountType, $promoDiscount, $lockedOrder->order_type ?? Order::TYPE_DINE_IN, $orderBranch);
 
             foreach ($linePayloads as $payload) {
                 $lockedOrder->items()->create($payload);
@@ -594,6 +639,7 @@ class OrderController extends Controller
 
     public function updateStatus(UpdateOrderStatusRequest $request, Order $order): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $order->branch_id);
         $targetStatus = $request->validated('status');
         $user = $request->user();
 
@@ -667,7 +713,8 @@ class OrderController extends Controller
 
     public function pay(PayOrderRequest $request, Order $order): JsonResponse
     {
-        app(DailyStockResetService::class)->ensureResetForToday();
+        BranchContext::assertCanAccessBranch($request->user(), $order->branch_id);
+        app(DailyStockResetService::class)->ensureResetForToday($order->branch_id);
 
         $validated = $request->validated();
         $actorId = $request->user()?->id;
@@ -695,45 +742,9 @@ class OrderController extends Controller
 
             // Lock and decrement tracked daily_stock portions atomically; auto-86 dishes reaching 0.
             $lockedOrder->loadMissing('items');
-            $qtyByMenuItem = [];
-            foreach ($lockedOrder->items as $orderItem) {
-                $mid = (int) $orderItem->menu_item_id;
-                $qtyByMenuItem[$mid] = ($qtyByMenuItem[$mid] ?? 0) + (int) $orderItem->quantity;
-            }
+            $qtyByMenuItem = $this->aggregateItemQuantities($lockedOrder);
             if ($qtyByMenuItem !== []) {
-                ksort($qtyByMenuItem);
-                $lockedMenuItems = MenuItem::query()
-                    ->whereIn('id', array_keys($qtyByMenuItem))
-                    ->orderBy('id')
-                    ->lockForUpdate()
-                    ->get()
-                    ->keyBy('id');
-
-                foreach ($qtyByMenuItem as $mid => $neededQty) {
-                    /** @var MenuItem|null $menuItem */
-                    $menuItem = $lockedMenuItems->get($mid);
-                    if (! $menuItem) {
-                        continue;
-                    }
-                    if (! $menuItem->is_available) {
-                        throw ValidationException::withMessages([
-                            'items' => ["Cannot pay for sold out item: {$menuItem->name}."],
-                        ]);
-                    }
-                    if ($menuItem->daily_stock !== null) {
-                        if ($menuItem->daily_stock < $neededQty) {
-                            throw ValidationException::withMessages([
-                                'items' => ["Only {$menuItem->daily_stock} left for {$menuItem->name}."],
-                            ]);
-                        }
-                        $menuItem->daily_stock = $menuItem->daily_stock - $neededQty;
-                        if ($menuItem->daily_stock <= 0) {
-                            $menuItem->daily_stock = 0;
-                            $menuItem->is_available = false;
-                        }
-                        $menuItem->save();
-                    }
-                }
+                $this->adjustBranchOrBaseStock($qtyByMenuItem, $lockedOrder->branch_id, isDeduction: true);
             }
 
             $totalCents = (int) round(((float) $lockedOrder->total) * 100);
@@ -887,6 +898,7 @@ class OrderController extends Controller
 
     public function cancel(CancelOrderRequest $request, Order $order): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $order->branch_id);
         $validated = $request->validated();
         $actorId = $request->user()->id;
 
@@ -925,32 +937,9 @@ class OrderController extends Controller
             // Record automatic refund ledger entries and restore limited stock atomically in sorted lock order.
             if ($lockedOrder->payment_status === Order::PAYMENT_PAID) {
                 $lockedOrder->loadMissing('items');
-                $qtyByMenuItem = [];
-                foreach ($lockedOrder->items as $item) {
-                    $mid = (int) $item->menu_item_id;
-                    $qtyByMenuItem[$mid] = ($qtyByMenuItem[$mid] ?? 0) + (int) $item->quantity;
-                }
+                $qtyByMenuItem = $this->aggregateItemQuantities($lockedOrder);
                 if ($qtyByMenuItem !== []) {
-                    ksort($qtyByMenuItem);
-                    $lockedMenuItems = MenuItem::query()
-                        ->whereIn('id', array_keys($qtyByMenuItem))
-                        ->orderBy('id')
-                        ->lockForUpdate()
-                        ->get()
-                        ->keyBy('id');
-
-                    foreach ($qtyByMenuItem as $mid => $restoredQty) {
-                        /** @var MenuItem|null $menuItem */
-                        $menuItem = $lockedMenuItems->get($mid);
-                        if ($menuItem && $menuItem->daily_stock !== null) {
-                            $wasZero = $menuItem->daily_stock <= 0;
-                            $menuItem->daily_stock = $menuItem->daily_stock + $restoredQty;
-                            if ($wasZero && $menuItem->daily_stock > 0) {
-                                $menuItem->is_available = true;
-                            }
-                            $menuItem->save();
-                        }
-                    }
+                    $this->adjustBranchOrBaseStock($qtyByMenuItem, $lockedOrder->branch_id, isDeduction: false);
                 }
                 $this->recordCancellationRefunds($lockedOrder, $actorId, $reason, $now);
             }
@@ -973,8 +962,9 @@ class OrderController extends Controller
         return response()->json($cancelledOrder);
     }
 
-    public function payments(Order $order): JsonResponse
+    public function payments(Request $request, Order $order): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $order->branch_id);
         $payments = $order->payments()
             ->with('processedBy:id,name,email,role')
             ->get();
@@ -1004,6 +994,7 @@ class OrderController extends Controller
 
     public function refund(RefundOrderRequest $request, Order $order): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $order->branch_id);
         $validated = $request->validated();
         $actorId = $request->user()->id;
 
@@ -1093,6 +1084,7 @@ class OrderController extends Controller
 
     public function logs(Request $request, Order $order): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $order->branch_id);
         $isKitchen = $request->user()?->role === User::ROLE_KITCHEN;
         if ($isKitchen && $order->payment_status !== Order::PAYMENT_PAID) {
             return response()->json([
@@ -1162,12 +1154,16 @@ class OrderController extends Controller
         int $subtotalCents,
         string $discountType,
         ?float $promoDiscountAmount,
-        string $orderType = Order::TYPE_DINE_IN
+        string $orderType = Order::TYPE_DINE_IN,
+        ?Branch $branch = null,
     ): array {
         $settings = StoreSetting::current();
-        $vatEnabled = (bool) $settings->vat_enabled;
+        $useBranchOverrides = $branch !== null && ! $branch->is_default;
+        $vatEnabled = $useBranchOverrides
+            ? (bool) $branch->vat_enabled
+            : (bool) $settings->vat_enabled;
         $serviceChargeRate = $orderType === Order::TYPE_DINE_IN
-            ? max(0.0, (float) $settings->service_charge_rate)
+            ? max(0.0, (float) ($useBranchOverrides ? $branch->service_charge_rate : $settings->service_charge_rate))
             : 0.0;
 
         if (in_array($discountType, [Order::DISCOUNT_SENIOR, Order::DISCOUNT_PWD], true)) {
@@ -1299,13 +1295,89 @@ class OrderController extends Controller
     }
 
     /**
+     * @return array<int, int>
+     */
+    private function aggregateItemQuantities(Order $order): array
+    {
+        $qtyByMenuItem = [];
+        foreach ($order->items as $item) {
+            $mid = (int) $item->menu_item_id;
+            $qtyByMenuItem[$mid] = ($qtyByMenuItem[$mid] ?? 0) + (int) $item->quantity;
+        }
+        ksort($qtyByMenuItem);
+
+        return $qtyByMenuItem;
+    }
+
+    /**
+     * Atomically deduct (on pay) or restore (on paid cancel) tracked daily_stock for the order's branch.
+     *
+     * @param  array<int, int>  $qtyByMenuItem
+     */
+    private function adjustBranchOrBaseStock(array $qtyByMenuItem, ?int $branchId, bool $isDeduction): void
+    {
+        $catalog = app(BranchCatalogService::class);
+        $isDefault = $catalog->isDefaultBranch($branchId);
+        $lockedMenuItems = MenuItem::query()
+            ->whereIn('id', array_keys($qtyByMenuItem))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->keyBy('id');
+
+        foreach ($qtyByMenuItem as $mid => $qty) {
+            /** @var MenuItem|null $menuItem */
+            $menuItem = $lockedMenuItems->get($mid);
+            if (! $menuItem) {
+                continue;
+            }
+
+            if ($isDefault) {
+                $target = $menuItem;
+            } else {
+                $target = $catalog->lockOrCreateOverride($menuItem, (int) $branchId);
+            }
+
+            $isAvailable = $target->is_available !== null ? (bool) $target->is_available : (bool) $menuItem->is_available;
+
+            if ($isDeduction) {
+                if (! $isAvailable) {
+                    throw ValidationException::withMessages([
+                        'items' => ["Cannot pay for sold out item: {$menuItem->name}."],
+                    ]);
+                }
+                if ($target->daily_stock !== null) {
+                    if ($target->daily_stock < $qty) {
+                        throw ValidationException::withMessages([
+                            'items' => ["Only {$target->daily_stock} left for {$menuItem->name}."],
+                        ]);
+                    }
+                    $target->daily_stock = $target->daily_stock - $qty;
+                    if ($target->daily_stock <= 0) {
+                        $target->daily_stock = 0;
+                        $target->is_available = false;
+                    }
+                    $target->save();
+                }
+            } elseif ($target->daily_stock !== null) {
+                $wasZero = $target->daily_stock <= 0;
+                $target->daily_stock = $target->daily_stock + $qty;
+                if ($wasZero && $target->daily_stock > 0) {
+                    $target->is_available = true;
+                }
+                $target->save();
+            }
+        }
+    }
+
+    /**
      * Validate menu item availability and compute snapshotted line items + server-side total in cents.
      *
      * @param  array<int, array<string, mixed>>  $items
      * @param  array<int, int>  $existingQtyByMenuItem
      * @return array{0: list<array<string, mixed>>, 1: int}
      */
-    private function prepareValidatedLines(array $items, array $existingQtyByMenuItem = []): array
+    private function prepareValidatedLines(array $items, array $existingQtyByMenuItem = [], ?int $branchId = null): array
     {
         $menuItemIds = collect($items)
             ->pluck('menu_item_id')
@@ -1316,6 +1388,8 @@ class OrderController extends Controller
             ->whereIn('id', $menuItemIds)
             ->get()
             ->keyBy('id');
+
+        app(BranchCatalogService::class)->applyOverrides($menuItems->values(), $branchId);
 
         $soldOutNames = [];
         $insufficientMessages = [];
@@ -1372,6 +1446,7 @@ class OrderController extends Controller
     private function orderRelations(): array
     {
         return [
+            'branch:id,name,code',
             'table',
             'user:id,name,email,role',
             'items.menuItem.category',
@@ -1428,6 +1503,7 @@ class OrderController extends Controller
     private function kitchenRelations(): array
     {
         return [
+            'branch:id,name,code',
             'table:id,table_number,capacity,status',
             'items.menuItem.category',
         ];

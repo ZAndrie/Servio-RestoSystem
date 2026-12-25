@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BranchController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\MenuItemController;
@@ -116,6 +117,15 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
             ->middleware('role:cashier,admin');
         Route::get('/dashboard', [ReportController::class, 'dashboard'])
             ->middleware('role:admin');
+
+        // Branches (GET: authenticated roles see accessible branches; write/delete: Store Owner only)
+        Route::get('/branches', [BranchController::class, 'index'])
+            ->middleware('role:hostess,cashier,kitchen,admin');
+        Route::middleware('role:admin')->group(function (): void {
+            Route::post('/branches', [BranchController::class, 'store'])->middleware('throttle:sensitive-write');
+            Route::put('/branches/{branch}', [BranchController::class, 'update'])->middleware('throttle:sensitive-write');
+            Route::delete('/branches/{branch}', [BranchController::class, 'destroy'])->middleware('throttle:sensitive-write');
+        });
 
         // Store settings (Admin only) & shift closeouts (Cashier daily audit + Admin)
         Route::put('/settings', [StoreSettingController::class, 'update'])

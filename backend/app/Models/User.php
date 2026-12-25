@@ -43,6 +43,7 @@ class User extends Authenticatable
         'is_active',
         'must_change_password',
         'created_by',
+        'branch_id',
     ];
 
     /**
@@ -62,7 +63,13 @@ class User extends Authenticatable
             'is_owner' => 'boolean',
             'is_active' => 'boolean',
             'must_change_password' => 'boolean',
+            'branch_id' => 'integer',
         ];
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'branch_id');
     }
 
     public function orders(): HasMany

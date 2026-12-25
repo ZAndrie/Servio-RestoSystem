@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Table;
 
+use App\Support\BranchContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -26,8 +27,17 @@ class StoreTableRequest extends FormRequest
      */
     public function rules(): array
     {
+        $branchId = BranchContext::resolveWriteBranch($this, $this->user(), requireActive: false)->id;
+
         return [
-            'table_number' => ['required', 'string', 'min:1', 'max:10', Rule::unique('tables', 'table_number')],
+            'branch_id' => ['sometimes', 'integer', 'exists:branches,id'],
+            'table_number' => [
+                'required',
+                'string',
+                'min:1',
+                'max:10',
+                Rule::unique('tables', 'table_number')->where(fn ($q) => $q->where('branch_id', $branchId)),
+            ],
             'capacity' => ['required', 'integer', 'min:1', 'max:20'],
         ];
     }

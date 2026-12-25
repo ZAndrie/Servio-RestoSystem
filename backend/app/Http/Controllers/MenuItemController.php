@@ -8,25 +8,35 @@ use App\Http\Requests\MenuItem\UpdateMenuItemRequest;
 use App\Http\Requests\MenuItem\UpdateMenuItemStockRequest;
 use App\Models\Category;
 use App\Models\MenuItem;
+use App\Services\BranchCatalogService;
 use App\Services\DailyStockResetService;
+use App\Support\BranchContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 class MenuItemController extends Controller
 {
-    public function index(Request $request, DailyStockResetService $stockResetService): JsonResponse
-    {
-        $stockResetService->ensureResetForToday();
+    public function index(
+        Request $request,
+        DailyStockResetService $stockResetService,
+        BranchCatalogService $branchCatalogService,
+    ): JsonResponse {
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: false);
+        $stockResetService->ensureResetForToday($branchId);
 
         $query = MenuItem::query()->with('category');
 
         if ($request->filled('category_id')) {
             $query->where('category_id', (int) $request->query('category_id'));
         }
+
+        $items = $query->orderBy('category_id')->orderBy('id')->get();
+        $branchCatalogService->applyOverrides($items, $branchId);
 
         if ($request->has('is_available') && $request->query('is_available') !== '') {
             $isAvailable = filter_var(
@@ -36,11 +46,9 @@ class MenuItemController extends Controller
             );
 
             if ($isAvailable !== null) {
-                $query->where('is_available', $isAvailable);
+                $items = $items->filter(fn (MenuItem $item): bool => (bool) $item->is_available === $isAvailable)->values();
             }
         }
-
-        $items = $query->orderBy('category_id')->orderBy('id')->get();
 
         return response()->json($items);
     }
@@ -77,9 +85,11 @@ class MenuItemController extends Controller
         return response()->json($menuItem, Response::HTTP_CREATED);
     }
 
-    public function show(MenuItem $menuItem): JsonResponse
+    public function show(Request $request, MenuItem $menuItem, BranchCatalogService $branchCatalogService): JsonResponse
     {
-        return response()->json($menuItem->load('category'));
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: false);
+
+        return response()->json($branchCatalogService->applyOverride($menuItem->load('category'), $branchId));
     }
 
     public function update(UpdateMenuItemRequest $request, MenuItem $menuItem): JsonResponse
@@ -158,64 +168,144 @@ class MenuItemController extends Controller
         ]);
     }
 
-    public function updateAvailability(UpdateMenuItemAvailabilityRequest $request, MenuItem $menuItem): JsonResponse
-    {
-        $nextAvailable = $request->has('is_available')
-            ? $request->boolean('is_available')
-            : ! $menuItem->is_available;
+    public function updateAvailability(
+        UpdateMenuItemAvailabilityRequest $request,
+        MenuItem $menuItem,
+        BranchCatalogService $branchCatalogService,
+    ): JsonResponse {
+        $branch = BranchContext::resolveWriteBranch($request, $request->user(), requireActive: false);
 
-        if ($nextAvailable && $menuItem->daily_stock !== null && $menuItem->daily_stock <= 0) {
-            throw ValidationException::withMessages([
-                'is_available' => ["Cannot mark {$menuItem->name} as available while daily stock is 0. Restock it or clear the daily stock limit first."],
+        if ($branchCatalogService->isDefaultBranch($branch->id)) {
+            $nextAvailable = $request->has('is_available')
+                ? $request->boolean('is_available')
+                : ! $menuItem->is_available;
+
+            if ($nextAvailable && $menuItem->daily_stock !== null && $menuItem->daily_stock <= 0) {
+                throw ValidationException::withMessages([
+                    'is_available' => ["Cannot mark {$menuItem->name} as available while daily stock is 0. Restock it or clear the daily stock limit first."],
+                ]);
+            }
+
+            $menuItem->update([
+                'is_available' => $nextAvailable,
             ]);
+
+            return response()->json($menuItem->fresh('category'));
         }
 
-        $menuItem->update([
-            'is_available' => $nextAvailable,
-        ]);
+        $updated = DB::transaction(function () use ($request, $menuItem, $branch, $branchCatalogService): MenuItem {
+            $lockedBase = MenuItem::query()->lockForUpdate()->findOrFail($menuItem->id);
+            $override = $branchCatalogService->lockOrCreateOverride($lockedBase, $branch->id);
 
-        return response()->json($menuItem->fresh('category'));
+            $currentAvailable = $override->is_available !== null
+                ? (bool) $override->is_available
+                : (bool) $lockedBase->is_available;
+            $nextAvailable = $request->has('is_available')
+                ? $request->boolean('is_available')
+                : ! $currentAvailable;
+
+            if ($nextAvailable && $override->daily_stock !== null && $override->daily_stock <= 0) {
+                throw ValidationException::withMessages([
+                    'is_available' => ["Cannot mark {$lockedBase->name} as available while daily stock is 0. Restock it or clear the daily stock limit first."],
+                ]);
+            }
+
+            $override->update([
+                'is_available' => $nextAvailable,
+            ]);
+
+            return $branchCatalogService->applyOverride($lockedBase->load('category'), $branch->id);
+        });
+
+        return response()->json($updated);
     }
 
-    public function updateStock(UpdateMenuItemStockRequest $request, MenuItem $menuItem): JsonResponse
-    {
+    public function updateStock(
+        UpdateMenuItemStockRequest $request,
+        MenuItem $menuItem,
+        BranchCatalogService $branchCatalogService,
+    ): JsonResponse {
         $data = $request->validated();
+        $branch = BranchContext::resolveWriteBranch($request, $request->user(), requireActive: false);
         $stock = $data['daily_stock'] !== null ? (int) $data['daily_stock'] : null;
 
-        $updates = [
-            'daily_stock' => $stock,
-        ];
+        if ($branchCatalogService->isDefaultBranch($branch->id)) {
+            $updates = [
+                'daily_stock' => $stock,
+            ];
 
-        if (array_key_exists('low_stock_threshold', $data)) {
-            $updates['low_stock_threshold'] = (int) $data['low_stock_threshold'];
+            if (array_key_exists('low_stock_threshold', $data)) {
+                $updates['low_stock_threshold'] = (int) $data['low_stock_threshold'];
+            }
+            if (array_key_exists('default_daily_stock', $data)) {
+                $updates['default_daily_stock'] = $data['default_daily_stock'] !== null
+                    ? (int) $data['default_daily_stock']
+                    : null;
+            }
+
+            if ($stock !== null && $stock <= 0) {
+                $updates['is_available'] = false;
+            } elseif ($request->has('is_available')) {
+                $updates['is_available'] = $request->boolean('is_available');
+            } elseif (! $menuItem->is_available && ($stock === null || $stock > 0)) {
+                $updates['is_available'] = true;
+            }
+
+            $menuItem->update($updates);
+
+            return response()->json($menuItem->fresh('category'));
         }
-        if (array_key_exists('default_daily_stock', $data)) {
-            $updates['default_daily_stock'] = $data['default_daily_stock'] !== null
-                ? (int) $data['default_daily_stock']
-                : null;
-        }
 
-        if ($stock !== null && $stock <= 0) {
-            $updates['is_available'] = false;
-        } elseif ($request->has('is_available')) {
-            $updates['is_available'] = $request->boolean('is_available');
-        } elseif (! $menuItem->is_available && ($stock === null || $stock > 0)) {
-            $updates['is_available'] = true;
-        }
+        $updated = DB::transaction(function () use ($request, $data, $menuItem, $branch, $stock, $branchCatalogService): MenuItem {
+            $lockedBase = MenuItem::query()->lockForUpdate()->findOrFail($menuItem->id);
+            $override = $branchCatalogService->lockOrCreateOverride($lockedBase, $branch->id);
 
-        $menuItem->update($updates);
+            $updates = [
+                'daily_stock' => $stock,
+            ];
+            if (array_key_exists('low_stock_threshold', $data)) {
+                $updates['low_stock_threshold'] = (int) $data['low_stock_threshold'];
+            }
+            if (array_key_exists('default_daily_stock', $data)) {
+                $updates['default_daily_stock'] = $data['default_daily_stock'] !== null
+                    ? (int) $data['default_daily_stock']
+                    : null;
+            }
 
-        return response()->json($menuItem->fresh('category'));
+            $currentAvailable = $override->is_available !== null
+                ? (bool) $override->is_available
+                : (bool) $lockedBase->is_available;
+
+            if ($stock !== null && $stock <= 0) {
+                $updates['is_available'] = false;
+            } elseif ($request->has('is_available')) {
+                $updates['is_available'] = $request->boolean('is_available');
+            } elseif (! $currentAvailable && ($stock === null || $stock > 0)) {
+                $updates['is_available'] = true;
+            }
+
+            $override->update($updates);
+
+            return $branchCatalogService->applyOverride($lockedBase->load('category'), $branch->id);
+        });
+
+        return response()->json($updated);
     }
 
-    public function resetDailyStock(DailyStockResetService $stockResetService): JsonResponse
-    {
-        $updatedCount = $stockResetService->resetAllTracked();
+    public function resetDailyStock(
+        Request $request,
+        DailyStockResetService $stockResetService,
+        BranchCatalogService $branchCatalogService,
+    ): JsonResponse {
+        $branch = BranchContext::resolveWriteBranch($request, $request->user(), requireActive: false);
+        $updatedCount = $stockResetService->resetAllTracked($branch->id);
+
         $items = MenuItem::query()
             ->with('category')
             ->orderBy('category_id')
             ->orderBy('id')
             ->get();
+        $branchCatalogService->applyOverrides($items, $branch->id);
 
         return response()->json([
             'message' => $updatedCount > 0

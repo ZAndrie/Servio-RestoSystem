@@ -31,6 +31,7 @@ return [
         'Authorization',
         'Content-Type',
         'Idempotency-Key',
+        'X-Branch-Id',
         'X-Requested-With',
     ],
 

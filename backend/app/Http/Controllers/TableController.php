@@ -9,20 +9,25 @@ use App\Http\Requests\Table\UpdateTableRequest;
 use App\Models\Order;
 use App\Models\Table;
 use App\Models\User;
+use App\Support\BranchContext;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
 class TableController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $tables = Table::query()
-            ->with(['activeOrder' => function ($query): void {
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: true);
+
+        $relations = [
+            'activeOrder' => function ($query): void {
                 $query->select(
                     'orders.id',
+                    'orders.branch_id',
                     'orders.order_ref',
                     'orders.table_id',
                     'orders.user_id',
@@ -34,7 +39,16 @@ class TableController extends Controller
                     'table:id,table_number',
                     'user:id,name',
                 ]);
-            }])
+            },
+        ];
+        if ($branchId === null) {
+            $relations[] = 'branch:id,name,code';
+        }
+
+        $tables = Table::query()
+            ->when($branchId !== null, fn ($query) => $query->where('branch_id', $branchId))
+            ->with($relations)
+            ->orderBy('branch_id')
             ->orderBy('id')
             ->get();
 
@@ -44,8 +58,10 @@ class TableController extends Controller
     public function store(StoreTableRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $branch = BranchContext::resolveWriteBranch($request, $request->user());
 
         $table = Table::query()->create([
+            'branch_id' => $branch->id,
             'table_number' => $data['table_number'],
             'capacity' => (int) $data['capacity'],
             'status' => Table::STATUS_AVAILABLE,
@@ -53,17 +69,20 @@ class TableController extends Controller
             'active_order_ref' => null,
         ]);
 
-        return response()->json($table->fresh(), Response::HTTP_CREATED);
+        return response()->json($table->fresh(['branch:id,name,code']), Response::HTTP_CREATED);
     }
 
     public function update(UpdateTableRequest $request, Table $table): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $table->branch_id);
         $table->update($request->validated());
 
         return response()->json($table->fresh([
+            'branch:id,name,code',
             'activeOrder' => function ($query): void {
                 $query->select(
                     'orders.id',
+                    'orders.branch_id',
                     'orders.order_ref',
                     'orders.table_id',
                     'orders.user_id',
@@ -79,8 +98,9 @@ class TableController extends Controller
         ]));
     }
 
-    public function destroy(Table $table): JsonResponse
+    public function destroy(Request $request, Table $table): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $table->branch_id);
         try {
             $conflictMessage = DB::transaction(function () use ($table): ?string {
                 /** @var Table $lockedTable */
@@ -117,6 +137,7 @@ class TableController extends Controller
 
     public function occupy(OccupyTableRequest $request, Table $table): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $table->branch_id);
         $validated = $request->validated();
 
         $updated = DB::transaction(function () use ($table, $validated): Table {
@@ -128,6 +149,12 @@ class TableController extends Controller
             if ((int) $order->table_id !== (int) $lockedTable->id) {
                 throw ValidationException::withMessages([
                     'order_id' => ["Order {$order->order_ref} does not belong to table {$lockedTable->table_number}."],
+                ]);
+            }
+
+            if ((int) $order->branch_id !== (int) $lockedTable->branch_id) {
+                throw ValidationException::withMessages([
+                    'order_id' => ["Order {$order->order_ref} belongs to a different branch."],
                 ]);
             }
 
@@ -144,6 +171,7 @@ class TableController extends Controller
             ]);
 
             return $lockedTable->fresh([
+                'branch:id,name,code',
                 'activeOrder.table:id,table_number',
                 'activeOrder.user:id,name',
             ]);
@@ -154,6 +182,7 @@ class TableController extends Controller
 
     public function release(ReleaseTableRequest $request, Table $table): JsonResponse
     {
+        BranchContext::assertCanAccessBranch($request->user(), $table->branch_id);
         $force = $request->boolean('force', false);
         $actor = $request->user();
 
@@ -225,6 +254,7 @@ class TableController extends Controller
                 }
 
                 $archivedOrders[] = $order->fresh([
+                    'branch:id,name,code',
                     'table',
                     'user:id,name,email,role',
                     'items.menuItem.category',
@@ -239,7 +269,7 @@ class TableController extends Controller
             ]);
 
             return [
-                'table' => $lockedTable->fresh(),
+                'table' => $lockedTable->fresh(['branch:id,name,code']),
                 'orders' => $archivedOrders,
             ];
         });

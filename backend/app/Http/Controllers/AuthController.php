@@ -87,7 +87,7 @@ class AuthController extends Controller
             'token' => $token,
             'token_type' => 'Bearer',
             'expires_at' => $expiresAt->toIso8601String(),
-            'user' => $user,
+            'user' => $user->load('branch:id,name,code,is_default,is_active'),
         ]);
     }
 
@@ -154,7 +154,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return response()->json([
-            'user' => $request->user(),
+            'user' => $request->user()?->load('branch:id,name,code,is_default,is_active'),
         ]);
     }
 

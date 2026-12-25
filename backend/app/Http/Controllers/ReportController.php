@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Report\DailyReportRequest;
-use App\Services\ReportInsightsService;
+use App\Models\Branch;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\Table;
 use App\Models\User;
+use App\Services\ReportInsightsService;
+use App\Support\BranchContext;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
 class ReportController extends Controller
@@ -25,10 +28,13 @@ class ReportController extends Controller
 
     private function buildSalesReport(DailyReportRequest $request): JsonResponse
     {
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: true);
         [$startDate, $endDate, $start, $end, $timezone] = $this->resolveDateRange($request);
 
         $paidOrders = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->with([
+                'branch:id,name,code',
                 'table',
                 'user:id,name,email,role',
                 'items.menuItem',
@@ -41,6 +47,7 @@ class ReportController extends Controller
             ->get();
 
         $cancelledCount = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->where('status', Order::STATUS_CANCELLED)
             ->where(function ($query) use ($start, $end): void {
                 $query->whereBetween('cancelled_at', [$start, $end])
@@ -71,7 +78,8 @@ class ReportController extends Controller
         // orders (already excluded from total_sales) are never double-deducted in Net Collected.
         $dailyRefundRows = Payment::query()
             ->select(['order_id', 'amount', 'paid_at'])
-            ->with('order:id,status')
+            ->with('order:id,status,branch_id')
+            ->when($branchId !== null, fn ($q) => $q->whereHas('order', fn ($oq) => $oq->where('branch_id', $branchId)))
             ->where('type', Payment::TYPE_REFUND)
             ->whereBetween('paid_at', [$start, $end])
             ->get();
@@ -218,6 +226,7 @@ class ReportController extends Controller
         usort($formattedItemsSold, fn (array $a, array $b): int => $b['quantity_sold'] <=> $a['quantity_sold']);
 
         return response()->json([
+            'branch_id' => $branchId,
             'date' => $startDate === $endDate ? $startDate : null,
             'start_date' => $startDate,
             'end_date' => $endDate,
@@ -242,14 +251,16 @@ class ReportController extends Controller
         ]);
     }
 
-    public function dashboard(): JsonResponse
+    public function dashboard(Request $request): JsonResponse
     {
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: true);
         $timezone = (string) config('app.timezone', 'Asia/Manila');
         $today = now($timezone)->toDateString();
         $start = now($timezone)->startOfDay();
         $end = now($timezone)->endOfDay();
 
         $paidTodayQuery = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->where('payment_status', Order::PAYMENT_PAID)
             ->where('status', '!=', Order::STATUS_CANCELLED)
             ->whereBetween('paid_at', [$start, $end]);
@@ -262,11 +273,13 @@ class ReportController extends Controller
         }
 
         $unpaidOrdersCount = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->where('payment_status', Order::PAYMENT_UNPAID)
             ->where('status', '!=', Order::STATUS_CANCELLED)
             ->count();
 
         $activeCounts = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->selectRaw('status, COUNT(*) as count')
             ->where('payment_status', Order::PAYMENT_PAID)
             ->whereIn('status', Order::ACTIVE_STATUSES)
@@ -289,6 +302,7 @@ class ReportController extends Controller
             + $ordersByStatus[Order::STATUS_SERVED];
 
         $tableCounts = Table::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->selectRaw('status, COUNT(*) as count')
             ->groupBy('status')
             ->pluck('count', 'status');
@@ -297,7 +311,9 @@ class ReportController extends Controller
         $occupiedTables = (int) ($tableCounts[Table::STATUS_OCCUPIED] ?? 0);
 
         $recentOrders = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->with([
+                'branch:id,name,code',
                 'table',
                 'user:id,name,email,role',
             ])
@@ -305,7 +321,46 @@ class ReportController extends Controller
             ->limit(10)
             ->get();
 
+        $branchBreakdown = [];
+        if ($branchId === null) {
+            $branches = Branch::query()->orderByDesc('is_default')->orderBy('id')->get(['id', 'name', 'code', 'is_active', 'is_default']);
+            if ($branches->count() > 1) {
+                $paidRowsByBranch = Order::query()
+                    ->where('payment_status', Order::PAYMENT_PAID)
+                    ->where('status', '!=', Order::STATUS_CANCELLED)
+                    ->whereBetween('paid_at', [$start, $end])
+                    ->get(['branch_id', 'total']);
+
+                $activeByBranch = Order::query()
+                    ->whereIn('status', Order::ACTIVE_STATUSES)
+                    ->selectRaw('branch_id, COUNT(*) as cnt')
+                    ->groupBy('branch_id')
+                    ->pluck('cnt', 'branch_id');
+
+                $salesMap = [];
+                $countMap = [];
+                foreach ($paidRowsByBranch as $row) {
+                    $bid = (int) ($row->branch_id ?? 0);
+                    $salesMap[$bid] = ($salesMap[$bid] ?? 0) + (int) round(((float) $row->total) * 100);
+                    $countMap[$bid] = ($countMap[$bid] ?? 0) + 1;
+                }
+
+                foreach ($branches as $b) {
+                    $branchBreakdown[] = [
+                        'branch_id' => $b->id,
+                        'name' => $b->name,
+                        'code' => $b->code,
+                        'is_active' => (bool) $b->is_active,
+                        'today_sales' => number_format(($salesMap[$b->id] ?? 0) / 100, 2, '.', ''),
+                        'paid_orders_today' => (int) ($countMap[$b->id] ?? 0),
+                        'active_orders_count' => (int) ($activeByBranch[$b->id] ?? 0),
+                    ];
+                }
+            }
+        }
+
         return response()->json([
+            'branch_id' => $branchId,
             'date' => $today,
             'timezone' => $timezone,
             'today_sales' => number_format($todaySalesCents / 100, 2, '.', ''),
@@ -319,18 +374,22 @@ class ReportController extends Controller
                 'occupied' => $occupiedTables,
             ],
             'recent_orders' => $recentOrders,
+            'branch_breakdown' => $branchBreakdown,
         ]);
     }
 
     public function insights(DailyReportRequest $request, ReportInsightsService $insightsService): JsonResponse
     {
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: true);
         [, , $start, $end, $timezone] = $this->resolveDateRange($request);
 
-        return response()->json($insightsService->buildInsights($start, $end, $timezone));
+        return response()->json($insightsService->buildInsights($start, $end, $timezone, $branchId));
     }
 
     public function audit(DailyReportRequest $request, ReportInsightsService $insightsService): JsonResponse
     {
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: true);
+
         if ($request->user()?->role === User::ROLE_CASHIER) {
             // Cashiers handle daily audit for the current operating day in store timezone.
             $timezone = (string) config('app.timezone', 'Asia/Manila');
@@ -343,7 +402,7 @@ class ReportController extends Controller
 
         $type = (string) $request->query('type', 'all');
 
-        return response()->json($insightsService->buildAudit($start, $end, $type));
+        return response()->json($insightsService->buildAudit($start, $end, $type, $branchId));
     }
 
     /**

@@ -34,6 +34,7 @@ class StoreUserRequest extends FormRequest
             'password' => ['required', 'string', 'max:255', Password::min(8)->letters()->numbers()],
             'password_confirmation' => ['sometimes', 'required', 'string', 'max:255', 'same:password'],
             'role' => ['required', Rule::in(User::ROLES)],
+            'branch_id' => ['sometimes', 'nullable', 'integer', 'exists:branches,id'],
         ];
     }
 }

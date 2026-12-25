@@ -43,6 +43,7 @@ class UpdateUserRequest extends FormRequest
             ],
             'password' => ['sometimes', 'nullable', 'string', 'max:255', Password::min(8)->letters()->numbers()],
             'role' => ['sometimes', 'required', Rule::in(User::ROLES)],
+            'branch_id' => ['sometimes', 'nullable', 'integer', 'exists:branches,id'],
         ];
     }
 }

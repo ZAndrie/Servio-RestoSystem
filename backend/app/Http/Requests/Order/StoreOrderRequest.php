@@ -22,6 +22,7 @@ class StoreOrderRequest extends FormRequest
         $isDineIn = $orderType !== Order::TYPE_TAKEOUT;
 
         return [
+            'branch_id' => ['sometimes', 'nullable', 'integer', 'exists:branches,id'],
             'order_type' => ['sometimes', 'string', Rule::in(Order::ORDER_TYPES)],
             'table_id' => [
                 Rule::requiredIf($isDineIn),

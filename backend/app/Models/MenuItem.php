@@ -82,4 +82,9 @@ class MenuItem extends Model
     {
         return $this->hasMany(OrderItem::class);
     }
+
+    public function branchOverrides(): HasMany
+    {
+        return $this->hasMany(BranchMenuItem::class, 'menu_item_id');
+    }
 }

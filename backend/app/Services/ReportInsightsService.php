@@ -13,9 +13,10 @@ class ReportInsightsService
     /**
      * @return array<string, mixed>
      */
-    public function buildInsights(Carbon $start, Carbon $end, string $timezone): array
+    public function buildInsights(Carbon $start, Carbon $end, string $timezone, ?int $branchId = null): array
     {
         $paidOrders = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->where('payment_status', Order::PAYMENT_PAID)
             ->where('status', '!=', Order::STATUS_CANCELLED)
             ->whereBetween('paid_at', [$start, $end])
@@ -73,6 +74,7 @@ class ReportInsightsService
 
         // Cancellations by actor in date range (cancelled_at with legacy updated_at fallback)
         $cancelledOrders = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->where('status', Order::STATUS_CANCELLED)
             ->where(function ($query) use ($start, $end): void {
                 $query->whereBetween('cancelled_at', [$start, $end])
@@ -100,6 +102,7 @@ class ReportInsightsService
         $refundPayments = Payment::query()
             ->where('type', Payment::TYPE_REFUND)
             ->whereBetween('paid_at', [$start, $end])
+            ->when($branchId !== null, fn ($q) => $q->whereHas('order', fn ($oq) => $oq->where('branch_id', $branchId)))
             ->with('processedBy:id,name,email,role,is_owner')
             ->get(['id', 'processed_by', 'amount']);
 
@@ -145,6 +148,7 @@ class ReportInsightsService
 
         // 2. Kitchen speed durations derived from order_status_logs anchored on paid_at (Pay-First invariant)
         $kitchenOrders = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->where('payment_status', Order::PAYMENT_PAID)
             ->where('status', '!=', Order::STATUS_CANCELLED)
             ->where(function ($query) use ($start, $end): void {
@@ -253,7 +257,7 @@ class ReportInsightsService
     /**
      * @return array<string, mixed>
      */
-    public function buildAudit(Carbon $start, Carbon $end, string $type = 'all'): array
+    public function buildAudit(Carbon $start, Carbon $end, string $type = 'all', ?int $branchId = null): array
     {
         $normalizedType = in_array($type, ['all', 'refunds', 'cancellations', 'force_clears'], true)
             ? $type
@@ -269,8 +273,10 @@ class ReportInsightsService
         $refunds = Payment::query()
             ->where('type', Payment::TYPE_REFUND)
             ->whereBetween('paid_at', [$start, $end])
+            ->when($branchId !== null, fn ($q) => $q->whereHas('order', fn ($oq) => $oq->where('branch_id', $branchId)))
             ->with([
-                'order:id,order_ref,customer_name,table_id,order_type',
+                'order:id,branch_id,order_ref,customer_name,table_id,order_type',
+                'order.branch:id,name,code',
                 'order.table:id,table_number',
                 'processedBy:id,name,email,role,is_owner',
             ])
@@ -289,6 +295,8 @@ class ReportInsightsService
                     'timestamp' => $refund->paid_at?->toIso8601String(),
                     'order_id' => $refund->order_id,
                     'order_ref' => $refund->order?->order_ref,
+                    'branch_id' => $refund->order?->branch_id,
+                    'branch_name' => $refund->order?->branch?->name,
                     'table_label' => $refund->order?->table?->table_number
                         ? 'Table '.$refund->order->table->table_number
                         : ($refund->order?->customer_name ?: 'Takeout'),
@@ -304,6 +312,7 @@ class ReportInsightsService
 
         // 2. Order Cancellations (filtered and timestamped by cancelled_at with legacy updated_at fallback)
         $cancellations = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->where('status', Order::STATUS_CANCELLED)
             ->where(function ($query) use ($start, $end): void {
                 $query->whereBetween('cancelled_at', [$start, $end])
@@ -313,6 +322,7 @@ class ReportInsightsService
                     });
             })
             ->with([
+                'branch:id,name,code',
                 'table:id,table_number',
                 'cancelledBy:id,name,email,role,is_owner',
                 'user:id,name,email,role,is_owner',
@@ -332,6 +342,8 @@ class ReportInsightsService
                     'timestamp' => $cancelledTimestamp?->toIso8601String(),
                     'order_id' => $order->id,
                     'order_ref' => $order->order_ref,
+                    'branch_id' => $order->branch_id,
+                    'branch_name' => $order->branch?->name,
                     'table_label' => $order->table?->table_number
                         ? 'Table '.$order->table->table_number
                         : ($order->customer_name ?: 'Takeout'),
@@ -348,12 +360,14 @@ class ReportInsightsService
         // 3. Manager Table Overrides / Force Clears & Cashier Order Overrides (exact prefixes prevent false-matches)
         $overrides = OrderStatusLog::query()
             ->whereBetween('changed_at', [$start, $end])
+            ->when($branchId !== null, fn ($q) => $q->whereHas('order', fn ($oq) => $oq->where('branch_id', $branchId)))
             ->where(function ($query): void {
                 $query->where('notes', 'Table force-cleared')
                     ->orWhere('notes', 'like', 'Order overridden by %');
             })
             ->with([
-                'order:id,order_ref,customer_name,table_id,total',
+                'order:id,branch_id,order_ref,customer_name,table_id,total',
+                'order.branch:id,name,code',
                 'order.table:id,table_number',
                 'changedBy:id,name,email,role,is_owner',
             ])
@@ -370,6 +384,8 @@ class ReportInsightsService
                     'timestamp' => $log->changed_at?->toIso8601String(),
                     'order_id' => $log->order_id,
                     'order_ref' => $log->order?->order_ref,
+                    'branch_id' => $log->order?->branch_id,
+                    'branch_name' => $log->order?->branch?->name,
                     'table_label' => $log->order?->table?->table_number
                         ? 'Table '.$log->order->table->table_number
                         : ($log->order?->customer_name ?: 'Takeout'),
@@ -385,6 +401,7 @@ class ReportInsightsService
 
         // 4. Marked-as-Done Orders anchored on completion log changed_at (with paid_at fallback for legacy rows)
         $doneOrders = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->where('status', Order::STATUS_PAID)
             ->where('payment_status', Order::PAYMENT_PAID)
             ->where(function ($query) use ($start, $end): void {
@@ -398,6 +415,7 @@ class ReportInsightsService
                 });
             })
             ->with([
+                'branch:id,name,code',
                 'table:id,table_number',
                 'user:id,name,email,role,is_owner',
                 'items:id,order_id,quantity',
@@ -422,6 +440,8 @@ class ReportInsightsService
 
             $completedOrders[] = [
                 'id' => $doneOrder->id,
+                'branch_id' => $doneOrder->branch_id,
+                'branch_name' => $doneOrder->branch?->name,
                 'order_ref' => $doneOrder->order_ref,
                 'order_type' => $doneOrder->order_type ?? Order::TYPE_DINE_IN,
                 'table_label' => $doneOrder->table?->table_number

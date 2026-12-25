@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\ShiftCloseout;
 use App\Models\User;
+use App\Support\BranchContext;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class ShiftCloseoutController extends Controller
     {
         $timezone = (string) config('app.timezone', 'Asia/Manila');
         $isCashier = $request->user()?->role === User::ROLE_CASHIER;
+        $branchId = BranchContext::resolveReadBranchId($request, $request->user(), allowAll: ! $isCashier);
         $today = Carbon::now($timezone)->toDateString();
 
         if ($isCashier) {
@@ -35,10 +37,14 @@ class ShiftCloseoutController extends Controller
                 : $today;
         }
 
-        $summaryCents = $this->computeShiftSummaryCents($shiftDate, $timezone);
+        $summaryCents = $this->computeShiftSummaryCents($shiftDate, $timezone, $branchId);
 
         $closeoutsQuery = ShiftCloseout::query()
-            ->with('closedByUser:id,name,email,role,is_owner');
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
+            ->with([
+                'branch:id,name,code',
+                'closedByUser:id,name,email,role,is_owner',
+            ]);
 
         if ($isCashier) {
             $closeoutsQuery->where('shift_date', $today);
@@ -52,6 +58,7 @@ class ShiftCloseoutController extends Controller
             ->get();
 
         return response()->json([
+            'branch_id' => $branchId,
             'today_summary' => $this->formatSummaryForResponse($summaryCents),
             'closeouts' => $closeouts,
         ]);
@@ -61,6 +68,7 @@ class ShiftCloseoutController extends Controller
     {
         $data = $request->validated();
         $user = $request->user();
+        $branch = BranchContext::resolveWriteBranch($request, $user);
         $timezone = (string) config('app.timezone', 'Asia/Manila');
         $today = Carbon::now($timezone)->toDateString();
         $shiftDate = $user?->role === User::ROLE_CASHIER
@@ -77,9 +85,9 @@ class ShiftCloseoutController extends Controller
             ]);
         }
 
-        $createCloseout = function () use ($data, $user, $shiftDate, $timezone): ShiftCloseout {
-            return DB::transaction(function () use ($data, $user, $shiftDate, $timezone): ShiftCloseout {
-                $summaryCents = $this->computeShiftSummaryCents($shiftDate, $timezone);
+        $createCloseout = function () use ($data, $user, $branch, $shiftDate, $timezone): ShiftCloseout {
+            return DB::transaction(function () use ($data, $user, $branch, $shiftDate, $timezone): ShiftCloseout {
+                $summaryCents = $this->computeShiftSummaryCents($shiftDate, $timezone, $branch->id);
 
                 $openingFloatCents = (int) round(((float) $data['opening_float']) * 100);
                 $actualCashCents = (int) round(((float) $data['actual_cash']) * 100);
@@ -87,6 +95,7 @@ class ShiftCloseoutController extends Controller
                 $cashVarianceCents = $actualCashCents - $expectedDrawerCashCents;
 
                 $closeout = ShiftCloseout::query()->create([
+                    'branch_id' => $branch->id,
                     'shift_date' => $shiftDate,
                     'closed_by' => $user->id,
                     'opening_float' => number_format($openingFloatCents / 100, 2, '.', ''),
@@ -106,12 +115,12 @@ class ShiftCloseoutController extends Controller
                     'closed_at' => Carbon::now($timezone),
                 ]);
 
-                return $closeout->fresh('closedByUser:id,name,email,role,is_owner');
+                return $closeout->fresh(['branch:id,name,code', 'closedByUser:id,name,email,role,is_owner']);
             });
         };
 
         if ($idempotencyKey !== '') {
-            $cacheKey = 'servio:idempotency:shift-closeout:'.$user->id.':'.hash('sha256', $idempotencyKey);
+            $cacheKey = 'servio:idempotency:shift-closeout:'.$user->id.':'.$branch->id.':'.hash('sha256', $idempotencyKey);
             $lock = Cache::lock($cacheKey.':lock', 10);
 
             try {
@@ -119,7 +128,7 @@ class ShiftCloseoutController extends Controller
                     $existingId = Cache::get($cacheKey);
                     if (is_numeric($existingId)) {
                         $existing = ShiftCloseout::query()
-                            ->with('closedByUser:id,name,email,role,is_owner')
+                            ->with(['branch:id,name,code', 'closedByUser:id,name,email,role,is_owner'])
                             ->find((int) $existingId);
                         if ($existing !== null) {
                             return response()->json($existing, Response::HTTP_OK)
@@ -178,13 +187,14 @@ class ShiftCloseoutController extends Controller
      *   order_count: int
      * }
      */
-    private function computeShiftSummaryCents(string $shiftDate, string $timezone): array
+    private function computeShiftSummaryCents(string $shiftDate, string $timezone, ?int $branchId = null): array
     {
         $start = Carbon::createFromFormat('!Y-m-d', $shiftDate, $timezone)->startOfDay();
         $end = $start->copy()->endOfDay();
 
         $payments = Payment::query()
             ->whereBetween('paid_at', [$start, $end])
+            ->when($branchId !== null, fn ($q) => $q->whereHas('order', fn ($oq) => $oq->where('branch_id', $branchId)))
             ->get(['type', 'payment_method', 'amount']);
 
         $chargesCents = ['cash' => 0, 'gcash' => 0, 'card' => 0];
@@ -211,6 +221,7 @@ class ShiftCloseoutController extends Controller
         $totalRefundsCents = $refundsCents['cash'] + $refundsCents['gcash'] + $refundsCents['card'];
 
         $paidOrders = Order::query()
+            ->when($branchId !== null, fn ($q) => $q->where('branch_id', $branchId))
             ->where('payment_status', Order::PAYMENT_PAID)
             ->where('status', '!=', Order::STATUS_CANCELLED)
             ->whereBetween('paid_at', [$start, $end])

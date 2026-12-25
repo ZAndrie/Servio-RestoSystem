@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ShiftCloseout extends Model
 {
     protected $fillable = [
+        'branch_id',
         'shift_date',
         'closed_by',
         'opening_float',
@@ -31,6 +32,7 @@ class ShiftCloseout extends Model
     protected function casts(): array
     {
         return [
+            'branch_id' => 'integer',
             'shift_date' => 'string',
             'opening_float' => 'decimal:2',
             'expected_cash' => 'decimal:2',
@@ -45,6 +47,20 @@ class ShiftCloseout extends Model
             'order_count' => 'integer',
             'closed_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $closeout): void {
+            if ($closeout->branch_id === null) {
+                $closeout->branch_id = Branch::defaultBranch()->id;
+            }
+        });
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'branch_id');
     }
 
     public function closedByUser(): BelongsTo

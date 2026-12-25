@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Table;
 
+use App\Models\Branch;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -27,9 +28,19 @@ class UpdateTableRequest extends FormRequest
     public function rules(): array
     {
         $table = $this->route('table');
+        $branchId = (int) ($table?->branch_id ?? Branch::defaultBranch()->id);
 
         return [
-            'table_number' => ['sometimes', 'required', 'string', 'min:1', 'max:10', Rule::unique('tables', 'table_number')->ignore($table)],
+            'table_number' => [
+                'sometimes',
+                'required',
+                'string',
+                'min:1',
+                'max:10',
+                Rule::unique('tables', 'table_number')
+                    ->where(fn ($q) => $q->where('branch_id', $branchId))
+                    ->ignore($table),
+            ],
             'capacity' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
         ];
     }

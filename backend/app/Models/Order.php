@@ -104,6 +104,7 @@ class Order extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'branch_id',
         'order_ref',
         'order_type',
         'table_id',
@@ -142,6 +143,7 @@ class Order extends Model
     protected function casts(): array
     {
         return [
+            'branch_id' => 'integer',
             'subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'vat_amount' => 'decimal:2',
@@ -152,6 +154,20 @@ class Order extends Model
             'cancelled_at' => 'datetime',
             'paid_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $order): void {
+            if ($order->branch_id === null) {
+                if ($order->table_id !== null) {
+                    $tableBranchId = Table::query()->whereKey($order->table_id)->value('branch_id');
+                    $order->branch_id = $tableBranchId ? (int) $tableBranchId : Branch::defaultBranch()->id;
+                } else {
+                    $order->branch_id = Branch::defaultBranch()->id;
+                }
+            }
+        });
     }
 
     public function getOrderRefAttribute(?string $value): string
@@ -211,6 +227,11 @@ class Order extends Model
     public function canTransitionTo(string $targetStatus): bool
     {
         return (self::NEXT_STATUS[$this->status] ?? null) === $targetStatus;
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'branch_id');
     }
 
     public function table(): BelongsTo

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
@@ -28,6 +29,7 @@ class Table extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'branch_id',
         'table_number',
         'capacity',
         'status',
@@ -41,9 +43,24 @@ class Table extends Model
     protected function casts(): array
     {
         return [
+            'branch_id' => 'integer',
             'capacity' => 'integer',
             'active_order_id' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $table): void {
+            if ($table->branch_id === null) {
+                $table->branch_id = Branch::defaultBranch()->id;
+            }
+        });
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'branch_id');
     }
 
     public function orders(): HasMany
