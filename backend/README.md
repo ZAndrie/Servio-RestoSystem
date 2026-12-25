@@ -1,94 +1,57 @@
-# Servio — Backend REST API (Laravel)
+# Servio — Backend REST API (Laravel 12)
 
-REST API backend for **Servio**, a 3-tier **Pay-First, Dine-After** Restaurant Order Management System & Kitchen Display System (KDS) built with Laravel 12, Laravel Sanctum, and MySQL (`Asia/Manila` timezone).
+REST API backend for **Servio**, a 3-tier **Pay-First, Dine-After** Restaurant Order Management System, POS, and Kitchen Display System (KDS) built with **Laravel 12**, **Laravel Sanctum**, and **PostgreSQL (Neon) / MySQL / SQLite** (`Asia/Manila` timezone).
 
-Aligned with the **Servio Technical Specification (Rev 2.0)** and the Vue 3 + TypeScript + `@vuetify/v0` frontend contract in [frontend/docs/API_CONTRACT.md](../frontend/docs/API_CONTRACT.md).
+Aligned with the Vue 3 + TypeScript frontend contract in [frontend/docs/API_CONTRACT.md](../frontend/docs/API_CONTRACT.md).
 
-## Database Schema (8 Domain Tables + Sanctum Tokens)
+## Database Schema (13 Domain Tables + Auth Tables)
 
-- `users` — staff accounts, RBAC (`admin`, `waiter`, `kitchen`), `is_active` soft deactivation, `must_change_password`
-- `categories` — menu sections with unique slug validation
-- `menu_items` — dishes, pricing, `is_available` sold-out toggle, `is_popular`, uploaded dish photos
-- `tables` — dining tables (`T-01`–`T-10`), capacities, occupancy state, `active_order_id` FK (`SET NULL`)
-- `orders` — Pay-First orders (`dine_in` / `takeout`), nullable `table_id`, `subtotal`, BIR `discount_type` (`none`, `senior`, `pwd`, `promo`), `discount_amount`, `vat_amount`, `total`, `amount_paid`, `change_amount`, `paid_at`, `cancelled_at`
+- `users` — staff accounts (`admin` Owner/Manager, `hostess`, `cashier`, `kitchen`), `is_owner`, `branch_id`, `created_by`, `is_active`, `must_change_password`
+- `branches` — store locations (`MAIN` default + secondary branches), per-branch address, phone, TIN, `vat_enabled`, `service_charge_rate`, `receipt_footer`, `last_stock_reset_date`
+- `branch_menu_items` — per-branch dish price overrides, availability, and daily stock limits
+- `categories` — menu categories with unique slug validation
+- `menu_items` — base catalog dishes, pricing, `is_available`, `is_popular`, `daily_stock`, `default_daily_stock`, `low_stock_threshold`, dish photo path
+- `tables` — dining tables scoped per branch (`(branch_id, table_number)` composite unique), capacities, `status`, `active_order_id`
+- `orders` — branch-scoped Pay-First orders (`dine_in` / `takeout`), `subtotal`, `service_charge`, BIR `discount_type` (`none`, `senior`, `pwd`, `promo`), `discount_amount`, `vat_amount`, `total`, `amount_paid`, `change_amount`, `paid_at`, `cancelled_at`
 - `order_items` — snapshotted `unit_price`, quantities, kitchen notes
-- `payments` — split/multi-tender charge ledger, GCash/Card `reference_no`, and refund records (`charge` / `refund`)
+- `payments` — split/multi-tender charge ledger, GCash/Card `reference_no`, and `refund` entries
 - `order_status_logs` — immutable KDS & operational status transition audit trail
-- `personal_access_tokens` — Sanctum Bearer tokens (configurable expiration via `SANCTUM_EXPIRATION`, default `720` min)
+- `store_settings` — primary store branding, tax/VAT defaults, `receipt_print_mode` (`browser` | `thermal`), `auto_print_receipt`
+- `promos` — reusable storewide percent or fixed checkout promos
+- `shift_closeouts` — branch-scoped cash drawer closeout & variance ledger
+- `personal_access_tokens` & `password_reset_tokens` — Sanctum expiring tokens & password recovery tokens
 
-## Local Setup & Offline LAN Cutover (XAMPP + MySQL)
+## Deployment & Local Setup
 
-1. Start **MySQL** in the XAMPP Control Panel (check your `my.ini` port — typically `3306` on standard XAMPP, or `3308` if customized; set `DB_PORT` in `backend/.env` to match).
-2. Create the `servio` database (or let `artisan migrate` prompt to create it):
+### Cloud Deployment (Docker + Azure App Service + Neon PostgreSQL)
+The `backend/Dockerfile`, `backend/docker/entrypoint.sh`, and `.github/workflows/backend-docker.yml` build a production Apache + PHP 8.4 image compatible with Neon PostgreSQL (`DB_CONNECTION=pgsql`, `DB_URL=...`, `RUN_MIGRATIONS=true`, `RUN_SEEDERS=if_empty`).
+- Mount Azure App Service persistent storage (`WEBSITES_ENABLE_APP_SERVICE_STORAGE=true`) and set `PUBLIC_STORAGE_PATH=/home/site/servio-public` so uploaded dish photos persist across container restarts.
+- Configure SMTP env vars (`MAIL_MAILER=smtp`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`, `FRONTEND_URL`) for self-serve password recovery emails.
+
+### Local Setup (SQLite / MySQL / PostgreSQL)
+1. Copy `.env.example` to `.env`, configure your database connection, and run `php artisan key:generate`.
+2. Run migrations, seed starter tables/menu (without hardcoded users), and link public storage:
    ```bat
-   mysql -h 127.0.0.1 -P 3306 -u root -e "CREATE DATABASE IF NOT EXISTS servio;"
-   ```
-3. Run migrations, seeders, and connect the public storage symlink for dish photo uploads:
-   ```bat
-   php artisan migrate:fresh --seed
+   php artisan migrate
+   php artisan servio:seed-if-empty
    php artisan storage:link
    ```
-4. Start the API server:
-   - **Localhost only:**
-     ```bat
-     php artisan serve
-     ```
-   - **Live Offline LAN Wi-Fi (tablets, phones & KDS on the same Wi-Fi):**
-     ```bat
-     php artisan serve --host=0.0.0.0 --port=8000
-     ```
-     Then point the frontend (`frontend/.env.local`) to `VITE_USE_MOCK=false` and `VITE_API_BASE_URL=http://<SERVER-LAN-IP>:8000/api`.
+3. Provision the initial Store Owner either interactively on `/setup` in the UI (`POST /api/setup/admin`) or via `SYSTEM_ADMIN_*` env vars with `php artisan servio:ensure-system-admin`.
+4. Start the API server (`php artisan serve --host=0.0.0.0 --port=8000` for Wi-Fi tablets).
 
-## Seeded Accounts & Demo Data
+## Auth, RBAC & Multi-Branch Endpoints
+- **Public & Auth:** `/api/health`, `/api/setup/status`, `/api/setup/admin`, `/api/settings`, `/api/login`, `/api/forgot-password`, `/api/reset-password`, `/api/logout`, `/api/logout-all`, `/api/sessions`, `/api/me`, `/api/change-password`.
+- **Roles:**
+  - **Store Owner (`admin`, `is_owner: true`):** Full access + branch creation/deletion + Manager account creation + `All Branches` analytics.
+  - **Manager (`admin`, `is_owner: false`):** Full operational/admin management within accessible branch(es); cannot manage branches or Admin/Owner accounts.
+  - **Hostess (`hostess`):** Tables, Take Order, Mark `Served to Table` / `Handed to Guest`, Clear Table (`served -> paid`).
+  - **Cashier (`cashier`):** Pay Bill, Take Order, edit/cancel unpaid orders, Handed to Guest (takeout), Shift Closeouts & Daily Audit.
+  - **Kitchen (`kitchen`):** Locked to paid KDS feed (`KitchenOrderResource` with financials stripped), `pending -> preparing -> ready`.
+- **Multi-Branch Context:** Authenticated unpinned Owners/Managers filter requests with `X-Branch-Id: <id|all>` or `?branch_id=`; branch-pinned staff (`branch_id != null`) are enforced server-side to their assigned branch.
 
-| Role | Name | Username | Password | Active |
-|---|---|---|---|---|
-| Admin | Maria Santos | `admin` | `admin123` | Yes |
-| Waiter / Cashier | Ana Reyes | `waiter` | `waiter123` | Yes |
-| Kitchen | Ramon Cruz | `kitchen` | `kitchen123` | Yes |
-| Waiter / Cashier | Paolo Mendoza | `waiter_paolo` | `waiter123` | Yes |
-| Kitchen | Liza Bautista | `kitchen_liza` | `kitchen123` | No (deactivated demo) |
-
-Also seeded automatically:
-- **10 dining tables** (`T-01`–`T-10`) with capacities `[2, 2, 4, 4, 6, 4, 4, 2, 6, 8]`
-- **3 categories** (`Dishes`, `Desserts`, `Drinks`) and **21 Filipino menu items** mapped to `frontend/public/` photographs (with `Chicken Curry` marked sold out for testing)
-
-## API Endpoints (40 Routes)
-
-Send `Authorization: Bearer <token>` and `Accept: application/json` on all endpoints except `GET /api/health` and `POST /api/login`. Accounts with `must_change_password = true` are restricted to `/api/me`, `/api/change-password`, and `/api/logout` until they set a personal password.
-
-| Module | Method & Endpoint | Allowed Roles | Notes |
-|---|---|---|---|
-| System | `GET /api/health` | Public (`60/min`) | DB connectivity + `Asia/Manila` server timestamp |
-| Auth | `POST /api/login` | Public (`10/min`) | Blocks inactive users (`403`); issues Sanctum Bearer token |
-| Auth | `POST /api/logout`, `GET /api/me`, `POST /api/change-password` | All active auth | Voluntary password change requires `current_password` and revokes other sessions |
-| Staff | `GET/POST/PUT/DELETE /api/users` | `admin` | Blocks self-deletion, self-deactivation, and self-role-demotion |
-| Staff | `PATCH /api/users/{id}/toggle-active`, `POST /api/users/{id}/reset-password` | `admin` | Revokes active tokens immediately |
-| Categories | `GET /api/categories`, `GET /api/categories/{id}` | All active auth | — |
-| Categories | `POST/PUT/DELETE /api/categories` | `admin` | Validates unique slug (`422`) and blocks delete if referenced (`409`) |
-| Menu | `GET /api/menu-items`, `GET /api/menu-items/{id}` | All active auth | Supports `?category_id=` and `?is_available=` |
-| Menu | `POST /api/menu-items`, `PUT` / `POST (_method=PUT) /api/menu-items/{id}`, `DELETE /api/menu-items/{id}` | `admin` | Supports `multipart/form-data` upload (JPG/PNG/WebP ≤ 5 MB) |
-| Menu | `PATCH /api/menu-items/{id}/availability` | `admin` | Toggles if empty body, or sets explicit `is_available` |
-| Tables | `GET /api/tables`, `PATCH /api/tables/{id}/occupy`, `PATCH /api/tables/{id}/release` | `waiter`, `admin` | `force: true` on `release` is `admin`-only (`403` for waiters) |
-| Orders | `GET /api/orders`, `GET /api/orders/{id}` | `waiter`, `kitchen`, `admin` | Kitchen is strictly scoped to paid `pending`/`preparing`/`ready` tickets with financials stripped; supports `?status=`, `?payment_status=`, `?order_type=`, `?active_only=`, `?date=`, `?since=`, `?per_page=` |
-| Orders | `POST /api/orders` | `waiter`, `admin` | Pay-First unpaid draft; supports `dine_in` (`allow_occupied`), `takeout`, BIR `senior`/`pwd`/`promo` discounts, and optional `Idempotency-Key` header |
-| Orders | `PUT /api/orders/{id}/items`, `POST /api/orders/{id}/add-items` | `waiter`, `admin` | Unpaid orders only (blocked once paid) |
-| Orders | `POST /api/orders/{id}/pay` | `waiter`, `admin` | Single or split `payments[]` (Cash / exact GCash & Card + `reference_no`); releases ticket to KDS while keeping dine-in table occupied |
-| Orders | `POST /api/orders/{id}/cancel` | `waiter`, `admin` | Mandatory reason; auto-records refund ledger entries if paid; frees table if no active orders remain |
-| Orders | `PATCH /api/orders/{id}/status` | `kitchen`/`admin` (`preparing`, `ready`), `waiter`/`admin` (`served`, `paid`) | Strict forward-only transitions on paid orders; logs to `order_status_logs` and syncs table on `paid` |
-| Payments | `GET /api/orders/{id}/payments` | `waiter`, `admin` | Lists charge/refund ledger and net balance |
-| Payments | `POST /api/orders/{id}/refund` | `admin` | Partial or full refund against a paid order |
-| Audit | `GET /api/orders/{id}/logs` | `waiter`, `kitchen`, `admin` | Chronological status history + KDS prep timing metrics |
-| Reports | `GET /api/reports/daily`, `GET /api/reports/sales` | `admin` | Single `?date=` or `?start_date=&end_date=` (`Asia/Manila`, max 366 days) with daily breakdown, payment splits, discounts & refunds |
-| Reports | `GET /api/dashboard` | `admin` | Today's sales, active order counts, and table summary |
-
-## CORS & LAN Access
-
-- Explicit origins are configured via `CORS_ALLOWED_ORIGINS` in `.env`.
-- `CORS_ALLOW_LAN=true` (enabled by default) also allows private RFC-1918 LAN origins (`192.168.*`, `10.*`, `172.16–31.*`, `localhost`, `127.0.0.1`) so tablets and KDS screens connect over restaurant Wi-Fi with zero manual IP reconfiguration. Set `CORS_ALLOW_LAN=false` to restrict strictly to `CORS_ALLOWED_ORIGINS`.
-
-## Running Tests
+## Daily Stock Cron & Testing
 
 ```bat
+php artisan servio:reset-daily-stock
 php artisan test
 ```

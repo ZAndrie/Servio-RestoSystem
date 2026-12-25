@@ -1,34 +1,34 @@
 # Servio Design System Specification
 
-## 1. Visual Direction: Black, White & Emerald Hospitality POS
+## 1. Visual Direction: Black, White & Warm Orange Hospitality POS
 
-Servio pairs the precision clarity of modern FinTech & POS terminals with a crisp **Black, White, and Emerald Green** triad tailored for dining rooms, checkout counters, and hot kitchen lines:
+Servio pairs the clarity of modern POS terminals with a crisp **Studio White, Obsidian Black, and Warm Orange** triad tailored for dining rooms, checkout counters, and dark kitchen displays:
 
-- **Pure white & neutral surfaces** (`--color-bg` `oklch(98.2% 0.002 165)`, `--color-surface` `#FFFFFF`), **obsidian carbon black** navigation & KDS frames (`--color-sidebar` `oklch(11.5% 0.006 165)`), and an **emerald green primary accent** (`--color-accent` `oklch(49.5% 0.155 158)` with `--color-accent-bright` `oklch(72% 0.165 158)` on dark grounds) reserved for primary transactional CTAs and focal POS states.
-- **Architectural elevation**: subtle `1px` hairlines (`--color-line`), `--shadow-card` resting elevation on cards, and `--shadow-float` reserved for modals, drawers, and dropdowns.
-- **Kitchen Display dark theme** uses obsidian surfaces (`--color-kds-bg` `oklch(12.5% 0.008 260)`) with high-contrast amber/copper/emerald status tokens (`>= 7:1`) readable from 2–3 meters.
+- **Studio white & neutral surfaces** (`--color-bg`, `--color-surface`), **obsidian black sidebar & headers** (`--color-sidebar`), and a **warm burnt-orange primary accent** (`--color-accent` on light surfaces, `--color-accent-bright` on dark surfaces) reserved for transactional CTAs and focal POS states.
+- **Architectural elevation:** subtle `1px` hairlines (`--color-line`), `--shadow-card` resting card elevation, and `--shadow-float` on dialogs and drawers.
+- **Kitchen Display dark theme:** high-contrast dark espresso surfaces (`--color-kds-bg`) with honey, cool slate, copper-orange, and berry semantic tokens (`>= 7:1` legibility).
 
-All design tokens live in a single Tailwind v4 `@theme` block inside [src/tailwind.css](../src/tailwind.css).
+All tokens live inside `@theme` in [src/tailwind.css](../src/tailwind.css).
 
 ---
 
-## 2. Color Tokens (OKLCH)
+## 2. OKLCH Color Tokens (Verified in `src/tailwind.css`)
 
-| Token | Value | Role |
+| Token | Value | Usage |
 | :--- | :--- | :--- |
-| `--color-bg` | `oklch(98.2% 0.002 165)` | Crisp neutral off-white canvas |
-| `--color-surface` | `oklch(100% 0 0)` | Pure white cards, inputs, panels |
-| `--color-ink` | `oklch(12.5% 0.006 240)` | Crisp black primary text & dark actions |
-| `--color-muted` | `oklch(44.5% 0.010 240)` | Secondary subtitles & helper copy |
-| `--color-line` | `oklch(91.2% 0.004 165)` | Crisp hairline borders & dividers |
-| `--color-sidebar` | `oklch(11.5% 0.006 165)` | Obsidian black sidebar, colophon & dark panels |
-| `--color-accent` | `oklch(49.5% 0.155 158)` | Emerald green transactional CTAs & light-surface accents |
-| `--color-accent-bright` | `oklch(72% 0.165 158)` | Luminous emerald green accents on obsidian black surfaces |
-| `--color-honey` / `-ink` / `-bg` | `78%` / `41%` / `96.5%` | Pending / Unpaid / Statutory badge status |
-| `--color-pot` / `-ink` / `-bg` | `62%` / `45%` / `96%` | Cooking / Occupied status |
-| `--color-leaf` / `-ink` / `-bg` | `58%` / `37%` / `95.5%` | Available / Ready / Paid / VAT-Exempt status |
-| `--color-berry` / `-ink` / `-bg` | `56%` / `46%` / `96%` | Cancelled / Error / Overdue (`>10m`) |
-| `--color-kds-bg` / `--color-kds-ink` | `oklch(12.5% 0.008 260)` / `oklch(97% 0.003 250)` | Kitchen Display full-screen dark board |
+| `--color-bg` | `oklch(98.4% 0.003 65)` | Warm studio off-white canvas |
+| `--color-surface` | `oklch(100% 0 0)` | Pure white cards, inputs, modals |
+| `--color-ink` | `oklch(12.5% 0.006 40)` | Crisp primary text & dark buttons |
+| `--color-muted` | `oklch(44.5% 0.010 45)` | Subtitles & supporting labels |
+| `--color-line` | `oklch(91.2% 0.006 55)` | Hairline borders & dividers |
+| `--color-sidebar` | `oklch(11.5% 0.007 38)` | Obsidian navigation rail |
+| `--color-accent` | `oklch(56.5% 0.185 44.5)` | Warm burnt-orange primary CTAs |
+| `--color-accent-bright` | `oklch(73.5% 0.182 48)` | Vibrant tangerine accents on dark rails |
+| `--color-honey` / `-ink` / `-bg` | `78%` / `41%` / `96.5%` | Unpaid / Pending / Statutory warning accents |
+| `--color-pot` / `-ink` / `-bg` | `52%` / `34%` / `95.5%` | Cooking / In-progress state |
+| `--color-leaf` / `-ink` / `-bg` | `58%` / `46%` / `96.5%` | Ready / Paid / Food ready state |
+| `--color-berry` / `-ink` / `-bg` | `56%` / `46%` / `96%` | Cancelled / Refund / Overdue (`>10m`) |
+| `--color-kds-bg` / `--color-kds-ink` | `oklch(12.5% 0.008 40)` / `oklch(97% 0.003 55)` | Full-screen Kitchen Display dark canvas |
 
 > Every status badge (`StatusBadge.vue`) pairs **color + icon + text label**.
 
@@ -36,34 +36,20 @@ All design tokens live in a single Tailwind v4 `@theme` block inside [src/tailwi
 
 ## 3. Self-Hosted Typography (100% Offline, Native `U+20B1` `₱`)
 
-All three font families are self-hosted via `@fontsource-variable` / `@fontsource` (imported in [src/main.ts](../src/main.ts)) and include native `U+20B1` (`₱`) support:
+Bundled locally in [src/main.ts](../src/main.ts) with native Philippine Peso (`₱`) glyphs:
 
-| Role | Font Family | CSS Variable | Usage |
-| :--- | :--- | :--- | :--- |
-| **Display Geometric** | `Plus Jakarta Sans Variable` | `--font-serif` / `.font-display` | Wordmark, headlines, section headings, card titles, large order totals |
-| **UI / Body Sans** | `Inter Variable` | `--font-sans` | Body copy (`15px` base), navigation, buttons, inputs, tables |
-| **Tabular Monospace** | `Geist Mono` | `--font-mono` | Order refs, timestamps, timers, currency codes, and 80 mm thermal receipts |
-
-### Scales & Radii
-- **Type Sizes**: `text-xs` (`12px`), `text-sm` (`14px`), `text-base` (`15px`), `text-lg` (`18px`), `text-xl` (`22px`), `text-2xl` (`30px`).
-- **Radii**: `--radius-input` (`8px`), `--radius-card` (`12px`), `--radius-pill` (`999px`).
+| Role | Font Family | Usage |
+| :--- | :--- | :--- |
+| **Display Geometric** | `Plus Jakarta Sans Variable` | Brand wordmark, headlines, section titles, order totals |
+| **UI / Body Sans** | `Inter Variable` | Body copy, navigation, form controls, tables |
+| **Tabular Monospace** | `Geist Mono` | Order refs (`ORD-#`), timers, timestamps, and 80 mm receipts |
 
 ---
 
-## 4. Responsive Layout & Touch Ergonomics
+## 4. Responsive Layout & 80 mm Receipt Print
 
-| Breakpoint | Shell Navigation | Take Order (`/pos`) | Tables & Admin Screens |
-| :--- | :--- | :--- | :--- |
-| **Desktop (`1280px+`)** | `224px` obsidian sidebar (`ServioLogo` + subtle glass active state) | Menu grid + docked `356px` right order panel | 4-column visual floor plan; full data tables |
-| **Tablet (`768–1279px`)** | `72px` collapsed obsidian icon rail | 2-column menu grid + docked order panel (`1024px+`) or sticky summary drawer (`768–1023px`) | 2–3 column floor plan; responsive tables |
-| **Phone (`< 768px`)** | Frosted obsidian bottom tab bar (`safe-pb-bar`) | 1-column menu cards + sticky summary bar opening bottom `BaseSheet` | 1-column cards; stacked mobile lists (zero horizontal scroll) |
-| **Kitchen Role** | Full-screen standalone KDS | — | High-contrast dark 2-column board (`New Orders` \| `Cooking Now`) + pass shelf |
-
----
-
-## 5. 80 mm Thermal Receipt Print Specification
-
-Defined in [src/tailwind.css](../src/tailwind.css) (`@media print`) and [src/components/ReceiptView.vue](../src/components/ReceiptView.vue):
-- `@page { size: 80mm auto; margin: 0; }`
-- Printable content width: **`72mm`** (`4mm` horizontal margins) with `max-w-[42ch]` **Geist Mono** tabular columns.
-- Hides all chrome (`.no-print`) and prints pure monochrome receipt details via `.receipt-print-portal`.
+- **Desktop (`1280px+`):** `224px` obsidian sidebar (`xl:`), docked POS order tray, 2–4 column cards.
+- **Tablet (`768–1279px`):** `72px` collapsed obsidian icon rail (`ServioLogo` icon + icon tooltips) and responsive grids.
+- **Phone (`< 768px`):** Frosted bottom tab bar + `More` overflow sheet + mobile cart drawer (`BaseSheet`).
+- **Kitchen Board (`/kitchen`):** Full-screen standalone 2-column dark layout with `All-day prep` strip and bottom **Ready to serve** pass shelf.
+- **80 mm Printing (`ReceiptView.vue`, `ReceiptSlip.vue`, `thermalPrinter.ts`):** Supports `@page { size: 80mm auto; margin: 0; }` browser printing (`72mm` / `42ch` Geist Mono) as well as direct ESC/POS output over WebSerial / WebUSB.

@@ -1,95 +1,51 @@
 # Servio — Staff Operations Guide
 
-A plain-English guide for waiters, cashiers, kitchen cooks, and restaurant managers using Servio during daily service.
+A plain-English guide for **Store Owners**, **Managers**, **Hostesses**, **Cashiers**, and **Kitchen Staff** using Servio during daily service.
 
 ---
 
-## 1. Signing In
+## 1. Signing In & Account Security
 
-1. Open Servio in your browser (e.g., `http://localhost:3000` or your restaurant's local Wi-Fi address).
-2. Enter your **Username** and **Password**, or tap one of the quick shift buttons in demo mode:
-   - **Ana (Waiter)** → Opens **Tables**
-   - **Ramon (Kitchen)** → Opens the **Kitchen Board**
-   - **Maria (Admin)** → Opens the **Overview** dashboard
-3. If your account is brand new or had its password reset, Servio will ask you to choose a new password before starting your shift.
-
----
-
-## 2. Waiter & Cashier Guide (**Pay First, Dine After**)
-
-Servio follows a simple **3-step flow** so every order is paid before the kitchen starts cooking:
-
-### Step 1: Choose a Table (`Tables`)
-- Open the **Tables** page to see the whole dining room at a glance:
-  - **Green (`Available`)** — Table is open and ready for guests.
-  - **Yellow (`Unpaid`)** — An order was entered, waiting for payment.
-  - **Amber (`Occupied`)** — Guests have paid and are waiting for food or dining.
-  - **Green highlight (`Food Ready`)** — Their dishes are ready at the kitchen counter!
-- **Tap any Available table** to seat the guests and jump straight into taking their order.
-
-### Step 2: Take Order (`Take Order`)
-- **Tap any dish, dessert, or drink** to add `1` straight to **Your Order** on the right (no popups!).
-- Use the **Search bar** or category pills (**All Menu**, **Dishes**, **Desserts**, **Drinks**) to find items quickly.
-- Inside **Your Order**:
-  - Tap **`+`** or **`−`** to adjust quantities, or **`×`** to remove an item (an **Undo** banner appears if removed by mistake).
-  - Tap **Add kitchen note** under a dish for special requests (e.g., *"No garlic"*, *"Less ice"*, *"Extra rice"*).
-  - Tap **Clear list** to start fresh (with an **Undo** option).
-- When finished, tap **Proceed to Payment →**.
-
-### Step 3: Collect Payment & Send to Kitchen (`Pay Bill`)
-- Confirm the itemized bill with the guest.
-- Choose **Cash**, **GCash**, or **Card**:
-  - **Cash**: Tap a quick bill button (**Exact**, **₱500**, **₱1,000**, **₱2,000**) or type the cash received. Servio automatically shows the exact **Change to give back**.
-  - **GCash / Card**: Check the guest's confirmation screen or slip for the exact amount.
-- Tap **Confirm & Send to Kitchen**.
-- The **80 mm receipt** opens right away — tap **Print 80mm receipt** and hand it to the guest. The order is now live on the **Kitchen Board**!
-- Tap **Done** to return straight to **Tables** for the next guests.
-- *Changed mind before paying?* Tap **Cancel unpaid order** at the bottom to free the table immediately.
-
-### Serving Food, Extra Orders & Clearing Tables (`Orders` & `Tables`)
-- **When food is ready**: A green banner (*"Table 7 food is ready!"*) appears on **Tables** and **Orders**. Bring the dishes out and tap **Served to Table**.
-- **If seated guests want extra food**: Tap their **Occupied** table on **Tables** → tap **Order Extra Food (Pay First)** → pick the extra dishes → collect payment for the extra items → the kitchen receives just the new items.
-- **When guests finish eating and leave**: Tap their **Occupied** table on **Tables** (or on **Orders**) and tap **Clear Table (Guests Left)**. The table immediately turns green **Available** for the next guests.
+1. Open Servio in your browser (or launch the first-run **`/setup`** screen if setting up a brand-new store to create the **Store Owner** account).
+2. Sign in with your **Email** and **Password**.
+   - Forgot your password? Click **Forgot password?** on `/login` to request a reset email (requires mail/SMTP setup on the server), or ask a **Store Owner / Manager** to reset your temporary password inside **Staff & Access**.
+3. On first sign-in with a temporary password, Servio prompts you to set a new password (**8+ characters with letters and numbers**).
+4. **Account & Active Devices:** Click your name card at the bottom of the left sidebar anytime to inspect signed-in devices, click **Sign out all devices** if a tablet was lost/left open, or update your password.
 
 ---
 
-## 3. Kitchen Staff Guide (`Kitchen Board`)
+## 2. Floor, Ordering, Billing & Serving (**Pay First, Dine After**)
 
-- The **Kitchen Board** runs full-screen in high-contrast dark mode so cooks can read it from across the kitchen.
-- **Only paid orders** appear here automatically every few seconds:
-  1. **New Orders** (left column): Tap **Start cooking** when you begin preparing a ticket.
-  2. **Cooking Now** (right column): Tap **Mark ready for pickup** once plated at the counter.
-  3. **Ready at the counter** (bottom strip): Shows tables waiting for waiters to carry out.
-- Any ticket waiting or cooking longer than **10 minutes** highlights with a **Running late** timer alert.
+### Hostess (Dining Floor & Seating)
+1. **Floor Tables (`/tables`):** Tap any **Available** table to start a dine-in order (`/pos`), tap **New Takeout** for counter orders, or tap an **Occupied** table to add extra food or clear the table once guests finish dining.
+2. **Take Order (`/pos`):** Tap dishes to add them straight to **Your Order** (use **Add kitchen note** for special requests). Tap **Proceed to Payment** (or print the **Ref Slip** `ORD-#` for the guest to pay at the counter).
+3. **Orders & Serving (`/orders`):**
+   - **Ready & Serving:** Watch for `"Table # food is ready!"`, pick up plates from the kitchen pass, tap **Served to Table** (or **Handed to Guest**), and tap **Mark Done & Clear Table** when guests leave.
+   - **In Kitchen / Payment Queue:** Track kitchen progress or unpaid tickets without cluttering ready plates.
+4. **Order Archive (`/orders/archive`):** Look up past orders and reprint receipts when needed.
 
----
-
-## 4. Manager / Admin Guide
-
-### Overview & Sales (`Overview` / `Sales`)
-- Check **Today's sales**, **Paid orders**, **Occupied tables**, and **Average bill** at a glance.
-- Pick a date range to review **How guests paid** (Cash, GCash, Card) and **Most ordered dishes**. Tap **Show orders** or **Show all** to expand full breakdowns.
-
-### Managing the Menu (`Menu`)
-- **Mark Sold Out instantly**: Flip the **Available / Sold out** switch on any dish — waiter screens disable that dish right away.
-- **Add a New Dish (with Photo Upload)**:
-  1. Tap **+ Add New Dish**.
-  2. Click **Click to upload a photo** (or drag and drop a JPG, PNG, or WebP image up to 5 MB) to preview how it will look on waiter screens.
-  3. Enter the dish name, category, price, optional note, and Popular toggle, then tap **Add to menu**.
-- **Edit a Dish**: Tap **Edit** on any row to change its photo, name, or price. Price changes apply only to future orders — past receipts never change.
-
-### Managing Staff (`Staff`)
-- Tap **+ Add Staff** to create an account with a role (**Waiter / Cashier**, **Kitchen**, or **Admin**) and temporary password.
-- Flip the **Active / Inactive** switch to turn off access for former staff without deleting any historical sales or order records.
-- Tap **Reset password** to issue a fresh temporary password.
+### Cashier (Counter Checkout & Shift Drawer)
+1. **Pay Bill (`/payment`):** Enter the customer's **Order Reference Number** (`ORD-#`) or click an order under **Waiting for Payment**.
+   - Apply **Senior Citizen / PWD (20% + VAT-exempt)** or active **Preset Promos** if eligible.
+   - Collect **Cash** (with automatic change calculation), **GCash**, or **Card** (including split payments), then tap **Confirm & Send to Kitchen**.
+   - Print the **80 mm receipt** (opens automatically if **Auto-print** is turned on in Store Settings).
+2. **Take Order / Extra Food / Unpaid Edits:** Can also take orders, add dishes to unpaid bills, or cancel unpaid orders before payment.
+3. **Daily Records (`/admin/operations`):** Review today's completed orders and submit your **Cash Count** (Shift Closeout) at end of shift.
 
 ---
 
-## 5. Quick Troubleshooting
+## 3. Kitchen Staff (`Kitchen Board` at `/kitchen`)
 
-| Issue | Fix |
-| :--- | :--- |
-| Windows PowerShell says `npm.ps1 cannot be loaded` | Run `npm.cmd run dev` inside the `frontend` folder, or run `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned` once. |
-| `npm error Could not read package.json` | Make sure your terminal is inside `Servio/frontend` (`cd frontend`) before running `npm run dev`. |
-| Thermal receipt prints too small or clipped | In the browser Print dialog, select your 80 mm thermal printer, set **Margins: None**, and keep **Scale: 100%**. |
-| Connecting tablets on restaurant Wi-Fi | Start the server on the host PC (`npm run dev -- --host` or Nginx serving `dist/`) and open `http://<host-local-ip>:3000` on each tablet. |
+- Runs full-screen in dark high-contrast mode with prices hidden:
+  - A gentle **chime** and yellow highlight alert you when a newly paid ticket lands (toggle **Sound On / Muted** anytime, or tap **Refresh**).
+  - Use the **All-day prep** bar at the top to see total portions across active tickets for batch cooking.
+  - Tap **Start cooking** (`New Orders` -> `Cooking Now`), then tap **Ready to Serve** once plated at the pass.
+
+---
+
+## 4. Store Owner & Manager Guide
+
+- **Overview & Sales Report (`/admin/dashboard`, `/admin/reports`):** Monitor live sales, table occupancy, payment breakdowns, 24-hour busy periods, print full-page/receipt sales summaries, or download spreadsheet exports (plus clickable **Branch Comparison** cards when managing 2+ branches).
+- **Menu & Promos (`/admin/menu`):** Add/edit dishes with photo uploads, toggle **Sold Out**, set daily portion limits + **Auto-refill daily** templates (**Reset Opening Stock** refills tracked dishes in one tap), manage branch-specific stock/price overrides when multi-branch is enabled, and configure reusable checkout promos.
+- **Staff & Access (`/admin/users`):** Create staff accounts, assign branches, reset temporary passwords, and deactivate former staff cleanly without erasing historical order attribution. *(Only the Store Owner can create/manage Manager accounts.)*
+- **Store Settings (`/admin/settings`):** Update store name/address/TIN, toggle 12% VAT & dine-in service charge %, pair a direct **80 mm Serial/USB thermal printer** + **Auto-print**, and add/manage **Branch Locations** (Store Owner only). Switch branches anytime using the sidebar selector or filter dropdowns.

@@ -1,20 +1,20 @@
 # Servio — Backend Architecture, Hardening & Implementation Report
 
-**Document Scope:** Complete technical reference for the Servio Laravel 12 REST API (`backend/`), aligned with the *Servio Project Analysis & Technical Specification Report (Rev 2.0)* and extended commercial Admin Suite operations.  
-**Date:** December 13, 2026  
-**Verification Baseline:** **47 / 47 PHPUnit tests passing (823 assertions)** across 8 test suites; all 20 migrations verified for clean `migrate:reset` and `migrate` round-trip.
+**Document Scope:** Complete technical reference for the Servio Laravel 12 REST API (`backend/`), covering core POS/KDS operations, security hardening, thermal print settings, self-serve password recovery, and multi-branch isolation.  
+**Date:** December 25, 2026  
+**Verification Baseline:** **54 / 54 PHPUnit tests passing** across 10 test suites (including multi-branch isolation, self-serve password reset, and clean `migrate:reset` + `migrate` round-trip).
 
 ---
 
 ## 1. Executive Summary
 
-Servio is a LAN-first **Pay-First, Dine-After** Restaurant Order Management System, Point of Sale (POS), and Kitchen Display System (KDS) built on three tiers:
+Servio is a **Pay-First, Dine-After** Restaurant Order Management System, Point of Sale (POS), and Kitchen Display System (KDS) deployable both in cloud (`Vercel` + `Azure App Service Docker` + `Neon PostgreSQL`) and offline restaurant LAN (`MySQL 8 / MariaDB 10.4+` / `SQLite`):
 
 | Tier | Stack | Responsibility |
 | :--- | :--- | :--- |
-| **Frontend SPA** | Vue 3.5 + TypeScript + `@vuetify/v0` + Tailwind v4 | Visual dining room, one-tap POS, upfront billing & 80 mm thermal receipts, full-screen dark KDS, menu/stock/promo/table/staff management, shift closeouts, sales & BIR insights |
-| **Backend API** | Laravel 12 (PHP 8.2+) + Laravel Sanctum 4.5 | Stateless Bearer-token REST API, email auth, System Admin (Owner) vs. Manager hierarchy, RBAC & security middleware, server-side pricing & BIR VAT/service charge/discounts, atomic locking, daily stock auto-86, split payments/refunds, shift closeouts, insights & audit logs |
-| **Database** | MySQL 8 / MariaDB 10.4+ (InnoDB, `Asia/Manila` UTC+8) | 11 normalized domain tables + Sanctum token table across 20 migrations with strict referential integrity and operational composite indexes |
+| **Frontend SPA** | Vue 3.5 + TypeScript + `@vuetify/v0` + Tailwind CSS v4 | Visual dining room, one-tap POS, upfront billing & 80 mm browser/WebSerial/WebUSB thermal receipts, full-screen dark KDS, separated Orders & Order Archive, menu/stock/branch overrides/promo/staff management, multi-branch switching, shift closeouts, and active session controls |
+| **Backend API** | Laravel 12 (PHP 8.4) + Laravel Sanctum 4 | Stateless Bearer-token REST API, email auth + forgot/reset password, System Admin (Owner) vs. Manager hierarchy, RBAC & branch scoping middleware, server-side pricing & BIR VAT/service charge/discounts, atomic locking, multi-branch daily stock resets, split payments/refunds, shift closeouts, insights & audit logs |
+| **Database** | PostgreSQL (Neon) / MySQL 8 / MariaDB / SQLite (`Asia/Manila` UTC+8) | **13 domain tables** (`users`, `branches`, `branch_menu_items`, `categories`, `menu_items`, `tables`, `orders`, `order_items`, `payments`, `order_status_logs`, `store_settings`, `promos`, `shift_closeouts`) + Sanctum & password reset tables |
 
 ### Key Architectural Guarantees
 - **Pay-First Gate:** Orders created via `POST /api/orders` start as `payment_status = 'unpaid'`. Kitchen clients are strictly blocked server-side from viewing unpaid tickets and from starting prep until payment is settled.
@@ -264,18 +264,15 @@ erDiagram
 
 ---
 
-## 7. Frontend Alignment Notes (For Future Frontend Updates)
+## 7. Implemented Post-Phase-6 Extensions & Verification Notes
 
-To keep backend changes isolated from `frontend/`, the following frontend UI updates are noted for the frontend developer when syncing with Phase 6 Authentication & Security Hardening:
+The following capabilities were completed and verified beyond the original Phase 6 baseline:
 
-1. **Password Policy UI Sync (`min:8` + Letters & Numbers + No Reuse):**
-   - Update `minlength="6"` → `minlength="8"`, placeholder text (`"At least 8 characters (letters & numbers)"`), and client-side validation checks (`length >= 8`, `/[a-zA-Z]/`, `/\d/`) in:
-     - `frontend/src/views/LoginView.vue` (forced password change modal)
-     - `frontend/src/views/SetupView.vue` (first-run System Admin setup form)
-     - `frontend/src/views/UsersView.vue` (Create Staff / Admin & Reset Temporary Password dialogs)
-   - Note: The backend already enforces this authoritatively and returns clear `422` validation messages if a weaker or reused password is submitted.
-2. **Multi-Device Session Management (Optional UI Enhancement):**
-   - Wire `GET /api/sessions` (list active sessions with `abilities`, `last_used_at`, `expires_at`, `is_current`) and `POST /api/logout-all` (**"Sign out all devices"**) into staff/admin account controls.
-3. **Token Expiry & Rate-Limit Feedback:**
-   - `POST /api/login` and `POST /api/setup/admin` now return `expires_at` (ISO-8601).
-   - Rate-limited responses (`429 Too Many Requests`) return a user-friendly `message` field that existing toast/error handlers can display directly.
+1. **Multi-Branch Store Management (`branches`, `branch_menu_items`, `BranchContext`):**
+   - Branch CRUD (`GET/POST/PUT/DELETE /api/branches` — Owner-only writes), starter floor table provisioning, and composite `(branch_id, table_number)` uniqueness.
+   - Branch scoping across `users`, `tables`, `orders`, `shift_closeouts`, dashboard `branch_breakdown`, and per-branch catalog overrides (`daily_stock`, `default_daily_stock`, `is_available`, and `price_override`), plus multi-branch CLI reset (`servio:reset-daily-stock`).
+2. **Self-Serve Password Recovery & Frontend Session Sync:**
+   - `POST /api/forgot-password` and `POST /api/reset-password` (returning `503` in production if `MAIL_MAILER` is unconfigured), revoking all active Sanctum tokens upon reset.
+   - Frontend now enforces the `min:8` + letters + numbers policy across all password forms, wires `GET /api/sessions` + `POST /api/logout-all` via the **Account & Active Devices** modal, tracks `expires_at`, and formats `429 Retry-After` messages cleanly.
+3. **Thermal Receipt Settings (`store_settings`):**
+   - Persists `receipt_print_mode` (`browser` | `thermal`) and `auto_print_receipt` alongside VAT, service charge, and store receipt details.

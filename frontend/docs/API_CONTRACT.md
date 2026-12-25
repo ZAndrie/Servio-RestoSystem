@@ -1,141 +1,68 @@
 # Servio Frontend ↔ Laravel Backend API Contract
 
-This document specifies every HTTP endpoint, header, payload, and business-rule invariant expected by the Servio frontend when `VITE_USE_MOCK=false`.
+This document summarizes the HTTP endpoints, headers, and invariants used by the Servio frontend when `VITE_USE_MOCK=false`.
 
-All requests are sent via the shared Axios instance in [src/services/api.ts](file:///c:/Users/BESAÑEZ_IAS2/Desktop/Servio/frontend/src/services/api.ts) (`timeout: 8000ms`, `Accept: application/json`).
+All requests use the shared Axios client in [src/services/api.ts](../src/services/api.ts) (`timeout: 15000ms`, `Accept: application/json`).
 
 ---
 
-## 1. Authentication & Headers
+## 1. Headers & Session Lifecycle
 
-- **Base URL**: Configured by `VITE_API_BASE_URL` (default `http://localhost:8000/api`).
-- **Bearer Token**: Automatically attached from `localStorage.getItem('servio_token')` as `Authorization: Bearer <token>`.
-- **401 Handling**: Any `401 Unauthorized` response clears `servio_token` and `servio_user` and redirects to `/login`.
+- **Base URL:** `VITE_API_BASE_URL` (e.g. `https://<backend>/api` or `http://localhost:8000/api`).
+- **Authorization:** `Authorization: Bearer <sanctum_token>` from `localStorage`.
+- **Multi-Branch Scope:** `X-Branch-Id: <branchId | all>` attached automatically from `servio_active_branch`.
+- **Idempotency:** `Idempotency-Key` sent on order creation (`POST /orders`) and shift closeouts (`POST /shift-closeouts`).
+- **401 & 429 Handling:** Any `401` clears local session and redirects to `/login`; `429` inspects `Retry-After` seconds to show clear wait guidance.
 
-### Endpoints — Auth (`src/stores/auth.ts`)
+---
 
-| Method | Path | Request Body | Expected Response |
+## 2. Setup, Auth & Multi-Device Sessions
+
+| Method | Path | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/setup/status` | Check whether initial Store Owner provisioning is still needed (`needs_setup`) |
+| `POST` | `/setup/admin` | One-time Store Owner account creation (`{ name, email, password, password_confirmation }`) -> `{ token, expires_at, user }` |
+| `POST` | `/login` | Email sign-in (`{ email, password }`) -> `{ token, expires_at, user }` (HTTP `403` if inactive) |
+| `POST` | `/forgot-password` | Request password reset email (`503` in production until mail/SMTP is configured) |
+| `POST` | `/reset-password` | Complete reset with token, email, password, confirmation (revokes all prior tokens) |
+| `GET` | `/me` | Validate token and refresh current user + branch profile |
+| `POST` | `/change-password` | Update password & clear `must_change_password` (requires `current_password` when voluntary) |
+| `GET` | `/sessions` | List active Sanctum device sessions (`id`, `name`, `abilities`, `is_current`, `last_used_at`, `expires_at`) |
+| `POST` | `/logout` | Revoke current access token |
+| `POST` | `/logout-all` | Revoke **all** active Sanctum tokens for the signed-in user |
+
+---
+
+## 3. Branches, Store Settings & Floor Tables
+
+| Method | Path | Access | Notes |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/login` | `{ "username": "waiter", "password": "..." }` | `{ "token": "<sanctum_token>", "user": User }` |
-| `POST` | `/logout` | *(empty)* | `200 OK` / `204 No Content` |
-| `POST` | `/change-password` | `{ "password": "<new_password>" }` | `200 OK` (clears `must_change_password`) |
-
-> Reject logins for deactivated accounts (`is_active === false`) with HTTP `403` and `{ "message": "..." }`.
+| `GET` | `/branches` | All auth | Returns all branches for unpinned Owners/Managers or only the staff member's assigned branch |
+| `POST/PUT/DELETE` | `/branches` | Store Owner (`is_owner`) | Create (optional `seed_default_tables` `T-01`..`T-08`), edit VAT/service charge/TIN/receipt details, delete unused non-default branches |
+| `GET / PUT` | `/settings` | Public `GET` / Admin `PUT` | Active branch/store branding, VAT, dine-in service charge, `receipt_print_mode` (`browser` \| `thermal`), `auto_print_receipt` |
+| `GET` | `/tables` | Hostess, Cashier, Admin | Branch-scoped table list + active order reference |
+| `POST/PUT/DELETE` | `/tables` | Admin | Manage branch tables (`(branch_id, table_number)` composite unique) |
+| `PATCH` | `/tables/{id}/occupy` | Hostess, Admin | Lock table with `order_id` |
+| `PATCH` | `/tables/{id}/release` | Hostess, Admin | Release table (Admin-only `force: true` override if unserved food remains) |
 
 ---
 
-## 2. Tables & Floor Management (`src/services/tableService.ts`)
+## 4. Categories, Menu Catalog & Daily Stock
 
-| Method | Path | Request Body | Expected Response |
+| Method | Path | Access | Notes |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/tables` | — | `DiningTable[]` |
-| `PATCH` | `/tables/{tableId}/occupy` | `{ "order_id": 204, "order_ref": "ORD-1204" }` | `DiningTable` |
-| `PATCH` | `/tables/{tableId}/release` | *(empty)* | `DiningTable` |
-
-### `DiningTable` Shape
-```json
-{
-  "id": 4,
-  "table_number": "T-04",
-  "capacity": 4,
-  "status": "available",
-  "active_order_id": null,
-  "active_order_ref": null
-}
-```
+| `GET` | `/categories`, `/menu-items` | All auth | Applies active branch's overrides (`price`, `is_available`, `daily_stock`) and runs daily Manila stock reset check |
+| `POST` | `/categories`, `/menu-items` | Admin | Create categories or dishes (`multipart/form-data` supports JPG/PNG/WebP `<= 5 MB`) |
+| `PUT` / `POST (_method=PUT)` | `/menu-items/{id}` | Admin | Update shared base dish fields & uploaded photo (`remove_image` supported) |
+| `PATCH` | `/menu-items/{id}/availability` | Admin | Toggle availability on active branch (base catalog or `branch_menu_items` override) |
+| `PATCH` | `/menu-items/{id}/stock` | Admin | Update `daily_stock`, `default_daily_stock`, `low_stock_threshold`, and optional secondary-branch `price_override` |
+| `POST` | `/menu-items/reset-daily-stock` | Admin | One-tap reset of opening portions for active branch (CLI `servio:reset-daily-stock` resets all active branches) |
 
 ---
 
-## 3. Menu Catalog & Dish Photo Upload (`src/services/menuService.ts`)
+## 5. Orders, Split Pay, KDS, Closeouts & Reports
 
-| Method | Path | Content-Type | Request Payload | Expected Response |
-| :--- | :--- | :--- | :--- | :--- |
-| `GET` | `/categories` | — | — | `Category[]` |
-| `GET` | `/menu-items` | — | — | `MenuItem[]` |
-| `PATCH` | `/menu-items/{itemId}/availability` | `application/json` | *(empty — toggles availability)* | `{ "is_available": false }` |
-| `POST` | `/menu-items` | `application/json` **or** `multipart/form-data` | Dish fields + optional `image` file | `MenuItem` |
-| `PUT` / `POST` (`_method=PUT`) | `/menu-items/{itemId}` | `application/json` **or** `multipart/form-data` | Dish fields + optional `image` file | `MenuItem` |
-
-### Multipart Dish Image Upload Details
-When an admin attaches a photo (`JPG`, `PNG`, or `WebP`, max `5 MB`) in [MenuManagementView.vue](file:///c:/Users/BESAÑEZ_IAS2/Desktop/Servio/frontend/src/views/MenuManagementView.vue):
-- **Create**: Sends `POST /api/menu-items` as `multipart/form-data` with fields `name`, `category_id`, `price`, `description`, `is_popular` (`"1"` / `"0"`), and `image` (`File`).
-- **Update**: Uses Laravel's standard method spoofing (`POST /api/menu-items/{id}` with `_method=PUT` in `FormData`) so PHP parses uploaded files cleanly on updates.
-- **Returned `image` URL**: Return either a relative path (e.g. `/storage/menu/dish.jpg`) or full LAN URL accessible from all tablets on Wi-Fi.
-
-### `MenuItem` Shape
-```json
-{
-  "id": 1,
-  "category_id": 1,
-  "name": "Sinigang na Baboy",
-  "description": "Tender pork ribs simmered in fresh tamarind broth.",
-  "price": 345.00,
-  "is_available": true,
-  "is_popular": true,
-  "image": "/storage/menu/sinigang.jpg"
-}
-```
-
----
-
-## 4. Orders, Kitchen & Pay-First Payment (`src/services/orderService.ts`)
-
-| Method | Path | Request Body | Expected Response |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/orders` | — *(polled every 3.5s)* | `Order[]` |
-| `POST` | `/orders` | `{ "table_id": 4, "items": [{ "menu_item_id": 1, "quantity": 1, "notes": "More broth" }] }` | `Order` (`payment_status: "unpaid"`, `status: "pending"`) |
-| `POST` | `/orders/{orderId}/pay` | `{ "payment_method": "cash", "amount_paid": 500.00 }` | `Order` (`payment_status: "paid"`, `status: "pending"`, `change_amount: 80.00`) |
-| `PATCH` | `/orders/{orderId}/status` | `{ "status": "preparing" \| "ready" \| "served" \| "paid" }` | `Order` |
-| `POST` | `/orders/{orderId}/cancel` | `{ "reason": "Guest changed mind", "cancelled_by": 2 }` | `Order` (`status: "cancelled"`) |
-| `POST` | `/orders/{orderId}/add-items` | `{ "items": [{ "menu_item_id": 17, "quantity": 1, "notes": "Less ice" }] }` | `Order` *(optional legacy add-on endpoint)* |
-
-### Critical Pay-First, Dine-After Backend Rules
-1. **Server-Side Pricing & Snapshotting**: Never trust client-calculated totals. Look up `menu_items.price` on the server, snapshot it into `order_items.unit_price`, and compute `orders.total` on the server.
-2. **Optional Service Charge**: The frontend only displays a `"Service charge"` row if `order.service_charge` is returned with a value `> 0`.
-3. **Separate `payment_status` vs. Kitchen `status`**:
-   - `POST /orders` creates the ticket with `payment_status = "unpaid"` and `status = "pending"`.
-   - `POST /orders/{id}/pay` validates `amount_paid >= total` (exact amount for `gcash`/`card`), sets `payment_status = "paid"`, keeps `status = "pending"` so the ticket enters the Kitchen Board, and **leaves the table occupied**.
-   - Kitchen advances `status`: `pending` → `preparing` → `ready`. Waiter marks `served`.
-   - When guests leave, frontend calls `PATCH /orders/{id}/status` with `{ "status": "paid" }` and `PATCH /tables/{tableId}/release`.
-4. **Timezone**: Business-day analytics boundaries should use `Asia/Manila` (`UTC+8`).
-
-### `Order` Shape
-```json
-{
-  "id": 204,
-  "order_ref": "ORD-1204",
-  "table_id": 4,
-  "table_number": "T-04",
-  "user_id": 2,
-  "server_name": "Ana Reyes",
-  "status": "pending",
-  "payment_status": "paid",
-  "service_charge": null,
-  "total": 420.00,
-  "payment_method": "cash",
-  "amount_paid": 500.00,
-  "change_amount": 80.00,
-  "paid_at": "2026-11-22T09:26:50.000Z",
-  "created_at": "2026-11-22T09:26:50.000Z",
-  "items": [
-    {
-      "menu_item_id": 1,
-      "name": "Sinigang na Baboy",
-      "unit_price": 345.00,
-      "quantity": 1,
-      "notes": ""
-    }
-  ]
-}
-```
-
----
-
-## 5. Staff & User Management (`src/services/userService.ts`)
-
-| Method | Path | Request Body | Expected Response |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/users` | — | `User[]` |
-| `POST` | `/users` | `{ "name": "...", "username": "...", "role": "waiter", "password": "..." }` | `User` (`must_change_password: true`) |
-| `PATCH` | `/users/{userId}/toggle-active` | *(empty — toggles `is_active`)* | `User` |
-| `POST` | `/users/{userId}/reset-password` | `{ "password": "<temp_password>" }` | `200 OK` (sets `must_change_password: true`) |
+- **Orders & Checkout:** `GET /orders` (filterable by `search`, `start_date`, `end_date`, `active_only`, `status`, `payment_status`), `GET /orders/reference/{orderRef}`, `POST /orders`, `PUT /orders/{id}/items`, `POST /orders/{id}/add-items`, `POST /orders/{id}/pay` (Cash, GCash, Card, split `payments[]`), `POST /orders/{id}/cancel`, `PATCH /orders/{id}/status` (forward-only `pending -> preparing -> ready -> served -> paid`), `POST /orders/{id}/refund` (Admin), `GET /orders/{id}/payments`, `GET /orders/{id}/logs`.
+- **Promos & Closeouts:** `GET/POST/PUT/DELETE /promos`, `PATCH /promos/{id}/toggle`; `GET/POST /shift-closeouts` (branch-scoped Z-reading & cash variance with `Idempotency-Key`).
+- **Reports & Dashboard:** `GET /dashboard` (includes `branch_breakdown` under `X-Branch-Id: all`), `GET /reports/daily`, `GET /reports/sales`, `GET /reports/insights`, `GET /reports/audit`.
+- **Staff:** `GET/POST/PUT/DELETE /users`, `PATCH /users/{id}/toggle-active`, `POST /users/{id}/reset-password` (Store Owner exclusivity for `admin` accounts and cross-branch manager safeguards enforced server-side).
