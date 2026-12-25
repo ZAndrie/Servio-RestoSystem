@@ -480,7 +480,7 @@ watch(() => route.fullPath, () => {
 const mobileNavItems = computed<NavItem[]>(() => {
   if (authStore.isAdmin) {
     const management = navGroups.value[0]?.items ?? []
-    const orders = navGroups.value[1]?.items[0]
+    const orders = navGroups.value[1]?.items.find((i) => i.to === '/orders')
     return orders ? [management[0]!, orders, management[2]!, management[3]!] : management.slice(0, 4)
   }
   return navGroups.value[0]?.items ?? []
@@ -500,8 +500,8 @@ const isNavActive = (item: NavItem) => {
   if (item.matchPrefix === '/payment') {
     return route.path.startsWith('/payment')
   }
-  if (authStore.isAdmin && item.matchPrefix === '/orders') {
-    return ['/orders', '/payment', '/pos'].some((p) => route.path.startsWith(p))
+  if (item.matchPrefix === '/orders') {
+    return route.path.startsWith('/orders') || (authStore.isAdmin && route.path.startsWith('/pos'))
   }
   return route.path === item.to
 }
