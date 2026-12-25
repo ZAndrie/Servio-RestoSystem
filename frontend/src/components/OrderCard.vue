@@ -40,7 +40,12 @@
             </span>
             <span
               v-if="showBranchTag"
-              class="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[5px] bg-[var(--color-bg)] border border-[var(--color-line)] text-[var(--color-muted)]"
+              class="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[5px] border"
+              :class="
+                kds
+                  ? 'bg-[var(--color-kds-bg)] border-[var(--color-kds-line)] text-[var(--color-kds-muted)]'
+                  : 'bg-[var(--color-bg)] border-[var(--color-line)] text-[var(--color-muted)]'
+              "
             >
               {{ order.branch?.code }}
             </span>
@@ -196,9 +201,8 @@ const { now, start, stop } = useTicker()
 const showAllItems = ref(false)
 const showBranchTag = computed(
   () =>
-    !props.kds &&
     branchStore.hasMultipleBranches &&
-    branchStore.selectedScope === 'all' &&
+    branchStore.activeBranchId === null &&
     Boolean(props.order.branch?.code),
 )
 

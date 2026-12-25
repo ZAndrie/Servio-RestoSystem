@@ -6,7 +6,7 @@
     <img
       :src="imgSrc"
       :alt="altText"
-      :class="imgClass"
+      :class="[imgClass, dark ? 'mix-blend-multiply' : '']"
       class="object-contain select-none"
       decoding="async"
     />
@@ -45,7 +45,9 @@ const wrapperClass = computed(() => {
         : props.size === 'lg'
           ? 'w-12 h-12 rounded-[10px] p-1'
           : 'w-10 h-10 rounded-[9px] p-0.5'
-    return `${dim} bg-white ${props.dark ? 'border border-white/15 shadow-xs' : 'border border-[var(--color-line)] shadow-xs'}`
+    return props.dark
+      ? `${dim} bg-[#F4ECE1] border border-[#E7D8C3]/35 shadow-xs`
+      : `${dim} bg-white border border-[var(--color-line)] shadow-xs`
   }
 
   const pad =
@@ -56,7 +58,7 @@ const wrapperClass = computed(() => {
         : 'px-2.5 py-1 rounded-[9px]'
 
   return props.dark
-    ? `${pad} bg-white/95 border border-white/20 shadow-xs`
+    ? `${pad} bg-[#F4ECE1] border border-[#E7D8C3]/35 shadow-xs`
     : `${pad} bg-white border border-transparent`
 })
 

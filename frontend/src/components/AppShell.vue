@@ -400,6 +400,7 @@ const navGroups = computed<NavGroup[]>(() => {
             badge: ordersStore.activeOrders.length,
           },
           { label: 'Floor Tables', shortLabel: 'Tables', to: '/tables', matchPrefix: '/tables', icon: 'table' },
+          { label: 'Kitchen Board', shortLabel: 'Kitchen', to: '/kitchen', matchPrefix: '/kitchen', icon: 'cooking' },
         ],
       },
     ]

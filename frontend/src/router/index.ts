@@ -117,7 +117,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/KitchenView.vue'),
     meta: {
       requiresAuth: true,
-      roles: ['kitchen'],
+      roles: ['kitchen', 'admin'],
       fullScreen: true,
       title: 'Kitchen Board | Servio',
       description: 'Clear kitchen cooking board for paid incoming orders.',
