@@ -106,8 +106,20 @@ const routes: RouteRecordRaw[] = [
     meta: {
       requiresAuth: true,
       roles: ['hostess', 'cashier', 'admin'],
-      title: 'Active Orders | Servio',
+      title: 'Orders & Serving | Servio',
       description: 'Track unpaid, cooking, and ready-to-serve orders across dining tables.',
+      noindex: true,
+    },
+  },
+  {
+    path: '/orders/archive',
+    name: 'orders-archive',
+    component: () => import('@/views/OrderArchiveView.vue'),
+    meta: {
+      requiresAuth: true,
+      roles: ['hostess', 'cashier', 'admin'],
+      title: 'Order Archive | Servio',
+      description: 'Search past paid and cancelled orders, reprint receipts, and review order timelines.',
       noindex: true,
     },
   },

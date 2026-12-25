@@ -388,6 +388,7 @@ const navGroups = computed<NavGroup[]>(() => {
             badgeTone: 'amber',
           },
           { label: 'Shift & Records', shortLabel: 'Records', to: '/admin/operations', matchPrefix: '/admin/operations', icon: 'shield' },
+          { label: 'Order Archive', shortLabel: 'Archive', to: '/orders/archive', matchPrefix: '/orders/archive', icon: 'layers' },
           { label: 'Store Settings', shortLabel: 'Store', to: '/admin/settings', matchPrefix: '/admin/settings', icon: 'settings' },
         ],
       },
@@ -404,7 +405,7 @@ const navGroups = computed<NavGroup[]>(() => {
             badgeTone: 'amber',
           },
           {
-            label: 'Orders & Archive',
+            label: 'Orders & Serving',
             shortLabel: 'Orders',
             to: '/orders',
             matchPrefix: '/orders',
@@ -435,11 +436,19 @@ const navGroups = computed<NavGroup[]>(() => {
           },
           { label: 'Take Order', shortLabel: 'Order', to: '/pos', matchPrefix: '/pos', icon: 'dish' },
           {
-            label: 'Orders',
+            label: 'Orders & Serving',
+            shortLabel: 'Orders',
             to: '/orders',
             matchPrefix: '/orders',
             icon: 'clock',
             badge: readyCount,
+          },
+          {
+            label: 'Order Archive',
+            shortLabel: 'Archive',
+            to: '/orders/archive',
+            matchPrefix: '/orders/archive',
+            icon: 'layers',
           },
           {
             label: 'Daily Records',
@@ -453,18 +462,26 @@ const navGroups = computed<NavGroup[]>(() => {
     ]
   }
 
-  // Hostess flow: 1. Tables -> 2. Take Order -> 3. Orders
+  // Hostess flow: 1. Tables -> 2. Take Order -> 3. Orders -> 4. Archive
   return [
     {
       items: [
         { label: 'Tables', to: '/tables', matchPrefix: '/tables', icon: 'table' },
         { label: 'Take Order', shortLabel: 'Order', to: '/pos', matchPrefix: '/pos', icon: 'dish' },
         {
-          label: 'Orders',
+          label: 'Orders & Serving',
+          shortLabel: 'Orders',
           to: '/orders',
           matchPrefix: '/orders',
           icon: 'clock',
           badge: readyCount,
+        },
+        {
+          label: 'Order Archive',
+          shortLabel: 'Archive',
+          to: '/orders/archive',
+          matchPrefix: '/orders/archive',
+          icon: 'layers',
         },
       ],
     },
@@ -500,8 +517,11 @@ const isNavActive = (item: NavItem) => {
   if (item.matchPrefix === '/payment') {
     return route.path.startsWith('/payment')
   }
+  if (item.matchPrefix === '/orders/archive') {
+    return route.path.startsWith('/orders/archive')
+  }
   if (item.matchPrefix === '/orders') {
-    return route.path.startsWith('/orders') || (authStore.isAdmin && route.path.startsWith('/pos'))
+    return route.path === '/orders' || (authStore.isAdmin && route.path.startsWith('/pos'))
   }
   return route.path === item.to
 }

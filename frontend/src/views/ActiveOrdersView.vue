@@ -111,25 +111,8 @@
           {{ ordersStore.unpaidOrders.length }}
         </span>
       </button>
-
-      <button
-        type="button"
-        role="tab"
-        :aria-selected="viewMode === 'archive'"
-        class="min-h-[38px] px-3.5 sm:px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui cursor-pointer inline-flex items-center gap-1.5"
-        :class="
-          viewMode === 'archive'
-            ? 'bg-[#0F1115] text-white'
-            : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
-        "
-        @click="switchViewMode('archive')"
-      >
-        <BaseIcon name="receipt" :size="14" />
-        <span>Past Orders &amp; Receipts</span>
-      </button>
     </div>
 
-    <template v-if="viewMode !== 'archive'">
     <!-- Ready-for-Pickup Callout Banner (calm, high signal, one dominant alert) -->
     <section
       v-if="ordersStore.kdsReadyOrders.length > 0 && !(viewMode === 'serving' && servingFilter === 'ready')"
@@ -443,186 +426,6 @@
         </template>
       </OrderCard>
     </div>
-    </template>
-
-    <!-- Past Orders & Receipts Archive -->
-    <section v-else aria-label="Past orders archive" class="space-y-4">
-      <form
-        class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
-        @submit.prevent="loadArchiveOrders"
-      >
-        <div class="sm:col-span-5 space-y-1">
-          <label for="archive-search" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-            Search orders or payment ref
-          </label>
-          <div class="relative">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)] pointer-events-none">
-              <BaseIcon name="search" :size="15" />
-            </span>
-            <input
-              id="archive-search"
-              v-model="archiveSearch"
-              type="text"
-              placeholder="ORD-#, guest name, table, GCash/Card ref..."
-              class="w-full min-h-[40px] pl-9 pr-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div class="sm:col-span-2 space-y-1">
-          <label for="archive-start" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-            From
-          </label>
-          <input
-            id="archive-start"
-            v-model="archiveStartDate"
-            type="date"
-            class="w-full min-h-[40px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-          />
-        </div>
-
-        <div class="sm:col-span-2 space-y-1">
-          <label for="archive-end" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-            To
-          </label>
-          <input
-            id="archive-end"
-            v-model="archiveEndDate"
-            type="date"
-            class="w-full min-h-[40px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-          />
-        </div>
-
-        <div class="sm:col-span-3 flex items-center gap-2">
-          <BaseButton type="submit" variant="primary" size="md" custom-class="flex-1" :loading="isLoadingArchive">
-            Search
-          </BaseButton>
-          <BaseButton type="button" variant="outline" size="md" @click="resetArchiveFilters">
-            Reset
-          </BaseButton>
-        </div>
-      </form>
-
-      <!-- Status filter pills + pagination summary -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-1.5" role="group" aria-label="Filter past orders">
-          <button
-            v-for="pill in [
-              { label: 'All History', value: 'all' },
-              { label: 'Paid / Completed', value: 'paid' },
-              { label: 'Cancelled', value: 'cancelled' },
-            ]"
-            :key="pill.value"
-            type="button"
-            class="min-h-[36px] px-3 rounded-[var(--radius-input)] text-xs font-semibold border transition-ui cursor-pointer"
-            :class="
-              archiveStatusFilter === pill.value
-                ? 'bg-[#0F1115] text-white border-[#0F1115]'
-                : 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-line)] hover:border-[var(--color-line-strong)]'
-            "
-            @click="() => { archiveStatusFilter = pill.value as 'all' | 'paid' | 'cancelled'; archivePage = 1 }"
-          >
-            {{ pill.label }}
-          </button>
-        </div>
-
-        <p class="text-sm text-[var(--color-muted)] tabular-nums">
-          {{ filteredArchiveOrders.length }} {{ filteredArchiveOrders.length === 1 ? 'order' : 'orders' }} found
-        </p>
-      </div>
-
-      <div v-if="isLoadingArchive" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4">
-        <div
-          v-for="n in 4"
-          :key="`arch-skel-${n}`"
-          class="h-48 rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)]"
-        />
-      </div>
-
-      <div
-        v-else-if="filteredArchiveOrders.length === 0"
-        class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] px-6 py-12 text-center space-y-2"
-      >
-        <p class="font-display text-lg font-bold text-[var(--color-ink)]">No matching past orders</p>
-        <p class="text-sm text-[var(--color-muted)] max-w-[40ch] mx-auto">
-          Try widening the date range or clearing the reference search term.
-        </p>
-      </div>
-
-      <template v-else>
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4">
-          <OrderCard v-for="order in paginatedArchiveOrders" :key="`arch-${order.id}`" :order="order">
-            <template #actions>
-              <div
-                class="grid gap-2"
-                :class="order.payment_status === 'paid' ? 'grid-cols-2' : 'grid-cols-1'"
-              >
-                <BaseButton
-                  v-if="order.payment_status === 'paid'"
-                  variant="outline"
-                  size="sm"
-                  icon="printer"
-                  custom-class="w-full !px-3 !text-sm whitespace-nowrap"
-                  @click="receiptOrder = order"
-                >
-                  Receipt
-                </BaseButton>
-                <BaseButton
-                  variant="secondary"
-                  size="sm"
-                  icon="clock"
-                  custom-class="w-full !px-3 !text-sm whitespace-nowrap"
-                  @click="timelineOrder = order"
-                >
-                  Timeline
-                </BaseButton>
-              </div>
-              <div
-                v-if="authStore.isAdmin && order.payment_status === 'paid' && order.status !== 'cancelled'"
-                class="flex justify-end pt-1.5 border-t border-[var(--color-line)]/70"
-              >
-                <BaseButton
-                  variant="ghost"
-                  size="sm"
-                  icon="undo"
-                  custom-class="!min-h-[34px] !px-2.5 !text-xs whitespace-nowrap hover:text-[var(--color-berry-ink)]"
-                  @click="refundTarget = order"
-                >
-                  Refund
-                </BaseButton>
-              </div>
-            </template>
-          </OrderCard>
-        </div>
-
-        <div
-          v-if="archiveTotalPages > 1"
-          class="flex items-center justify-between gap-3 pt-2"
-        >
-          <span class="text-sm text-[var(--color-muted)] tabular-nums">
-            Page {{ archivePage }} of {{ archiveTotalPages }}
-          </span>
-          <div class="flex items-center gap-2">
-            <BaseButton
-              variant="outline"
-              size="sm"
-              :disabled="archivePage <= 1"
-              @click="archivePage -= 1"
-            >
-              Previous
-            </BaseButton>
-            <BaseButton
-              variant="outline"
-              size="sm"
-              :disabled="archivePage >= archiveTotalPages"
-              @click="archivePage += 1"
-            >
-              Next
-            </BaseButton>
-          </div>
-        </div>
-      </template>
-    </section>
 
     <CancelOrderModal
       :order="orderToCancel"
@@ -646,29 +449,10 @@
       @refunded="handleAfterRefund"
     />
 
-    <!-- Reprint 80mm Receipt Dialog -->
-    <BaseDialog
-      :model-value="Boolean(receiptOrder)"
-      title="Order Receipt"
-      :subtitle="receiptOrder ? `${receiptOrder.order_ref} · ${formatOrderTarget(receiptOrder)}` : ''"
-      max-width="sm"
-      @update:model-value="(open) => { if (!open) receiptOrder = null }"
-    >
-      <ReceiptView
-        v-if="receiptOrder"
-        :order="receiptOrder"
-        hide-actions
-        @close="receiptOrder = null"
-      />
-      <template v-if="receiptOrder" #footer>
-        <BaseButton variant="outline" size="md" @click="receiptOrder = null">
-          Done
-        </BaseButton>
-        <BaseButton variant="primary" size="md" icon="printer" @click="printVisibleReceipt">
-          Print receipt
-        </BaseButton>
-      </template>
-    </BaseDialog>
+    <OrderReceiptModal
+      :order="receiptOrder"
+      @close="receiptOrder = null"
+    />
   </main>
 </template>
 
@@ -679,23 +463,18 @@ import type { Order } from '@/types'
 import { useOrdersStore } from '@/stores/orders'
 import { useCartStore } from '@/stores/cart'
 import { useAuthStore } from '@/stores/auth'
-import { useSettingsStore } from '@/stores/settings'
 import { useToastStore } from '@/stores/toast'
-import { orderService } from '@/services/orderService'
-import { extractApiErrorMessage } from '@/services/api'
-import { formatOrderTarget, getManilaDateISO } from '@/utils/format'
-import { printReceiptFast } from '@/utils/thermalPrinter'
+import { formatOrderTarget } from '@/utils/format'
 import OrderCard from '@/components/OrderCard.vue'
+import OrderReceiptModal from '@/components/OrderReceiptModal.vue'
 import CancelOrderModal from '@/components/CancelOrderModal.vue'
 import OrderReferenceSlipModal from '@/components/OrderReferenceSlipModal.vue'
 import OrderTimelineModal from '@/components/OrderTimelineModal.vue'
 import RefundOrderModal from '@/components/RefundOrderModal.vue'
-import ReceiptView from '@/components/ReceiptView.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
-import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 
-type OrderWorkspaceMode = 'serving' | 'kitchen' | 'payment' | 'archive'
+type OrderWorkspaceMode = 'serving' | 'kitchen' | 'payment'
 type ServingFilterKey = 'all' | 'ready' | 'served'
 type KitchenFilterKey = 'all' | 'preparing' | 'pending'
 
@@ -703,7 +482,6 @@ const router = useRouter()
 const ordersStore = useOrdersStore()
 const cartStore = useCartStore()
 const authStore = useAuthStore()
-const settingsStore = useSettingsStore()
 const toastStore = useToastStore()
 
 const servingFilter = ref<ServingFilterKey>('all')
@@ -715,43 +493,8 @@ const referenceSlipOrder = ref<Order | null>(null)
 const refundTarget = ref<Order | null>(null)
 const receiptOrder = ref<Order | null>(null)
 
-const todayIso = getManilaDateISO()
-const sevenDaysAgoIso = (() => {
-  const d = new Date(`${todayIso}T00:00:00+08:00`)
-  d.setDate(d.getDate() - 6)
-  return getManilaDateISO(d)
-})()
-
-const archiveSearch = ref('')
-const archiveStartDate = ref(sevenDaysAgoIso)
-const archiveEndDate = ref(todayIso)
-const archiveStatusFilter = ref<'all' | 'paid' | 'cancelled'>('all')
-const archiveOrders = ref<Order[]>([])
-const isLoadingArchive = ref(false)
-const archivePage = ref(1)
-const ARCHIVE_PER_PAGE = 12
-
-const loadArchiveOrders = async () => {
-  isLoadingArchive.value = true
-  try {
-    archivePage.value = 1
-    archiveOrders.value = await orderService.getOrders({
-      search: archiveSearch.value.trim() || undefined,
-      startDate: archiveStartDate.value || undefined,
-      endDate: archiveEndDate.value || undefined,
-    })
-  } catch (err: unknown) {
-    toastStore.error('Archive', extractApiErrorMessage(err, 'Could not load order history.'))
-  } finally {
-    isLoadingArchive.value = false
-  }
-}
-
 const switchViewMode = (mode: OrderWorkspaceMode) => {
   viewMode.value = mode
-  if (mode === 'archive' && archiveOrders.value.length === 0) {
-    void loadArchiveOrders()
-  }
 }
 
 const showReadyForServing = () => {
@@ -759,36 +502,8 @@ const showReadyForServing = () => {
   servingFilter.value = 'ready'
 }
 
-const resetArchiveFilters = () => {
-  archiveSearch.value = ''
-  archiveStartDate.value = sevenDaysAgoIso
-  archiveEndDate.value = todayIso
-  archiveStatusFilter.value = 'all'
-  void loadArchiveOrders()
-}
-
-const filteredArchiveOrders = computed(() =>
-  archiveOrders.value.filter((o) => {
-    if (archiveStatusFilter.value === 'cancelled') return o.status === 'cancelled'
-    if (archiveStatusFilter.value === 'paid') return o.payment_status === 'paid' && o.status !== 'cancelled'
-    return true
-  }),
-)
-
-const archiveTotalPages = computed(() =>
-  Math.max(1, Math.ceil(filteredArchiveOrders.value.length / ARCHIVE_PER_PAGE)),
-)
-
-const paginatedArchiveOrders = computed(() => {
-  const startIdx = (archivePage.value - 1) * ARCHIVE_PER_PAGE
-  return filteredArchiveOrders.value.slice(startIdx, startIdx + ARCHIVE_PER_PAGE)
-})
-
 const handleAfterRefund = async () => {
   await ordersStore.fetchOrders(true, 'active')
-  if (viewMode.value === 'archive') {
-    await loadArchiveOrders()
-  }
 }
 
 onMounted(() => {
@@ -918,14 +633,6 @@ const completeTakeout = async (order: Order) => {
 
 const goToCheckout = (orderId: number) => {
   void router.push(`/payment/${orderId}`)
-}
-
-const printVisibleReceipt = async () => {
-  if (!receiptOrder.value) return
-  const mode = await printReceiptFast(receiptOrder.value, settingsStore.settings)
-  if (mode === 'thermal') {
-    toastStore.success('Receipt printed', `${receiptOrder.value.order_ref} sent to 80mm receipt printer.`)
-  }
 }
 
 const handleCancelOrder = async (reason: string) => {
