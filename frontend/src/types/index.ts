@@ -27,6 +27,16 @@ export interface Branch {
   updated_at?: string
 }
 
+export interface ActiveSession {
+  id: number
+  name: string
+  abilities: string[]
+  is_current: boolean
+  last_used_at: string | null
+  expires_at: string | null
+  created_at: string | null
+}
+
 export interface User {
   id: number
   name: string

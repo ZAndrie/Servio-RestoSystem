@@ -38,7 +38,22 @@ interface ApiErrorPayload {
  */
 export function extractApiErrorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {
+    const status = err.response?.status
     const data = err.response?.data as ApiErrorPayload | undefined
+
+    if (status === 429) {
+      const retryHeader = err.response?.headers?.['retry-after']
+      const retrySeconds = retryHeader != null ? Number(retryHeader) : NaN
+      if (Number.isFinite(retrySeconds) && retrySeconds > 0) {
+        const rounded = Math.ceil(retrySeconds)
+        return `Too many requests. Please wait ${rounded} ${rounded === 1 ? 'second' : 'seconds'} before trying again.`
+      }
+      if (typeof data?.message === 'string' && data.message.trim()) {
+        return data.message.trim()
+      }
+      return 'Too many attempts right now. Please wait a moment and try again.'
+    }
+
     if (data?.errors && typeof data.errors === 'object') {
       for (const value of Object.values(data.errors)) {
         if (Array.isArray(value) && typeof value[0] === 'string' && value[0].trim()) {

@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { defineStore } from 'pinia'
-import type { User, Role } from '@/types'
+import type { ActiveSession, Role, User } from '@/types'
 import api, { USE_MOCK, extractApiErrorMessage } from '@/services/api'
 import { MOCK_USERS } from '@/services/mockData'
 
@@ -12,6 +12,7 @@ import { useTablesStore } from './tables'
 interface AuthState {
   user: User | null
   token: string | null
+  sessionExpiresAt: string | null
   isLoading: boolean
   loggingOut: boolean
   error: string | null
@@ -86,7 +87,12 @@ function loadStoredToken(hasValidUser: boolean): string | null {
   return window.localStorage.getItem('servio_token') || null
 }
 
-function persistMinimalSession(token: string, user: User) {
+function loadStoredExpiresAt(hasValidUser: boolean): string | null {
+  if (typeof window === 'undefined' || !hasValidUser) return null
+  return window.localStorage.getItem('servio_expires_at') || null
+}
+
+function persistMinimalSession(token: string, user: User, expiresAt?: string | null) {
   if (typeof window === 'undefined') return
   window.localStorage.setItem('servio_token', token)
   window.localStorage.setItem(
@@ -102,15 +108,22 @@ function persistMinimalSession(token: string, user: User) {
       must_change_password: user.must_change_password,
     }),
   )
+  if (expiresAt) {
+    window.localStorage.setItem('servio_expires_at', expiresAt)
+  } else if (expiresAt === null) {
+    window.localStorage.removeItem('servio_expires_at')
+  }
 }
 
 export const useAuthStore = defineStore('auth', {
   state: (): AuthState => {
     const user = loadStoredUser()
     const token = loadStoredToken(Boolean(user))
+    const sessionExpiresAt = token ? loadStoredExpiresAt(Boolean(user)) : null
     return {
       user: token ? user : null,
       token,
+      sessionExpiresAt,
       isLoading: false,
       loggingOut: false,
       error: null,
@@ -142,6 +155,13 @@ export const useAuthStore = defineStore('auth', {
     canCollectPayment: (state) => ['cashier', 'admin'].includes(state.user?.role || ''),
     canTakeOrders: (state) => ['hostess', 'cashier', 'admin'].includes(state.user?.role || ''),
     mustChangePassword: (state) => !!state.user?.must_change_password,
+    isSessionExpiringSoon: (state) => {
+      if (!state.sessionExpiresAt) return false
+      const ms = Date.parse(state.sessionExpiresAt)
+      if (!Number.isFinite(ms)) return false
+      const diff = ms - Date.now()
+      return diff > 0 && diff <= 30 * 60 * 1000
+    },
     initials: (state) => {
       if (!state.user?.name) return 'SV'
       return state.user.name
@@ -156,11 +176,13 @@ export const useAuthStore = defineStore('auth', {
     clearLocalSession() {
       this.user = null
       this.token = null
+      this.sessionExpiresAt = null
       this.error = null
       this.sessionVerified = true
       if (typeof window !== 'undefined') {
         window.localStorage.removeItem('servio_token')
         window.localStorage.removeItem('servio_user')
+        window.localStorage.removeItem('servio_expires_at')
       }
       try {
         useOrdersStore().clearSessionData()
@@ -183,6 +205,14 @@ export const useAuthStore = defineStore('auth', {
       if (!this.token || !this.user) {
         this.clearLocalSession()
         return false
+      }
+
+      if (this.sessionExpiresAt) {
+        const expMs = Date.parse(this.sessionExpiresAt)
+        if (Number.isFinite(expMs) && expMs <= Date.now()) {
+          this.clearLocalSession()
+          return false
+        }
       }
 
       if (USE_MOCK) {
@@ -233,8 +263,10 @@ export const useAuthStore = defineStore('auth', {
           const response = await api.post('/login', { email: normalized, password })
           this.token = response.data.token
           this.user = toMinimalSessionUser(response.data.user)
+          this.sessionExpiresAt =
+            typeof response.data.expires_at === 'string' ? response.data.expires_at : null
           this.sessionVerified = true
-          persistMinimalSession(this.token as string, this.user)
+          persistMinimalSession(this.token as string, this.user, this.sessionExpiresAt)
           return { success: true }
         }
 
@@ -260,8 +292,9 @@ export const useAuthStore = defineStore('auth', {
 
         this.token = `mock_token_${normalized}_${Date.now()}`
         this.user = toMinimalSessionUser(matched)
+        this.sessionExpiresAt = new Date(Date.now() + 720 * 60 * 1000).toISOString()
         this.sessionVerified = true
-        persistMinimalSession(this.token, this.user)
+        persistMinimalSession(this.token, this.user, this.sessionExpiresAt)
         return { success: true }
       } catch (err: unknown) {
         const msg = extractApiErrorMessage(
@@ -401,10 +434,12 @@ export const useAuthStore = defineStore('auth', {
           })
           this.token = response.data.token
           this.user = toMinimalSessionUser(response.data.user)
+          this.sessionExpiresAt =
+            typeof response.data.expires_at === 'string' ? response.data.expires_at : null
           this.sessionVerified = true
           this.setupNeeded = false
           this.setupChecked = true
-          persistMinimalSession(this.token as string, this.user)
+          persistMinimalSession(this.token as string, this.user, this.sessionExpiresAt)
           return { success: true }
         }
 
@@ -438,10 +473,11 @@ export const useAuthStore = defineStore('auth', {
 
         this.token = `mock_token_${normalizedEmail}_${Date.now()}`
         this.user = toMinimalSessionUser(newAdmin)
+        this.sessionExpiresAt = new Date(Date.now() + 720 * 60 * 1000).toISOString()
         this.sessionVerified = true
         this.setupNeeded = false
         this.setupChecked = true
-        persistMinimalSession(this.token, this.user)
+        persistMinimalSession(this.token, this.user, this.sessionExpiresAt)
         return { success: true }
       } catch (err: unknown) {
         const locked = axios.isAxiosError(err) && err.response?.status === 403
@@ -595,6 +631,77 @@ export const useAuthStore = defineStore('auth', {
         )
         this.error = msg
         return { ok: false, message: msg }
+      } finally {
+        this.isLoading = false
+      }
+    },
+
+    async getSessions(): Promise<ActiveSession[]> {
+      if (USE_MOCK) {
+        await new Promise((r) => setTimeout(r, 80))
+        const now = Date.now()
+        const exp = this.sessionExpiresAt ?? new Date(now + 720 * 60 * 1000).toISOString()
+        return [
+          {
+            id: 1,
+            name: 'servio-browser-current',
+            abilities: [`role:${this.user?.role ?? 'staff'}`],
+            is_current: true,
+            last_used_at: new Date(now - 30_000).toISOString(),
+            expires_at: exp,
+            created_at: new Date(now - 25 * 60_000).toISOString(),
+          },
+          {
+            id: 2,
+            name: 'servio-floor-tablet',
+            abilities: [`role:${this.user?.role ?? 'staff'}`],
+            is_current: false,
+            last_used_at: new Date(now - 42 * 60_000).toISOString(),
+            expires_at: new Date(now + 650 * 60_000).toISOString(),
+            created_at: new Date(now - 70 * 60_000).toISOString(),
+          },
+        ]
+      }
+
+      const res = await api.get('/sessions')
+      const rows = Array.isArray(res.data?.sessions) ? (res.data.sessions as ActiveSession[]) : []
+      const current = rows.find((s) => s.is_current)
+      if (current?.expires_at && this.token && this.user) {
+        this.sessionExpiresAt = current.expires_at
+        persistMinimalSession(this.token, this.user, this.sessionExpiresAt)
+      }
+      return rows
+    },
+
+    async logoutAllDevices(): Promise<{ ok: boolean; revokedSessions: number; message: string }> {
+      this.isLoading = true
+      this.error = null
+      try {
+        let revokedSessions = 1
+        let message = 'All active sessions have been signed out.'
+
+        if (!USE_MOCK && this.token && !this.token.startsWith('mock_token_')) {
+          const res = await api.post('/logout-all')
+          revokedSessions = Number(res.data?.revoked_sessions ?? 1)
+          if (typeof res.data?.message === 'string' && res.data.message.trim()) {
+            message = res.data.message.trim()
+          }
+        } else {
+          await new Promise((r) => setTimeout(r, 120))
+          revokedSessions = 2
+        }
+
+        this.clearLocalSession()
+        this.loggingOut = false
+        if (this.setupNeeded !== true) {
+          this.setupNeeded = false
+          this.setupChecked = true
+        }
+        return { ok: true, revokedSessions, message }
+      } catch (err: unknown) {
+        const msg = extractApiErrorMessage(err, 'Could not sign out active sessions right now.')
+        this.error = msg
+        return { ok: false, revokedSessions: 0, message: msg }
       } finally {
         this.isLoading = false
       }

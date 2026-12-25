@@ -138,17 +138,29 @@
 
       <!-- Staff Shift Card + Sign Out -->
       <div class="pt-2 border-t border-[var(--color-sidebar-line)] space-y-1 shrink-0">
-        <div class="hidden xl:flex items-center gap-2.5 px-2.5 py-1.5 rounded-[var(--radius-input)] bg-white/[0.03] border border-white/[0.06]">
-          <span class="w-2 h-2 rounded-full bg-[var(--color-kds-leaf)] shrink-0" aria-hidden="true" />
-          <div class="min-w-0">
+        <button
+          id="sidebar-account-button"
+          type="button"
+          class="w-full min-h-[36px] flex items-center justify-center xl:justify-start gap-2.5 px-2.5 py-1.5 rounded-[var(--radius-input)] bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] hover:border-white/15 transition-ui cursor-pointer text-left"
+          title="Account & active devices"
+          aria-label="Account and active devices"
+          @click="isAccountModalOpen = true"
+        >
+          <span
+            class="w-2 h-2 rounded-full shrink-0"
+            :class="authStore.isSessionExpiringSoon ? 'bg-[var(--color-honey)] animate-pulse' : 'bg-[var(--color-kds-leaf)]'"
+            aria-hidden="true"
+          />
+          <div class="hidden xl:block min-w-0 flex-1">
             <p class="text-sm font-semibold text-white truncate leading-tight">
               {{ discreetStaffName }}
             </p>
             <p class="text-xs text-[var(--color-sidebar-muted)] truncate">
-              {{ authStore.roleLabel }}
+              {{ authStore.isSessionExpiringSoon ? 'Session expiring soon' : authStore.roleLabel }}
             </p>
           </div>
-        </div>
+          <BaseIcon name="shield" :size="15" custom-class="xl:hidden text-[var(--color-sidebar-muted)] shrink-0" />
+        </button>
 
         <button
           type="button"
@@ -207,7 +219,15 @@
         />
         <span>{{ item.label }}</span>
       </router-link>
-      <div class="pt-1 border-t border-[var(--color-sidebar-line)]">
+      <div class="pt-1 border-t border-[var(--color-sidebar-line)] space-y-1">
+        <button
+          type="button"
+          class="w-full min-h-[44px] px-3 rounded-[var(--radius-input)] flex items-center gap-3 text-sm font-semibold text-[var(--color-sidebar-muted)] hover:text-white hover:bg-white/[0.05] transition-ui cursor-pointer"
+          @click="() => { isMobileMoreOpen = false; isAccountModalOpen = true }"
+        >
+          <BaseIcon name="shield" :size="17" />
+          <span>Account &amp; Devices</span>
+        </button>
         <button
           type="button"
           class="w-full min-h-[44px] px-3 rounded-[var(--radius-input)] flex items-center gap-3 text-sm font-semibold text-[var(--color-sidebar-muted)] hover:text-white hover:bg-white/[0.05] transition-ui cursor-pointer"
@@ -287,6 +307,8 @@
         </button>
       </div>
     </nav>
+
+    <AccountSecurityModal v-model="isAccountModalOpen" />
   </div>
 </template>
 
@@ -299,6 +321,7 @@ import { useOrdersStore } from '@/stores/orders'
 import { useCartStore } from '@/stores/cart'
 import { pendingStaffCount, userService } from '@/services/userService'
 import { formatDiscreetStaffName } from '@/utils/format'
+import AccountSecurityModal from '@/components/AccountSecurityModal.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 import ServioLogo from '@/components/icons/ServioLogo.vue'
 
@@ -489,6 +512,7 @@ const navGroups = computed<NavGroup[]>(() => {
 })
 
 const isMobileMoreOpen = ref(false)
+const isAccountModalOpen = ref(false)
 
 watch(() => route.fullPath, () => {
   isMobileMoreOpen.value = false

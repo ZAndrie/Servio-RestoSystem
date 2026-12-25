@@ -36,6 +36,7 @@ return [
     ],
 
     'exposed_headers' => [
+        'Retry-After',
         'X-Idempotent-Replay',
     ],
 
