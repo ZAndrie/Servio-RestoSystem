@@ -4,6 +4,7 @@ import type { User, Role } from '@/types'
 import api, { USE_MOCK, extractApiErrorMessage } from '@/services/api'
 import { MOCK_USERS } from '@/services/mockData'
 
+import { useBranchStore } from './branch'
 import { useCartStore } from './cart'
 import { useOrdersStore } from './orders'
 import { useTablesStore } from './tables'
@@ -30,6 +31,16 @@ function toMinimalSessionUser(raw: Partial<User>): User {
     email: '',
     role: raw.role as Role,
     is_owner: Boolean(raw.is_owner),
+    branch_id: raw.branch_id != null ? Number(raw.branch_id) : null,
+    branch: raw.branch
+      ? {
+          id: Number(raw.branch.id),
+          name: String(raw.branch.name || 'Main Branch'),
+          code: String(raw.branch.code || 'MAIN'),
+          is_default: Boolean(raw.branch.is_default),
+          is_active: raw.branch.is_active !== false,
+        }
+      : null,
     is_active: raw.is_active !== false,
     must_change_password: Boolean(raw.must_change_password),
   }
@@ -85,6 +96,8 @@ function persistMinimalSession(token: string, user: User) {
       name: user.name,
       role: user.role,
       is_owner: Boolean(user.is_owner),
+      branch_id: user.branch_id ?? null,
+      branch: user.branch ?? null,
       is_active: user.is_active,
       must_change_password: user.must_change_password,
     }),
@@ -153,6 +166,7 @@ export const useAuthStore = defineStore('auth', {
         useOrdersStore().clearSessionData()
         useTablesStore().tables = []
         useCartStore().resetAll()
+        useBranchStore().resetForSession()
       } catch {
         // Ignore if Pinia stores are not active yet during bootstrap
       }

@@ -1,5 +1,6 @@
 import { ref } from 'vue'
-import api, { USE_MOCK } from './api'
+import api, { USE_MOCK, getActiveBranchHeader } from './api'
+import { getMockBranchesSnapshot } from './branchService'
 import { MOCK_USERS } from './mockData'
 import type { Role, User } from '@/types'
 
@@ -16,6 +17,7 @@ export interface CreateUserPayload {
   name: string
   email: string
   role: Role
+  branch_id?: number | null
   password: string
   password_confirmation?: string
 }
@@ -24,6 +26,7 @@ export interface UpdateUserPayload {
   name?: string
   email?: string
   role?: Role
+  branch_id?: number | null
   password?: string
 }
 
@@ -31,7 +34,12 @@ export const userService = {
   async getUsers(): Promise<User[]> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 70))
-      const snapshot: User[] = JSON.parse(JSON.stringify(memoryUsers))
+      const header = getActiveBranchHeader()
+      const branchScope = header && header !== 'all' ? Number(header) : null
+      const filtered = branchScope
+        ? memoryUsers.filter((u) => u.branch_id === branchScope)
+        : memoryUsers
+      const snapshot: User[] = JSON.parse(JSON.stringify(filtered))
       updatePendingCount(snapshot)
       return snapshot
     }
@@ -52,12 +60,21 @@ export const userService = {
       if (memoryUsers.some((u) => u.email.toLowerCase() === cleanPayload.email)) {
         throw new Error('This email address is already registered to another staff member.')
       }
+      const resolvedBranchId =
+        cleanPayload.branch_id !== undefined
+          ? cleanPayload.branch_id
+          : cleanPayload.role === 'admin'
+            ? null
+            : 1
+      const branch = resolvedBranchId != null ? getMockBranchesSnapshot().find((b) => b.id === resolvedBranchId) : null
       const nextId = Math.max(...memoryUsers.map((u) => u.id), 0) + 1
       const created: User = {
         id: nextId,
         name: cleanPayload.name,
         email: cleanPayload.email,
         role: cleanPayload.role,
+        branch_id: resolvedBranchId,
+        branch: branch ? { id: branch.id, name: branch.name, code: branch.code, is_default: branch.is_default, is_active: branch.is_active } : null,
         is_active: true,
         must_change_password: true,
         created_at: new Date().toISOString().slice(0, 10),
@@ -119,6 +136,14 @@ export const userService = {
       }
       if (cleanPayload.name) user.name = cleanPayload.name
       if (cleanPayload.role) user.role = cleanPayload.role
+      if (cleanPayload.branch_id !== undefined) {
+        user.branch_id = cleanPayload.branch_id
+        const br =
+          cleanPayload.branch_id != null
+            ? getMockBranchesSnapshot().find((b) => b.id === cleanPayload.branch_id)
+            : null
+        user.branch = br ? { id: br.id, name: br.name, code: br.code, is_default: br.is_default, is_active: br.is_active } : null
+      }
       if (cleanPayload.password) user.must_change_password = true
       return JSON.parse(JSON.stringify(user))
     }

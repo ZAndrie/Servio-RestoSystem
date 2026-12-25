@@ -1,4 +1,23 @@
-import type { Category, MenuItem, DiningTable, Order, User } from '@/types'
+import type { Branch, Category, MenuItem, DiningTable, Order, User } from '@/types'
+
+export const MOCK_BRANCHES: Branch[] = [
+  {
+    id: 1,
+    name: 'Main Branch',
+    code: 'MAIN',
+    address: 'Quezon City Flagship',
+    contact_phone: '(02) 8555-0142',
+    tin: '000-123-456-000',
+    vat_enabled: true,
+    service_charge_rate: 0,
+    receipt_footer: 'Salamat po! Thank you for dining with us.',
+    is_active: true,
+    is_default: true,
+    tables_count: 10,
+    users_count: 5,
+    orders_count: 6,
+  },
+]
 
 export const MOCK_CATEGORIES: Category[] = [
   { id: 1, name: 'Dishes', slug: 'dishes' },
@@ -232,29 +251,31 @@ export const MOCK_MENU_ITEMS: MenuItem[] = [
 ]
 
 export const MOCK_TABLES: DiningTable[] = [
-  { id: 1, table_number: 'T-01', capacity: 2, status: 'available' },
-  { id: 2, table_number: 'T-02', capacity: 2, status: 'available' },
-  { id: 3, table_number: 'T-03', capacity: 4, status: 'occupied', active_order_id: 201, active_order_ref: 'ORD-1082' },
-  { id: 4, table_number: 'T-04', capacity: 4, status: 'available' },
-  { id: 5, table_number: 'T-05', capacity: 6, status: 'occupied', active_order_id: 202, active_order_ref: 'ORD-1084' },
-  { id: 6, table_number: 'T-06', capacity: 4, status: 'available' },
-  { id: 7, table_number: 'T-07', capacity: 4, status: 'occupied', active_order_id: 203, active_order_ref: 'ORD-1080' },
-  { id: 8, table_number: 'T-08', capacity: 2, status: 'available' },
-  { id: 9, table_number: 'T-09', capacity: 6, status: 'available' },
-  { id: 10, table_number: 'T-10', capacity: 8, status: 'available' },
+  { id: 1, branch_id: 1, table_number: 'T-01', capacity: 2, status: 'available' },
+  { id: 2, branch_id: 1, table_number: 'T-02', capacity: 2, status: 'available' },
+  { id: 3, branch_id: 1, table_number: 'T-03', capacity: 4, status: 'occupied', active_order_id: 201, active_order_ref: 'ORD-1082' },
+  { id: 4, branch_id: 1, table_number: 'T-04', capacity: 4, status: 'available' },
+  { id: 5, branch_id: 1, table_number: 'T-05', capacity: 6, status: 'occupied', active_order_id: 202, active_order_ref: 'ORD-1084' },
+  { id: 6, branch_id: 1, table_number: 'T-06', capacity: 4, status: 'available' },
+  { id: 7, branch_id: 1, table_number: 'T-07', capacity: 4, status: 'occupied', active_order_id: 203, active_order_ref: 'ORD-1080' },
+  { id: 8, branch_id: 1, table_number: 'T-08', capacity: 2, status: 'available' },
+  { id: 9, branch_id: 1, table_number: 'T-09', capacity: 6, status: 'available' },
+  { id: 10, branch_id: 1, table_number: 'T-10', capacity: 8, status: 'available' },
 ]
 
 export const MOCK_USERS: User[] = [
-  { id: 1, name: 'Maria Santos', email: 'admin@servio.local', role: 'admin', is_active: true, must_change_password: false, created_at: '2026-10-12' },
-  { id: 2, name: 'Ana Reyes', email: 'hostess@servio.local', role: 'hostess', is_active: true, must_change_password: false, created_at: '2026-10-14' },
-  { id: 3, name: 'Paolo Mendoza', email: 'cashier@servio.local', role: 'cashier', is_active: true, must_change_password: false, created_at: '2026-10-20' },
-  { id: 4, name: 'Ramon Cruz', email: 'kitchen@servio.local', role: 'kitchen', is_active: true, must_change_password: false, created_at: '2026-10-15' },
-  { id: 5, name: 'Liza Bautista', email: 'liza@servio.local', role: 'kitchen', is_active: false, must_change_password: false, created_at: '2026-10-25' },
+  { id: 1, name: 'Maria Santos', email: 'admin@servio.local', role: 'admin', is_owner: true, branch_id: null, branch: null, is_active: true, must_change_password: false, created_at: '2026-10-12' },
+  { id: 2, name: 'Ana Reyes', email: 'hostess@servio.local', role: 'hostess', branch_id: 1, branch: { id: 1, name: 'Main Branch', code: 'MAIN', is_default: true, is_active: true }, is_active: true, must_change_password: false, created_at: '2026-10-14' },
+  { id: 3, name: 'Paolo Mendoza', email: 'cashier@servio.local', role: 'cashier', branch_id: 1, branch: { id: 1, name: 'Main Branch', code: 'MAIN', is_default: true, is_active: true }, is_active: true, must_change_password: false, created_at: '2026-10-20' },
+  { id: 4, name: 'Ramon Cruz', email: 'kitchen@servio.local', role: 'kitchen', branch_id: 1, branch: { id: 1, name: 'Main Branch', code: 'MAIN', is_default: true, is_active: true }, is_active: true, must_change_password: false, created_at: '2026-10-15' },
+  { id: 5, name: 'Liza Bautista', email: 'liza@servio.local', role: 'kitchen', branch_id: 1, branch: { id: 1, name: 'Main Branch', code: 'MAIN', is_default: true, is_active: true }, is_active: false, must_change_password: false, created_at: '2026-10-25' },
 ]
 
 export const MOCK_ORDERS: Order[] = [
   {
     id: 201,
+    branch_id: 1,
+    branch: { id: 1, name: 'Main Branch', code: 'MAIN' },
     order_ref: 'ORD-1082',
     order_type: 'dine_in',
     table_id: 3,

@@ -1,9 +1,11 @@
-import api, { USE_MOCK } from './api'
-import { MOCK_TABLES } from './mockData'
+import api, { USE_MOCK, getActiveBranchHeader } from './api'
+import { getMockBranchesSnapshot } from './branchService'
 import { getMockOrdersSnapshot, normalizeOrder } from './orderService'
+import { getMockTablesSnapshot } from './tableService'
 import { getManilaDateISO } from '@/utils/format'
 import type {
   AuditReport,
+  BranchDashboardMetric,
   DashboardSummary,
   Order,
   ReportInsights,
@@ -15,12 +17,23 @@ const toNum = (val: unknown, fallback = 0): number => {
   return Number.isFinite(n) ? n : fallback
 }
 
+function getMockBranchScope(): number | null {
+  const hdr = getActiveBranchHeader()
+  if (!hdr || hdr === 'all') return null
+  const n = Number(hdr)
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
 export const reportService = {
   async getDashboard(): Promise<DashboardSummary> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 60))
       const today = getManilaDateISO()
-      const allOrders = getMockOrdersSnapshot()
+      const branchScope = getMockBranchScope()
+      const allOrdersAll = getMockOrdersSnapshot()
+      const allOrders = branchScope !== null
+        ? allOrdersAll.filter((o) => (o.branch_id ?? 1) === branchScope)
+        : allOrdersAll
 
       const paidTodayOrders = allOrders.filter(
         (o) =>
@@ -40,9 +53,40 @@ export const reportService = {
       const countStatus = (status: Order['status']) =>
         activePaid.filter((o) => o.status === status).length
 
-      const occupiedCount = MOCK_TABLES.filter((t) => t.status === 'occupied').length
+      const allTables = getMockTablesSnapshot()
+      const scopedTables = branchScope !== null
+        ? allTables.filter((t) => (t.branch_id ?? 1) === branchScope)
+        : allTables
+      const occupiedCount = scopedTables.filter((t) => t.status === 'occupied').length
+
+      const mockBranches = getMockBranchesSnapshot()
+      const branchBreakdown: BranchDashboardMetric[] =
+        branchScope === null && mockBranches.length > 1
+          ? mockBranches.map((b) => {
+              const bOrders = allOrdersAll.filter((o) => (o.branch_id ?? 1) === b.id)
+              const bPaidToday = bOrders.filter(
+                (o) =>
+                  o.payment_status === 'paid' &&
+                  o.status !== 'cancelled' &&
+                  getManilaDateISO(new Date(o.paid_at || o.created_at)) === today,
+              )
+              const bActive = bOrders.filter((o) =>
+                ['pending', 'preparing', 'ready', 'served'].includes(o.status),
+              )
+              return {
+                branch_id: b.id,
+                name: b.name,
+                code: b.code,
+                is_active: b.is_active,
+                today_sales: Number(bPaidToday.reduce((s, o) => s + o.total, 0).toFixed(2)),
+                paid_orders_today: bPaidToday.length,
+                active_orders_count: bActive.length,
+              }
+            })
+          : []
 
       return {
+        branch_id: branchScope,
         date: today,
         timezone: 'Asia/Manila',
         today_sales: Number(paidTodayOrders.reduce((s, o) => s + o.total, 0).toFixed(2)),
@@ -58,11 +102,12 @@ export const reportService = {
           paid_today: paidTodayOrders.length,
         },
         tables: {
-          total: MOCK_TABLES.length,
-          available: MOCK_TABLES.length - occupiedCount,
+          total: scopedTables.length,
+          available: scopedTables.length - occupiedCount,
           occupied: occupiedCount,
         },
         recent_orders: allOrders.slice(0, 10),
+        branch_breakdown: branchBreakdown,
       }
     }
 
@@ -71,8 +116,12 @@ export const reportService = {
     const statusMap = (raw.orders_by_status as Record<string, unknown>) ?? {}
     const tablesMap = (raw.tables as Record<string, unknown>) ?? {}
     const recentRaw = Array.isArray(raw.recent_orders) ? raw.recent_orders : []
+    const breakdownRaw = Array.isArray(raw.branch_breakdown)
+      ? (raw.branch_breakdown as Record<string, unknown>[])
+      : []
 
     return {
+      branch_id: raw.branch_id != null ? Number(raw.branch_id) : null,
       date: String(raw.date ?? getManilaDateISO()),
       timezone: String(raw.timezone ?? 'Asia/Manila'),
       today_sales: toNum(raw.today_sales),
@@ -93,13 +142,26 @@ export const reportService = {
         occupied: toNum(tablesMap.occupied),
       },
       recent_orders: recentRaw.map((row) => normalizeOrder(row)),
+      branch_breakdown: breakdownRaw.map((b) => ({
+        branch_id: toNum(b.branch_id),
+        name: String(b.name ?? 'Branch'),
+        code: String(b.code ?? ''),
+        is_active: b.is_active !== false,
+        today_sales: toNum(b.today_sales),
+        paid_orders_today: toNum(b.paid_orders_today),
+        active_orders_count: toNum(b.active_orders_count),
+      })),
     }
   },
 
   async getSalesReport(startDate: string, endDate: string): Promise<SalesReport> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 80))
-      const allOrders = getMockOrdersSnapshot()
+      const branchScope = getMockBranchScope()
+      const allOrdersSnapshot = getMockOrdersSnapshot()
+      const allOrders = branchScope !== null
+        ? allOrdersSnapshot.filter((o) => (o.branch_id ?? 1) === branchScope)
+        : allOrdersSnapshot
 
       const paidInRange = allOrders.filter((o) => {
         if (o.payment_status !== 'paid' || o.status === 'cancelled') return false

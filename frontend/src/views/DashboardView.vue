@@ -2,7 +2,7 @@
   <main class="servio-page servio-stack">
     <!-- Compact Architectural Header -->
     <header class="border-b border-[var(--color-line)] pb-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-      <div class="space-y-0.5 min-w-0">
+      <div class="space-y-0.5 min-w-0 md:shrink-0">
         <div class="flex items-center gap-2">
           <h1 class="servio-page-title text-[var(--color-ink)]">
             {{ isReportRoute ? 'Sales Report' : greeting }}
@@ -24,7 +24,25 @@
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2 shrink-0 no-print">
+      <div class="flex flex-wrap items-center gap-2 md:justify-end no-print">
+        <div
+          v-if="branchStore.canSwitchBranches && branchStore.hasMultipleBranches"
+          class="flex items-center gap-1.5"
+        >
+          <label for="dashboard-branch-filter" class="sr-only">Filter branch</label>
+          <select
+            id="dashboard-branch-filter"
+            :value="String(branchStore.selectedScope)"
+            aria-label="Filter dashboard branch"
+            class="min-h-[34px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm font-semibold text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none cursor-pointer"
+            @change="onHeaderBranchChange"
+          >
+            <option value="all">All Branches</option>
+            <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
+              {{ b.name }} ({{ b.code }})
+            </option>
+          </select>
+        </div>
         <BaseButton
           variant="ghost"
           size="sm"
@@ -266,6 +284,34 @@
     </div>
 
     <template v-else>
+      <!-- Multi-Branch Comparison Strip (Visible when Owner views All Branches across 2+ locations) -->
+      <section
+        v-if="!isReportRoute && dashboard?.branch_breakdown && dashboard.branch_breakdown.length > 1"
+        aria-label="Branch comparison"
+        class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5"
+      >
+        <button
+          v-for="b in dashboard.branch_breakdown"
+          :key="`dash-br-${b.branch_id}`"
+          type="button"
+          class="text-left rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] p-4 hover:border-[var(--color-accent)] transition-ui cursor-pointer space-y-1.5"
+          @click="branchStore.setBranchScope(b.branch_id)"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-semibold text-sm text-[var(--color-ink)] truncate">{{ b.name }}</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--color-bg)] border border-[var(--color-line)] font-mono text-[11px] font-semibold text-[var(--color-muted)]">
+              {{ b.code }}
+            </span>
+          </div>
+          <p class="font-display text-xl font-bold tabular-nums text-[var(--color-ink)]">
+            {{ formatCurrency(b.today_sales) }}
+          </p>
+          <p class="text-xs text-[var(--color-muted)] tabular-nums">
+            {{ b.paid_orders_today }} paid today · {{ b.active_orders_count }} active orders
+          </p>
+        </button>
+      </section>
+
       <!-- Executive Hero Row: Dark Obsidian Revenue Lead Card + 4 Operational Stat Tiles -->
       <section aria-label="Key business metrics" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         <!-- Obsidian Revenue Focal Card -->
@@ -1121,6 +1167,7 @@ import { extractApiErrorMessage } from '@/services/api'
 import { reportService } from '@/services/reportService'
 import { pendingStaffCount } from '@/services/userService'
 import { useAuthStore } from '@/stores/auth'
+import { useBranchStore } from '@/stores/branch'
 import { useMenuStore } from '@/stores/menu'
 import { useOrdersStore } from '@/stores/orders'
 import { useTablesStore } from '@/stores/tables'
@@ -1139,6 +1186,7 @@ import StatusBadge from '@/components/base/StatusBadge.vue'
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const branchStore = useBranchStore()
 const menuStore = useMenuStore()
 const ordersStore = useOrdersStore()
 const tablesStore = useTablesStore()
@@ -1247,11 +1295,26 @@ watch(
   { immediate: true },
 )
 
+const onHeaderBranchChange = (event: Event) => {
+  const raw = (event.target as HTMLSelectElement).value
+  void branchStore.setBranchScope(raw === 'all' ? 'all' : Number(raw))
+}
+
 watch([startDate, endDate], () => {
   if (!isInvalidRange.value) {
     void loadReports(false)
   }
 })
+
+watch(
+  () => branchStore.scopeVersion,
+  () => {
+    void loadReports(false)
+    if (!isReportRoute.value) {
+      void tablesStore.fetchTables()
+    }
+  },
+)
 
 onMounted(async () => {
   await loadReports(false)

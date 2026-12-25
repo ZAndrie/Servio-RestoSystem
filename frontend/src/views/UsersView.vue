@@ -155,12 +155,20 @@
                 </button>
               </div>
             </div>
-            <span
-              class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-medium shrink-0 border"
-              :class="staff.is_owner ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/30 font-semibold' : 'bg-[var(--color-surface-alt)] text-[var(--color-ink)] border-[var(--color-line)]'"
-            >
-              {{ formatUserRoleLabel(staff) }}
-            </span>
+            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+              <span
+                class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-medium border"
+                :class="staff.is_owner ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/30 font-semibold' : 'bg-[var(--color-surface-alt)] text-[var(--color-ink)] border-[var(--color-line)]'"
+              >
+                {{ formatUserRoleLabel(staff) }}
+              </span>
+              <span
+                v-if="branchStore.hasMultipleBranches"
+                class="inline-flex items-center px-2 py-1 rounded-[var(--radius-input)] text-xs font-medium bg-[var(--color-bg)] border border-[var(--color-line)] text-[var(--color-muted)]"
+              >
+                {{ formatStaffBranchLabel(staff) }}
+              </span>
+            </div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
             <BaseSwitch
@@ -229,12 +237,20 @@
                 </div>
               </td>
               <td class="py-4 px-4">
-                <span
-                  class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-medium border"
-                  :class="staff.is_owner ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/30 font-semibold' : 'bg-[var(--color-surface-alt)] text-[var(--color-ink)] border-[var(--color-line)]'"
-                >
-                  {{ formatUserRoleLabel(staff) }}
-                </span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span
+                    class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-medium border"
+                    :class="staff.is_owner ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/30 font-semibold' : 'bg-[var(--color-surface-alt)] text-[var(--color-ink)] border-[var(--color-line)]'"
+                  >
+                    {{ formatUserRoleLabel(staff) }}
+                  </span>
+                  <span
+                    v-if="branchStore.hasMultipleBranches"
+                    class="inline-flex items-center px-2 py-1 rounded-[var(--radius-input)] text-xs font-medium bg-[var(--color-bg)] border border-[var(--color-line)] text-[var(--color-muted)]"
+                  >
+                    {{ formatStaffBranchLabel(staff) }}
+                  </span>
+                </div>
               </td>
               <td class="py-4 px-4">
                 <BaseSwitch
@@ -363,6 +379,25 @@
               aria-label="Role"
             />
           </div>
+        </div>
+
+        <div v-if="branchStore.canSwitchBranches && branchStore.hasMultipleBranches" class="space-y-1">
+          <label for="staff-branch" class="block text-sm font-medium text-[var(--color-ink)]">
+            Assigned branch
+          </label>
+          <select
+            id="staff-branch"
+            v-model="newStaffBranchValue"
+            aria-label="Assigned branch"
+            class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+          >
+            <option v-if="newStaff.role === 'admin' && authStore.isSuperAdmin" value="all">
+              All Branches (Multi-Store Manager)
+            </option>
+            <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
+              {{ b.name }} ({{ b.code }})
+            </option>
+          </select>
         </div>
 
         <div class="space-y-1.5">
@@ -671,6 +706,28 @@
             </p>
           </div>
         </div>
+
+        <div
+          v-if="branchStore.canSwitchBranches && branchStore.hasMultipleBranches && !editTarget?.is_owner"
+          class="space-y-1"
+        >
+          <label for="edit-staff-branch" class="block text-sm font-medium text-[var(--color-ink)]">
+            Assigned branch
+          </label>
+          <select
+            id="edit-staff-branch"
+            v-model="editFormBranchValue"
+            aria-label="Edit assigned branch"
+            class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+          >
+            <option v-if="editForm.role === 'admin' && authStore.isSuperAdmin" value="all">
+              All Branches (Multi-Store Manager)
+            </option>
+            <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
+              {{ b.name }} ({{ b.code }})
+            </option>
+          </select>
+        </div>
       </form>
 
       <template #footer>
@@ -719,11 +776,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import type { Role, User } from '@/types'
 import { extractApiErrorMessage } from '@/services/api'
 import { updatePendingCount, userService } from '@/services/userService'
 import { useAuthStore } from '@/stores/auth'
+import { useBranchStore } from '@/stores/branch'
 import { useToastStore } from '@/stores/toast'
 import { maskEmail } from '@/utils/format'
 import BaseButton from '@/components/base/BaseButton.vue'
@@ -734,6 +792,7 @@ import type { SelectOption } from '@/components/base/BaseSelect.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
 
 const authStore = useAuthStore()
+const branchStore = useBranchStore()
 const toastStore = useToastStore()
 
 const roleOptions: SelectOption<Role>[] = [
@@ -804,6 +863,7 @@ const newStaff = reactive({
   password: '',
   confirmPassword: '',
 })
+const newStaffBranchValue = ref<string>('1')
 const createErrors = reactive({
   name: '',
   email: '',
@@ -818,6 +878,7 @@ const editForm = reactive({
   email: '',
   role: 'hostess' as Role,
 })
+const editFormBranchValue = ref<string>('1')
 const editErrors = reactive({
   name: '',
   email: '',
@@ -880,6 +941,7 @@ const openAddModal = () => {
   newStaff.role = 'hostess'
   newStaff.password = ''
   newStaff.confirmPassword = ''
+  newStaffBranchValue.value = String(branchStore.writeBranchId)
   showCreatePassword.value = false
   showCreateConfirmPassword.value = false
   createErrors.name = ''
@@ -924,7 +986,35 @@ const fetchStaff = async () => {
   }
 }
 
-onMounted(fetchStaff)
+onMounted(() => {
+  void branchStore.fetchBranches()
+  void fetchStaff()
+})
+
+watch(
+  () => branchStore.scopeVersion,
+  () => {
+    void fetchStaff()
+  },
+)
+
+watch(
+  () => newStaff.role,
+  (nextRole) => {
+    if (nextRole !== 'admin' && newStaffBranchValue.value === 'all') {
+      newStaffBranchValue.value = String(branchStore.writeBranchId)
+    }
+  },
+)
+
+watch(
+  () => editForm.role,
+  (nextRole) => {
+    if (nextRole !== 'admin' && editFormBranchValue.value === 'all') {
+      editFormBranchValue.value = String(branchStore.writeBranchId)
+    }
+  },
+)
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -942,6 +1032,20 @@ const formatRoleLabel = (role: Role): string => {
 const formatUserRoleLabel = (user: User): string => {
   if (user.role === 'admin' && user.is_owner) return 'Store Owner'
   return formatRoleLabel(user.role)
+}
+
+const formatStaffBranchLabel = (staff: User): string => {
+  if (staff.is_owner || (staff.role === 'admin' && staff.branch_id == null)) {
+    return 'All Branches'
+  }
+  if (staff.branch?.name) {
+    return staff.branch.code ? `${staff.branch.name} (${staff.branch.code})` : staff.branch.name
+  }
+  if (staff.branch_id != null) {
+    const match = branchStore.branches.find((b) => b.id === staff.branch_id)
+    return match ? `${match.name} (${match.code})` : `Branch #${staff.branch_id}`
+  }
+  return branchStore.defaultBranch?.name ?? 'Main Branch'
 }
 
 const canManageUser = (target: User): boolean => {
@@ -1012,10 +1116,18 @@ const handleCreateUser = async () => {
 
   isSubmitting.value = true
   try {
+    const branchPayload =
+      branchStore.canSwitchBranches && branchStore.branches.length > 0
+        ? newStaffBranchValue.value === 'all' && newStaff.role === 'admin' && authStore.isSuperAdmin
+          ? null
+          : Number(newStaffBranchValue.value) || branchStore.writeBranchId
+        : undefined
+
     const created = await userService.createUser({
       name: cleanName,
       email: cleanEmail,
       role: newStaff.role,
+      ...(branchPayload !== undefined ? { branch_id: branchPayload } : {}),
       password: rawPassword,
       password_confirmation: rawConfirmPassword,
     })
@@ -1052,6 +1164,12 @@ const openEditModal = (staff: User) => {
   editForm.name = staff.name
   editForm.email = staff.email
   editForm.role = staff.role
+  editFormBranchValue.value =
+    staff.branch_id != null
+      ? String(staff.branch_id)
+      : staff.role === 'admin'
+        ? 'all'
+        : String(branchStore.writeBranchId)
   editErrors.name = ''
   editErrors.email = ''
   editErrors.server = ''
@@ -1074,10 +1192,18 @@ const handleUpdateUser = async () => {
 
   isSubmitting.value = true
   try {
+    const branchPayload =
+      branchStore.canSwitchBranches && branchStore.branches.length > 0 && !editTarget.value.is_owner
+        ? editFormBranchValue.value === 'all' && editForm.role === 'admin' && authStore.isSuperAdmin
+          ? null
+          : Number(editFormBranchValue.value) || branchStore.writeBranchId
+        : undefined
+
     const updated = await userService.updateUser(editTarget.value.id, {
       name: cleanName,
       email: cleanEmail,
       role: editForm.role,
+      ...(branchPayload !== undefined ? { branch_id: branchPayload } : {}),
     })
     const idx = staffList.value.findIndex((u) => u.id === updated.id)
     if (idx !== -1) {

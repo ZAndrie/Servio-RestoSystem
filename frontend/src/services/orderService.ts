@@ -1,8 +1,10 @@
-import api, { USE_MOCK } from './api'
+import api, { USE_MOCK, getActiveBranchHeader } from './api'
+import { getMockBranchesSnapshot } from './branchService'
 import { MOCK_ORDERS } from './mockData'
 import { computeBirPricing } from '@/utils/pricing'
 import { useSettingsStore } from '@/stores/settings'
 import type {
+  BranchSummary,
   DiscountType,
   Order,
   OrderItem,
@@ -69,6 +71,7 @@ export const normalizeOrder = (payload: unknown, stripFinancials: boolean = fals
 
   const table = raw.table as Record<string, unknown> | null | undefined
   const user = raw.user as Record<string, unknown> | undefined
+  const branchRaw = raw.branch as Record<string, unknown> | null | undefined
   const rawItems = Array.isArray(raw.items) ? (raw.items as Record<string, unknown>[]) : []
   const rawPayments = Array.isArray(raw.payments) ? (raw.payments as Record<string, unknown>[]) : []
   const status = (raw.status as OrderStatus) || 'pending'
@@ -85,6 +88,14 @@ export const normalizeOrder = (payload: unknown, stripFinancials: boolean = fals
 
   return {
     id,
+    branch_id: raw.branch_id != null ? Number(raw.branch_id) : branchRaw?.id != null ? Number(branchRaw.id) : null,
+    branch: branchRaw && typeof branchRaw === 'object'
+      ? ({
+          id: Number(branchRaw.id ?? raw.branch_id ?? 1),
+          name: String(branchRaw.name ?? 'Main Branch'),
+          code: String(branchRaw.code ?? 'MAIN'),
+        } satisfies BranchSummary)
+      : null,
     order_ref: String(raw.order_ref || `ORD-${1000 + id}`),
     order_type: orderType,
     table_id: tableId,
@@ -180,7 +191,12 @@ export const orderService = {
     const kitchenQueueOnly = Boolean(options.kitchenQueueOnly)
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 60))
+      const branchHdr = getActiveBranchHeader()
+      const branchScope = branchHdr && branchHdr !== 'all' ? Number(branchHdr) : null
       let rawList: Order[] = JSON.parse(JSON.stringify(memoryOrders))
+      if (branchScope !== null) {
+        rawList = rawList.filter((o) => (o.branch_id ?? 1) === branchScope)
+      }
       if (options.orderType) {
         rawList = rawList.filter((o) => o.order_type === options.orderType)
       }
@@ -256,8 +272,14 @@ export const orderService = {
         isDineIn: orderType === 'dine_in',
       })
 
+      const branchHdr = getActiveBranchHeader()
+      const targetBranchId = branchHdr && branchHdr !== 'all' ? Number(branchHdr) : 1
+      const branchObj = getMockBranchesSnapshot().find((b) => b.id === targetBranchId)
+
       const newOrder: Order = {
         id: orderId,
+        branch_id: targetBranchId,
+        branch: branchObj ? { id: branchObj.id, name: branchObj.name, code: branchObj.code } : null,
         order_ref: orderRef,
         order_type: orderType,
         table_id: orderType === 'takeout' ? null : payload.tableId,

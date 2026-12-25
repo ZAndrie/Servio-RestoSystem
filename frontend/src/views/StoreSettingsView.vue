@@ -7,7 +7,10 @@
           Store Settings
         </h1>
         <p class="text-sm text-[var(--color-muted)]">
-          Receipt header details, VAT status, and dine-in service charge rules.
+          Receipt header details, VAT status, and dine-in service charge rules
+          <template v-if="branchStore.hasMultipleBranches && branchStore.activeBranch">
+            · Editing <strong class="text-[var(--color-ink)]">{{ branchStore.activeBranch.name }}</strong>
+          </template>.
         </p>
       </div>
 
@@ -319,16 +322,238 @@
         </div>
       </aside>
     </div>
+
+    <!-- Branch Locations Management (Store Owner) -->
+    <section
+      v-if="authStore.isSuperAdmin"
+      class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] overflow-hidden"
+      aria-label="Branch locations"
+    >
+      <div class="p-4 sm:p-5 border-b border-[var(--color-line)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-[var(--color-ink)]">
+            Branch Locations ({{ branchStore.branches.length }})
+          </h2>
+          <p class="text-xs text-[var(--color-muted)]">
+            Add additional restaurant branches with their own floor tables, billing rules, and receipt headers.
+          </p>
+        </div>
+        <BaseButton variant="primary" size="sm" icon="plus" @click="openCreateBranchModal">
+          Add Branch
+        </BaseButton>
+      </div>
+
+      <div class="divide-y divide-[var(--color-line)]">
+        <div
+          v-for="branch in branchStore.branches"
+          :key="branch.id"
+          class="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="text-sm font-semibold text-[var(--color-ink)]">
+                {{ branch.name }}
+              </p>
+              <span class="px-2 py-0.5 rounded-[5px] bg-[var(--color-bg)] border border-[var(--color-line)] font-mono text-[11px] font-semibold text-[var(--color-muted)]">
+                {{ branch.code }}
+              </span>
+              <span
+                v-if="branch.is_default"
+                class="px-2 py-0.5 rounded-[5px] bg-[var(--color-accent-subtle)] text-[11px] font-semibold text-[var(--color-accent)]"
+              >
+                Main Default
+              </span>
+              <span
+                v-if="!branch.is_active"
+                class="px-2 py-0.5 rounded-[5px] bg-[var(--color-berry-bg)] text-[11px] font-semibold text-[var(--color-berry-ink)]"
+              >
+                Inactive
+              </span>
+            </div>
+            <p class="text-xs text-[var(--color-muted)]">
+              {{ branch.address || 'No branch address yet' }} ·
+              {{ branch.vat_enabled ? '12% VAT' : 'Non-VAT' }} ·
+              {{ Number(branch.service_charge_rate || 0) }}% Service Charge
+              <template v-if="branch.tables_count !== undefined">
+                · {{ branch.tables_count }} tables
+              </template>
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <BaseButton
+              v-if="branchStore.activeBranchId !== branch.id"
+              variant="outline"
+              size="sm"
+              @click="branchStore.setBranchScope(branch.id)"
+            >
+              Switch to branch
+            </BaseButton>
+            <BaseButton variant="ghost" size="sm" @click="openEditBranchModal(branch)">
+              Edit
+            </BaseButton>
+            <BaseButton
+              v-if="!branch.is_default"
+              variant="ghost"
+              size="sm"
+              icon="trash"
+              @click="confirmDeleteBranch(branch)"
+            >
+              Delete
+            </BaseButton>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Create / Edit Branch Dialog -->
+    <BaseDialog
+      v-model="isBranchModalOpen"
+      :title="editingBranchId ? 'Edit branch location' : 'Add new branch'"
+      subtitle="Each branch has its own floor tables, staff assignments, orders, and receipts."
+      max-width="md"
+    >
+      <form id="branch-editor-form" class="space-y-3" @submit.prevent="saveBranchModal">
+        <div
+          v-if="branchModalError"
+          role="alert"
+          class="px-3 py-2 rounded-[var(--radius-input)] bg-[var(--color-berry-bg)] border border-[var(--color-berry)]/45 text-xs font-semibold text-[var(--color-berry-ink)]"
+        >
+          {{ branchModalError }}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2 space-y-1">
+            <label for="branch-name" class="block text-xs font-semibold text-[var(--color-ink)]">Branch name</label>
+            <input
+              id="branch-name"
+              v-model="branchForm.name"
+              type="text"
+              required
+              maxlength="120"
+              placeholder="e.g. Makati Branch"
+              class="w-full min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="branch-code" class="block text-xs font-semibold text-[var(--color-ink)]">Branch code</label>
+            <input
+              id="branch-code"
+              v-model="branchForm.code"
+              type="text"
+              required
+              maxlength="20"
+              placeholder="e.g. MKT"
+              class="w-full min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm font-mono uppercase text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2 space-y-1">
+            <label for="branch-address" class="block text-xs font-semibold text-[var(--color-ink)]">Address</label>
+            <input
+              id="branch-address"
+              v-model="branchForm.address"
+              type="text"
+              maxlength="255"
+              placeholder="Optional branch street address"
+              class="w-full min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="branch-phone" class="block text-xs font-semibold text-[var(--color-ink)]">Contact phone</label>
+            <input
+              id="branch-phone"
+              v-model="branchForm.contact_phone"
+              type="text"
+              maxlength="60"
+              placeholder="Optional phone"
+              class="w-full min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+          <div class="space-y-1">
+            <label for="branch-tin" class="block text-xs font-semibold text-[var(--color-ink)]">TIN / Permit</label>
+            <input
+              id="branch-tin"
+              v-model="branchForm.tin"
+              type="text"
+              maxlength="60"
+              placeholder="Optional TIN"
+              class="w-full min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div class="flex items-center justify-between gap-3 px-3 py-2 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)]">
+            <span class="text-xs font-semibold text-[var(--color-ink)]">12% VAT enabled</span>
+            <BaseSwitch v-model="branchForm.vat_enabled" aria-label="Branch 12% VAT enabled" />
+          </div>
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)]">
+            <label for="branch-sc" class="text-xs font-semibold text-[var(--color-ink)]">Service charge %</label>
+            <input
+              id="branch-sc"
+              v-model.number="branchForm.service_charge_rate"
+              type="number"
+              min="0"
+              max="25"
+              step="0.5"
+              class="w-16 px-2 py-1 rounded bg-[var(--color-surface)] border border-[var(--color-line)] text-xs font-semibold text-right tabular-nums"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <label
+            v-if="!editingBranchId"
+            class="inline-flex items-center gap-2 text-xs font-medium text-[var(--color-ink)] cursor-pointer select-none"
+          >
+            <input
+              v-model="branchForm.seed_default_tables"
+              type="checkbox"
+              class="w-4 h-4 accent-[var(--color-accent)] rounded cursor-pointer"
+            />
+            <span>Create 8 starter tables (T-01 to T-08)</span>
+          </label>
+          <div v-else class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-[var(--color-ink)]">Branch active</span>
+            <BaseSwitch
+              v-model="branchForm.is_active"
+              :disabled="editingIsDefault"
+              aria-label="Branch active status"
+            />
+          </div>
+        </div>
+      </form>
+
+      <template #footer>
+        <BaseButton variant="ghost" size="md" @click="isBranchModalOpen = false">
+          Cancel
+        </BaseButton>
+        <BaseButton
+          type="submit"
+          form="branch-editor-form"
+          variant="primary"
+          size="md"
+          :loading="branchStore.isSaving"
+        >
+          {{ editingBranchId ? 'Save branch' : 'Create branch' }}
+        </BaseButton>
+      </template>
+    </BaseDialog>
   </main>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { extractApiErrorMessage } from '@/services/api'
 import { DEFAULT_SETTINGS } from '@/services/settingsService'
+import { useAuthStore } from '@/stores/auth'
+import { useBranchStore } from '@/stores/branch'
 import { useSettingsStore } from '@/stores/settings'
 import { useToastStore } from '@/stores/toast'
-import type { Order, ReceiptPrintMode, StoreSetting } from '@/types'
+import type { Branch, Order, ReceiptPrintMode, StoreSetting } from '@/types'
 import { computeBirPricing } from '@/utils/pricing'
 import {
   buildTestSlipEscPos,
@@ -340,9 +565,12 @@ import {
   sendEscPosBytes,
 } from '@/utils/thermalPrinter'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
 import ReceiptSlip from '@/components/ReceiptSlip.vue'
 
+const authStore = useAuthStore()
+const branchStore = useBranchStore()
 const settingsStore = useSettingsStore()
 const toastStore = useToastStore()
 
@@ -380,12 +608,125 @@ const syncFormFromStore = () => {
 }
 
 onMounted(async () => {
-  await settingsStore.fetchSettings().catch(() => {})
+  await Promise.all([
+    settingsStore.fetchSettings().catch(() => {}),
+    branchStore.fetchBranches().catch(() => {}),
+  ])
   syncFormFromStore()
   if (thermalSupported) {
     connectedPrinterLabel.value = await getConnectedThermalPrinterLabel().catch(() => null)
   }
 })
+
+watch(
+  () => branchStore.scopeVersion,
+  () => {
+    syncFormFromStore()
+  },
+)
+
+const isBranchModalOpen = ref(false)
+const editingBranchId = ref<number | null>(null)
+const editingIsDefault = ref(false)
+const branchModalError = ref('')
+const branchForm = reactive({
+  name: '',
+  code: '',
+  address: '',
+  contact_phone: '',
+  tin: '',
+  vat_enabled: true,
+  service_charge_rate: 0,
+  is_active: true,
+  seed_default_tables: true,
+})
+
+const openCreateBranchModal = () => {
+  editingBranchId.value = null
+  editingIsDefault.value = false
+  branchModalError.value = ''
+  branchForm.name = ''
+  branchForm.code = ''
+  branchForm.address = ''
+  branchForm.contact_phone = ''
+  branchForm.tin = ''
+  branchForm.vat_enabled = form.vat_enabled
+  branchForm.service_charge_rate = Number(form.service_charge_rate || 0)
+  branchForm.is_active = true
+  branchForm.seed_default_tables = true
+  isBranchModalOpen.value = true
+}
+
+const openEditBranchModal = (branch: Branch) => {
+  editingBranchId.value = branch.id
+  editingIsDefault.value = branch.is_default
+  branchModalError.value = ''
+  branchForm.name = branch.name
+  branchForm.code = branch.code
+  branchForm.address = branch.address ?? ''
+  branchForm.contact_phone = branch.contact_phone ?? ''
+  branchForm.tin = branch.tin ?? ''
+  branchForm.vat_enabled = branch.vat_enabled
+  branchForm.service_charge_rate = branch.service_charge_rate
+  branchForm.is_active = branch.is_active
+  branchForm.seed_default_tables = false
+  isBranchModalOpen.value = true
+}
+
+const saveBranchModal = async () => {
+  const cleanName = branchForm.name.trim()
+  const cleanCode = branchForm.code.trim().toUpperCase().replace(/\s+/g, '-')
+  if (cleanName.length < 2) {
+    branchModalError.value = 'Please enter a branch name (at least 2 characters).'
+    return
+  }
+  if (!/^[A-Z0-9_-]{2,20}$/.test(cleanCode)) {
+    branchModalError.value = 'Branch code must be 2–20 letters/numbers (e.g. MKT, BGC-01).'
+    return
+  }
+  branchModalError.value = ''
+
+  try {
+    if (editingBranchId.value) {
+      const updated = await branchStore.updateBranch(editingBranchId.value, {
+        name: cleanName,
+        code: cleanCode,
+        address: branchForm.address.trim() || null,
+        contact_phone: branchForm.contact_phone.trim() || null,
+        tin: branchForm.tin.trim() || null,
+        vat_enabled: branchForm.vat_enabled,
+        service_charge_rate: Math.max(0, Math.min(25, Number(branchForm.service_charge_rate || 0))),
+        is_active: branchForm.is_active,
+      })
+      toastStore.success('Branch updated', `${updated.name} saved.`)
+    } else {
+      const created = await branchStore.createBranch({
+        name: cleanName,
+        code: cleanCode,
+        address: branchForm.address.trim() || null,
+        contact_phone: branchForm.contact_phone.trim() || null,
+        tin: branchForm.tin.trim() || null,
+        vat_enabled: branchForm.vat_enabled,
+        service_charge_rate: Math.max(0, Math.min(25, Number(branchForm.service_charge_rate || 0))),
+        seed_default_tables: branchForm.seed_default_tables,
+      })
+      toastStore.success('Branch added', `${created.name} is ready — use the sidebar switcher to manage it.`)
+    }
+    syncFormFromStore()
+    isBranchModalOpen.value = false
+  } catch (err: unknown) {
+    branchModalError.value = extractApiErrorMessage(err, 'Could not save branch location.')
+  }
+}
+
+const confirmDeleteBranch = async (branch: Branch) => {
+  try {
+    await branchStore.deleteBranch(branch.id)
+    toastStore.info('Branch deleted', `${branch.name} was removed.`)
+  } catch (err: unknown) {
+    toastStore.error('Cannot delete branch', extractApiErrorMessage(err, 'Deactivate the branch instead.'))
+  }
+}
 
 const pairPrinter = async (transport: 'serial' | 'usb') => {
   const res = await connectThermalPrinter(transport)

@@ -1,5 +1,32 @@
 export type Role = 'admin' | 'hostess' | 'cashier' | 'kitchen'
 
+export interface BranchSummary {
+  id: number
+  name: string
+  code: string
+  is_default?: boolean
+  is_active?: boolean
+}
+
+export interface Branch {
+  id: number
+  name: string
+  code: string
+  address: string | null
+  contact_phone: string | null
+  tin: string | null
+  vat_enabled: boolean
+  service_charge_rate: number
+  receipt_footer: string | null
+  is_active: boolean
+  is_default: boolean
+  tables_count?: number
+  users_count?: number
+  orders_count?: number
+  created_at?: string
+  updated_at?: string
+}
+
 export interface User {
   id: number
   name: string
@@ -8,6 +35,8 @@ export interface User {
   is_owner?: boolean
   is_active: boolean
   must_change_password: boolean
+  branch_id?: number | null
+  branch?: BranchSummary | null
   created_by?: number | null
   created_at?: string
 }
@@ -40,6 +69,8 @@ export type TableStatus = 'available' | 'occupied'
 
 export interface DiningTable {
   id: number
+  branch_id?: number | null
+  branch?: BranchSummary | null
   table_number: string
   capacity: number
   status: TableStatus
@@ -116,6 +147,8 @@ export interface OrderItem {
 
 export interface Order {
   id: number
+  branch_id?: number | null
+  branch?: BranchSummary | null
   order_ref: string
   order_type: OrderType
   table_id: number | null
@@ -152,7 +185,18 @@ export interface PaymentLegInput {
   notes?: string | null
 }
 
+export interface BranchDashboardMetric {
+  branch_id: number
+  name: string
+  code: string
+  is_active: boolean
+  today_sales: number
+  paid_orders_today: number
+  active_orders_count: number
+}
+
 export interface DashboardSummary {
+  branch_id?: number | null
   date: string
   timezone: string
   today_sales: number
@@ -173,9 +217,11 @@ export interface DashboardSummary {
     occupied: number
   }
   recent_orders: Order[]
+  branch_breakdown?: BranchDashboardMetric[]
 }
 
 export interface SalesReport {
+  branch_id?: number | null
   date: string | null
   start_date: string
   end_date: string
@@ -231,6 +277,7 @@ export interface StoreSetting {
   service_charge_rate: number
   receipt_print_mode?: ReceiptPrintMode
   auto_print_receipt?: boolean
+  active_branch?: BranchSummary | null
   updated_at?: string
 }
 
@@ -261,6 +308,8 @@ export interface ShiftCloseoutSummary {
 
 export interface ShiftCloseout {
   id: number
+  branch_id?: number | null
+  branch?: BranchSummary | null
   shift_date: string
   closed_by: number
   closed_by_user?: Pick<User, 'id' | 'name' | 'email' | 'role'> | null
@@ -280,6 +329,7 @@ export interface ShiftCloseout {
 }
 
 export interface ShiftCloseoutResponse {
+  branch_id?: number | null
   today_summary: ShiftCloseoutSummary
   closeouts: ShiftCloseout[]
 }
@@ -330,6 +380,8 @@ export interface AuditEvent {
   timestamp: string | null
   order_id: number | null
   order_ref: string | null
+  branch_id?: number | null
+  branch_name?: string | null
   table_label: string | null
   actor_name: string
   actor_role: string
@@ -340,6 +392,8 @@ export interface AuditEvent {
 
 export interface CompletedAuditOrder {
   id: number
+  branch_id?: number | null
+  branch_name?: string | null
   order_ref: string
   order_type: OrderType
   table_label: string

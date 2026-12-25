@@ -9,6 +9,16 @@ const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:800
   .trim()
   .replace(/\/+$/, '')
 
+export const ACTIVE_BRANCH_STORAGE_KEY = 'servio_active_branch'
+
+export function getActiveBranchHeader(): string | null {
+  if (typeof window === 'undefined') return null
+  const val = window.localStorage.getItem(ACTIVE_BRANCH_STORAGE_KEY)
+  if (!val) return null
+  const trimmed = val.trim()
+  return trimmed === 'all' || (/^\d+$/.test(trimmed) && Number(trimmed) > 0) ? trimmed : null
+}
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
   headers: {
@@ -55,12 +65,16 @@ export function extractApiErrorMessage(err: unknown, fallback: string): string {
   return fallback
 }
 
-// Request Interceptor: Attach Sanctum Bearer token
+// Request Interceptor: Attach Sanctum Bearer token & active branch header
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('servio_token')
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
+    }
+    const branchScope = getActiveBranchHeader()
+    if (branchScope && !config.headers['X-Branch-Id']) {
+      config.headers['X-Branch-Id'] = branchScope
     }
     return config
   },

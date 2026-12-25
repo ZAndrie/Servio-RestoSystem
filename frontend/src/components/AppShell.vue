@@ -37,6 +37,43 @@
           </div>
         </router-link>
 
+        <!-- Branch Context Switcher (Owner / Multi-Branch Managers) or Assigned Branch Label -->
+        <div v-if="branchStore.branches.length > 0" class="hidden xl:block px-1">
+          <div v-if="branchStore.canSwitchBranches && branchStore.hasMultipleBranches" class="space-y-1">
+            <label for="sidebar-branch-select" class="sr-only">Active Branch</label>
+            <select
+              id="sidebar-branch-select"
+              :value="String(branchStore.selectedScope)"
+              aria-label="Active Branch"
+              class="w-full min-h-[32px] px-2.5 rounded-[var(--radius-input)] bg-white/[0.06] border border-white/12 text-xs font-semibold text-white focus:border-[var(--color-accent-bright)] focus:outline-none cursor-pointer"
+              @change="onBranchSelectChange"
+            >
+              <option value="all" class="bg-[#181615] text-white">All Branches</option>
+              <option
+                v-for="b in branchStore.branches"
+                :key="b.id"
+                :value="String(b.id)"
+                class="bg-[#181615] text-white"
+              >
+                {{ b.name }} ({{ b.code }})
+              </option>
+            </select>
+          </div>
+          <div
+            v-else
+            class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-[var(--radius-input)] bg-white/[0.04] border border-white/[0.07] text-[11px]"
+          >
+            <span class="text-[var(--color-sidebar-muted)] truncate">{{ branchStore.activeBranchLabel }}</span>
+            <router-link
+              v-if="authStore.isSuperAdmin"
+              to="/admin/settings"
+              class="text-[var(--color-accent-bright)] font-semibold hover:underline shrink-0"
+            >
+              Branches
+            </router-link>
+          </div>
+        </div>
+
         <nav class="space-y-2" aria-label="Workspace screens">
           <div
             v-for="(group, groupIdx) in navGroups"
@@ -257,6 +294,7 @@
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useBranchStore } from '@/stores/branch'
 import { useOrdersStore } from '@/stores/orders'
 import { useCartStore } from '@/stores/cart'
 import { pendingStaffCount, userService } from '@/services/userService'
@@ -282,6 +320,7 @@ interface NavGroup {
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const branchStore = useBranchStore()
 const ordersStore = useOrdersStore()
 const cartStore = useCartStore()
 
@@ -293,6 +332,22 @@ const showNavigation = computed(() => {
   if (route.meta.fullScreen) return false
   return true
 })
+
+watch(
+  () => authStore.isAuthenticated && !authStore.mustChangePassword,
+  (isReady) => {
+    if (isReady) {
+      void branchStore.fetchBranches()
+    }
+  },
+  { immediate: true },
+)
+
+const onBranchSelectChange = (event: Event) => {
+  const val = (event.target as HTMLSelectElement).value
+  const nextScope = val === 'all' ? 'all' : Number(val)
+  void branchStore.setBranchScope(nextScope)
+}
 
 watch(
   () => authStore.isAdmin && authStore.isAuthenticated && !authStore.mustChangePassword,

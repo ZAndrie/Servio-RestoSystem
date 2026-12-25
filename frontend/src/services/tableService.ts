@@ -1,16 +1,48 @@
-import api, { USE_MOCK } from './api'
+import api, { USE_MOCK, getActiveBranchHeader } from './api'
+import { registerMockBranchTableSeeder, getMockBranchesSnapshot } from './branchService'
 import { MOCK_TABLES } from './mockData'
-import type { DiningTable } from '@/types'
+import type { BranchSummary, DiningTable } from '@/types'
 
 let memoryTables: DiningTable[] = JSON.parse(JSON.stringify(MOCK_TABLES))
+
+export function getMockTablesSnapshot(): DiningTable[] {
+  return memoryTables
+}
+
+registerMockBranchTableSeeder((branch) => {
+  const caps = [2, 2, 4, 4, 6, 4, 4, 2]
+  caps.forEach((cap, idx) => {
+    const nextId = Math.max(...memoryTables.map((t) => t.id), 0) + 1
+    const num = String(idx + 1).padStart(2, '0')
+    memoryTables.push({
+      id: nextId,
+      branch_id: branch.id,
+      branch: { id: branch.id, name: branch.name, code: branch.code },
+      table_number: `T-${num}`,
+      capacity: cap,
+      status: 'available',
+      active_order_id: null,
+      active_order_ref: null,
+    })
+  })
+})
 
 const DEFAULT_CAPACITIES = [2, 2, 4, 4, 6, 4, 4, 2, 6, 8]
 
 const normalizeTable = (raw: Record<string, unknown>, idx: number): DiningTable => {
   const activeOrder = raw.active_order as Record<string, unknown> | null | undefined
+  const branchRaw = raw.branch as Record<string, unknown> | null | undefined
   const id = Number(raw.id)
   return {
     id,
+    branch_id: raw.branch_id != null ? Number(raw.branch_id) : branchRaw?.id != null ? Number(branchRaw.id) : null,
+    branch: branchRaw && typeof branchRaw === 'object'
+      ? {
+          id: Number(branchRaw.id ?? raw.branch_id ?? 1),
+          name: String(branchRaw.name ?? 'Main Branch'),
+          code: String(branchRaw.code ?? 'MAIN'),
+        }
+      : null,
     table_number: String(raw.table_number ?? `T-${String(id).padStart(2, '0')}`),
     capacity: Number(raw.capacity ?? DEFAULT_CAPACITIES[idx % DEFAULT_CAPACITIES.length] ?? 4),
     status: raw.status === 'occupied' ? 'occupied' : 'available',
@@ -29,11 +61,20 @@ const normalizeTable = (raw: Record<string, unknown>, idx: number): DiningTable 
   }
 }
 
+function getActiveMockBranchScope(): number | null {
+  const header = getActiveBranchHeader()
+  if (!header || header === 'all') return null
+  const n = Number(header)
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
 export const tableService = {
   async getTables(): Promise<DiningTable[]> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 60))
-      return JSON.parse(JSON.stringify(memoryTables))
+      const scope = getActiveMockBranchScope()
+      const filtered = scope !== null ? memoryTables.filter((t) => (t.branch_id ?? 1) === scope) : memoryTables
+      return JSON.parse(JSON.stringify(filtered))
     }
     const res = await api.get('/tables')
     return Array.isArray(res.data) ? res.data.map(normalizeTable) : []
@@ -78,12 +119,20 @@ export const tableService = {
     const cleanCapacity = Math.max(1, Math.min(20, Math.round(Number(payload.capacity) || 4)))
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 90))
-      if (memoryTables.some((t) => t.table_number.toLowerCase() === cleanNumber.toLowerCase())) {
+      const targetBranchId = getActiveMockBranchScope() ?? 1
+      const branch = getMockBranchesSnapshot().find((b) => b.id === targetBranchId)
+      if (
+        memoryTables.some(
+          (t) => (t.branch_id ?? 1) === targetBranchId && t.table_number.toLowerCase() === cleanNumber.toLowerCase(),
+        )
+      ) {
         throw new Error('That table label already exists on the floor plan.')
       }
       const nextId = Math.max(...memoryTables.map((t) => t.id), 0) + 1
       const created: DiningTable = {
         id: nextId,
+        branch_id: targetBranchId,
+        branch: branch ? ({ id: branch.id, name: branch.name, code: branch.code } satisfies BranchSummary) : null,
         table_number: cleanNumber,
         capacity: cleanCapacity,
         status: 'available',

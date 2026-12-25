@@ -38,6 +38,12 @@
             >
               {{ order.order_ref }}
             </span>
+            <span
+              v-if="showBranchTag"
+              class="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded-[5px] bg-[var(--color-bg)] border border-[var(--color-line)] text-[var(--color-muted)]"
+            >
+              {{ order.branch?.code }}
+            </span>
           </div>
           <p
             v-if="!kds"
@@ -166,6 +172,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import type { Order } from '@/types'
+import { useBranchStore } from '@/stores/branch'
 import { useTicker } from '@/composables/useTicker'
 import { formatCurrency, formatDiscreetStaffName, formatElapsedClock, formatOrderTarget, getElapsedMinutes } from '@/utils/format'
 import { formatDiscountLabel } from '@/utils/pricing'
@@ -184,8 +191,16 @@ const props = withDefaults(
   },
 )
 
+const branchStore = useBranchStore()
 const { now, start, stop } = useTicker()
 const showAllItems = ref(false)
+const showBranchTag = computed(
+  () =>
+    !props.kds &&
+    branchStore.hasMultipleBranches &&
+    branchStore.selectedScope === 'all' &&
+    Boolean(props.order.branch?.code),
+)
 
 onMounted(start)
 onUnmounted(stop)

@@ -1,4 +1,5 @@
-import { api, USE_MOCK } from './api'
+import { api, USE_MOCK, getActiveBranchHeader } from './api'
+import { getMockBranchesSnapshot } from './branchService'
 import { getManilaDateISO } from '@/utils/format'
 import type { ShiftCloseout, ShiftCloseoutResponse } from '@/types'
 
@@ -34,7 +35,13 @@ export interface CreateShiftCloseoutPayload {
 export async function getShiftCloseouts(shiftDate?: string): Promise<ShiftCloseoutResponse> {
   if (USE_MOCK) {
     const date = shiftDate || getManilaDateISO()
+    const hdr = getActiveBranchHeader()
+    const branchScope = hdr && hdr !== 'all' ? Number(hdr) : null
+    const filtered = branchScope
+      ? mockCloseouts.filter((c) => (c.branch_id ?? 1) === branchScope)
+      : mockCloseouts
     return {
+      branch_id: branchScope,
       today_summary: {
         shift_date: date,
         expected_cash: 0,
@@ -46,7 +53,7 @@ export async function getShiftCloseouts(shiftDate?: string): Promise<ShiftCloseo
         net_sales: 0,
         order_count: 0,
       },
-      closeouts: mockCloseouts.map((c) => ({ ...c })),
+      closeouts: filtered.map((c) => ({ ...c })),
     }
   }
 
@@ -73,8 +80,13 @@ export async function getShiftCloseouts(shiftDate?: string): Promise<ShiftCloseo
 export async function createShiftCloseout(payload: CreateShiftCloseoutPayload): Promise<ShiftCloseout> {
   if (USE_MOCK) {
     const date = payload.shift_date || getManilaDateISO()
+    const hdr = getActiveBranchHeader()
+    const branchId = hdr && hdr !== 'all' ? Number(hdr) : 1
+    const branch = getMockBranchesSnapshot().find((b) => b.id === branchId)
     const entry: ShiftCloseout = {
       id: nextCloseoutId++,
+      branch_id: branchId,
+      branch: branch ? { id: branch.id, name: branch.name, code: branch.code } : null,
       shift_date: date,
       closed_by: 1,
       closed_by_user: { id: 1, name: 'Admin', email: 'admin@servio.local', role: 'admin' },

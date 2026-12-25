@@ -13,6 +13,24 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <div
+            v-if="branchStore.canSwitchBranches && branchStore.hasMultipleBranches"
+            class="flex items-center gap-1.5"
+          >
+            <label for="audit-branch-filter" class="sr-only">Filter branch</label>
+            <select
+              id="audit-branch-filter"
+              :value="String(branchStore.selectedScope)"
+              aria-label="Filter operations branch"
+              class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm font-semibold text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none cursor-pointer"
+              @change="onBranchFilterChange"
+            >
+              <option value="all">All Branches</option>
+              <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
+                {{ b.name }} ({{ b.code }})
+              </option>
+            </select>
+          </div>
           <div v-if="activeTab === 'closeout' && authStore.isAdmin" class="flex items-center gap-1.5">
             <label for="closeout-shift-date" class="text-xs font-medium text-[var(--color-muted)]">
               Shift date
@@ -573,6 +591,7 @@ import { extractApiErrorMessage } from '@/services/api'
 import { reportService } from '@/services/reportService'
 import { createShiftCloseout, getShiftCloseouts } from '@/services/shiftService'
 import { useAuthStore } from '@/stores/auth'
+import { useBranchStore } from '@/stores/branch'
 import { useToastStore } from '@/stores/toast'
 import type { AuditReport, ShiftCloseout, ShiftCloseoutSummary } from '@/types'
 import { formatCurrency, formatDateTimePH, getManilaDateISO } from '@/utils/format'
@@ -581,7 +600,20 @@ import BaseButton from '@/components/base/BaseButton.vue'
 type AuditFilterType = 'all' | 'refunds' | 'cancellations' | 'force_clears'
 
 const authStore = useAuthStore()
+const branchStore = useBranchStore()
 const toastStore = useToastStore()
+
+const onBranchFilterChange = (event: Event) => {
+  const raw = (event.target as HTMLSelectElement).value
+  void branchStore.setBranchScope(raw === 'all' ? 'all' : Number(raw))
+}
+
+watch(
+  () => branchStore.scopeVersion,
+  () => {
+    void Promise.all([loadCloseoutData(true), loadAuditData()])
+  },
+)
 const todayIso = getManilaDateISO()
 const sevenDaysAgoIso = (() => {
   const d = new Date(`${todayIso}T00:00:00+08:00`)
