@@ -215,5 +215,33 @@ class MultiBranchSupportTest extends TestCase
             ->assertOk()
             ->assertJsonPath('today_sales', '640.00')
             ->assertJsonCount(2, 'branch_breakdown');
+
+        // Per-branch price override + multi-branch Artisan daily stock reset
+        $this->withHeaders(['X-Branch-Id' => (string) $branch2Id])
+            ->patchJson("/api/menu-items/{$dish->id}/stock", [
+                'daily_stock' => 0,
+                'default_daily_stock' => 4,
+                'price_override' => 235.50,
+            ])
+            ->assertOk()
+            ->assertJsonPath('price', '235.50')
+            ->assertJsonPath('daily_stock', 0)
+            ->assertJsonPath('is_available', false);
+
+        // Main branch keeps base price 200.00
+        $this->withHeaders(['X-Branch-Id' => (string) $mainBranch->id])
+            ->getJson('/api/menu-items')
+            ->assertOk()
+            ->assertJsonPath('0.price', '200.00');
+
+        // Running CLI reset refreshes both Main Branch and BGC overrides
+        $this->artisan('servio:reset-daily-stock')->assertSuccessful();
+
+        $this->withHeaders(['X-Branch-Id' => (string) $branch2Id])
+            ->getJson('/api/menu-items')
+            ->assertOk()
+            ->assertJsonPath('0.daily_stock', 4)
+            ->assertJsonPath('0.is_available', true)
+            ->assertJsonPath('0.price', '235.50');
     }
 }

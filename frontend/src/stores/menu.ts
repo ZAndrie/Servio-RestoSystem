@@ -114,6 +114,7 @@ export const useMenuStore = defineStore('menu', {
       dailyStock: number | null,
       lowStockThreshold?: number,
       defaultDailyStock?: number | null,
+      priceOverride?: number | null,
     ): Promise<boolean> {
       const toastStore = useToastStore()
       try {
@@ -122,16 +123,21 @@ export const useMenuStore = defineStore('menu', {
           dailyStock,
           lowStockThreshold,
           defaultDailyStock,
+          priceOverride,
         )
         const idx = this.items.findIndex((i) => i.id === updated.id)
         if (idx !== -1) {
           this.items[idx] = updated
         }
+        const priceNote =
+          priceOverride !== undefined && priceOverride !== null
+            ? ` (${updated.name} price: ₱${updated.price.toFixed(2)})`
+            : ''
         toastStore.success(
           'Stock updated',
-          updated.daily_stock === null
+          (updated.daily_stock === null
             ? `${updated.name} set to unlimited portions.`
-            : `${updated.name} stock set to ${updated.daily_stock} left.`,
+            : `${updated.name} stock set to ${updated.daily_stock} left.`) + priceNote,
         )
         return true
       } catch (err: unknown) {

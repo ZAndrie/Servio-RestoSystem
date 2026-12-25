@@ -21,6 +21,7 @@ class UpdateMenuItemStockRequest extends FormRequest
             'default_daily_stock' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:9999'],
             'low_stock_threshold' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'is_available' => ['sometimes', 'boolean'],
+            'price_override' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:999999.99'],
         ];
     }
 }

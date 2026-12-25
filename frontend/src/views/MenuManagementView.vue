@@ -81,6 +81,42 @@
 
     <!-- TAB 1: DISHES & DAILY STOCK -->
     <template v-if="activeTab === 'menu'">
+      <!-- Multi-Branch Menu Context Bar (shown only when 2+ branches exist) -->
+      <div
+        v-if="branchStore.hasMultipleBranches"
+        class="rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+      >
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--color-accent-subtle)] text-[var(--color-accent)] text-xs font-semibold shrink-0">
+            {{ branchStore.activeBranch?.name ?? branchStore.branches.find((b) => b.id === branchStore.writeBranchId)?.name ?? 'Main Branch' }}
+          </span>
+          <span class="text-xs sm:text-sm text-[var(--color-muted)] text-pretty">
+            {{
+              isSecondaryBranch
+                ? 'Stock, sold-out status, and optional branch price overrides update this location; dish names & photos are shared.'
+                : 'Editing Main Branch stock and shared catalog. Switch branches to set branch-specific stock or prices.'
+            }}
+          </span>
+        </div>
+
+        <div v-if="branchStore.canSwitchBranches" class="flex items-center gap-2 shrink-0">
+          <label for="menu-branch-select" class="text-xs font-semibold text-[var(--color-muted)]">
+            Branch:
+          </label>
+          <select
+            id="menu-branch-select"
+            :value="String(branchStore.writeBranchId)"
+            aria-label="Select branch for menu stock and pricing"
+            class="min-h-[34px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-xs font-semibold text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none cursor-pointer"
+            @change="onMenuBranchChange"
+          >
+            <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
+              {{ b.name }} ({{ b.code }})
+            </option>
+          </select>
+        </div>
+      </div>
+
       <!-- Compact Inline Filter Toolbar (No bulky KPI boxes pushing table down) -->
       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
         <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
@@ -525,6 +561,9 @@
               <p v-if="formErrors.price" role="alert" class="text-xs font-semibold text-[var(--color-berry-ink)]">
                 {{ formErrors.price }}
               </p>
+              <p v-else-if="branchStore.hasMultipleBranches && isSecondaryBranch" class="text-xs text-[var(--color-muted)]">
+                Base catalog price. Click the stock badge on the row to set a branch price override.
+              </p>
             </div>
           </div>
 
@@ -659,11 +698,11 @@
       </template>
     </BaseDialog>
 
-    <!-- Quick Stock Modal -->
+    <!-- Quick Stock & Branch Override Modal -->
     <BaseDialog
       v-model="isStockModalOpen"
-      title="Daily portion stock"
-      :subtitle="stockTarget ? `Remaining portions for ${stockTarget.name}.` : ''"
+      :title="branchStore.hasMultipleBranches && isSecondaryBranch ? 'Branch stock & price' : 'Daily portion stock'"
+      :subtitle="stockTarget ? `${stockTarget.name}${branchStore.hasMultipleBranches ? ` · ${activeBranchName}` : ''}` : ''"
       max-width="sm"
     >
       <form id="stock-update-form" class="space-y-4" @submit.prevent="saveStockModal">
@@ -714,6 +753,25 @@
           </div>
         </div>
 
+        <div v-if="branchStore.hasMultipleBranches && isSecondaryBranch" class="space-y-1">
+          <label for="quick-branch-price" class="block text-sm font-semibold text-[var(--color-ink)]">
+            {{ activeBranchName }} price override (PHP)
+          </label>
+          <input
+            id="quick-branch-price"
+            v-model="stockModalPriceOverride"
+            type="number"
+            min="0"
+            max="999999.99"
+            step="0.01"
+            placeholder="Leave blank to use base price"
+            class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+          />
+          <p class="text-xs text-[var(--color-muted)]">
+            Set a branch-specific price for this location, or clear to revert to base pricing.
+          </p>
+        </div>
+
         <label class="flex items-center gap-2 text-xs sm:text-sm text-[var(--color-ink)] cursor-pointer select-none">
           <input
             v-model="stockModalSaveAsOpening"
@@ -725,7 +783,9 @@
       </form>
       <template #footer>
         <BaseButton variant="outline" size="md" @click="isStockModalOpen = false">Cancel</BaseButton>
-        <BaseButton type="submit" form="stock-update-form" variant="primary" size="md" :loading="isSavingStock">Save Stock</BaseButton>
+        <BaseButton type="submit" form="stock-update-form" variant="primary" size="md" :loading="isSavingStock">
+          {{ branchStore.hasMultipleBranches && isSecondaryBranch ? 'Save Branch Settings' : 'Save Stock' }}
+        </BaseButton>
       </template>
     </BaseDialog>
 
@@ -819,6 +879,7 @@ import {
   togglePromoActive,
   deletePromo,
 } from '@/services/promoService'
+import { useBranchStore } from '@/stores/branch'
 import { useMenuStore } from '@/stores/menu'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency } from '@/utils/format'
@@ -836,8 +897,27 @@ const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 const route = useRoute()
+const branchStore = useBranchStore()
 const menuStore = useMenuStore()
 const toastStore = useToastStore()
+
+const activeBranchObj = computed(
+  () =>
+    branchStore.branches.find((b) => b.id === branchStore.writeBranchId) ??
+    branchStore.activeBranch ??
+    null,
+)
+const activeBranchName = computed(() => activeBranchObj.value?.name ?? 'Main Branch')
+const isSecondaryBranch = computed(
+  () => Boolean(activeBranchObj.value && !activeBranchObj.value.is_default),
+)
+
+const onMenuBranchChange = (event: Event) => {
+  const nextId = Number((event.target as HTMLSelectElement).value)
+  if (Number.isInteger(nextId) && nextId > 0) {
+    void branchStore.setBranchScope(nextId)
+  }
+}
 
 type StockFilterKey = 'all' | 'available' | 'low_stock' | 'sold_out' | 'popular'
 
@@ -872,6 +952,7 @@ const stockTarget = ref<MenuItem | null>(null)
 const stockModalValue = ref('')
 const stockModalThreshold = ref(5)
 const stockModalSaveAsOpening = ref(false)
+const stockModalPriceOverride = ref('')
 
 const isCategoriesOpen = ref(false)
 const newCategoryName = ref('')
@@ -1022,6 +1103,7 @@ const openStockModal = (item: MenuItem) => {
   stockModalValue.value = item.daily_stock != null ? String(item.daily_stock) : ''
   stockModalThreshold.value = item.low_stock_threshold ?? 5
   stockModalSaveAsOpening.value = item.default_daily_stock != null
+  stockModalPriceOverride.value = isSecondaryBranch.value ? String(item.price) : ''
   isStockModalOpen.value = true
 }
 
@@ -1032,11 +1114,26 @@ const saveStockModal = async () => {
     const trimmed = String(stockModalValue.value ?? '').trim()
     const parsed = trimmed === '' ? null : Math.max(0, Math.floor(Number(trimmed)))
     const nextDefault = stockModalSaveAsOpening.value ? parsed : null
+    let nextPriceOverride: number | null | undefined
+    if (branchStore.hasMultipleBranches && isSecondaryBranch.value) {
+      const rawPrice = String(stockModalPriceOverride.value ?? '').trim()
+      if (rawPrice === '') {
+        nextPriceOverride = null
+      } else {
+        const parsedPrice = Number(rawPrice)
+        if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+          toastStore.error('Invalid branch price', 'Enter a valid price greater than ₱0 or leave blank to use base price.')
+          return
+        }
+        nextPriceOverride = Number(parsedPrice.toFixed(2))
+      }
+    }
     const ok = await menuStore.updateStock(
       stockTarget.value.id,
       parsed,
       Math.max(1, Math.floor(Number(stockModalThreshold.value) || 5)),
       nextDefault,
+      nextPriceOverride,
     )
     if (ok) isStockModalOpen.value = false
   } finally {

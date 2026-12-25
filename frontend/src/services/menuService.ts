@@ -1,9 +1,60 @@
-import api, { USE_MOCK } from './api'
+import api, { USE_MOCK, getActiveBranchHeader } from './api'
+import { getMockBranchesSnapshot } from './branchService'
 import { MOCK_CATEGORIES, MOCK_MENU_ITEMS } from './mockData'
 import type { Category, MenuItem } from '@/types'
 
 let memoryCategories: Category[] = JSON.parse(JSON.stringify(MOCK_CATEGORIES))
 let memoryItems: MenuItem[] = JSON.parse(JSON.stringify(MOCK_MENU_ITEMS))
+
+interface MockBranchMenuOverride {
+  price?: number | null
+  is_available?: boolean
+  daily_stock?: number | null
+  default_daily_stock?: number | null
+  low_stock_threshold?: number
+}
+
+const mockBranchOverrides: Record<number, Record<number, MockBranchMenuOverride>> = {}
+
+function getMockSecondaryBranchId(): number | null {
+  const header = getActiveBranchHeader()
+  if (!header || header === 'all') return null
+  const branchId = Number(header)
+  if (!Number.isInteger(branchId) || branchId <= 0) return null
+  const branches = getMockBranchesSnapshot()
+  const branch = branches.find((b) => b.id === branchId)
+  if (!branch || branch.is_default) return null
+  return branch.id
+}
+
+function applyMockBranchOverride(item: MenuItem, branchId: number | null): MenuItem {
+  const copy: MenuItem = JSON.parse(JSON.stringify(item))
+  if (branchId === null) return copy
+  const override = mockBranchOverrides[branchId]?.[copy.id]
+  if (!override) {
+    if (copy.default_daily_stock != null) {
+      copy.daily_stock = Number(copy.default_daily_stock)
+      copy.is_available = copy.daily_stock > 0
+    }
+    return copy
+  }
+  if (override.price !== undefined && override.price !== null) {
+    copy.price = Number(override.price)
+  }
+  if (override.is_available !== undefined) {
+    copy.is_available = override.is_available
+  }
+  if (override.daily_stock !== undefined) {
+    copy.daily_stock = override.daily_stock
+  }
+  if (override.default_daily_stock !== undefined) {
+    copy.default_daily_stock = override.default_daily_stock
+  }
+  if (override.low_stock_threshold !== undefined) {
+    copy.low_stock_threshold = override.low_stock_threshold
+  }
+  return copy
+}
 
 const readFileAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -54,7 +105,8 @@ export const menuService = {
   async getMenuItems(): Promise<MenuItem[]> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 60))
-      return JSON.parse(JSON.stringify(memoryItems))
+      const branchId = getMockSecondaryBranchId()
+      return memoryItems.map((item) => applyMockBranchOverride(item, branchId))
     }
     const res = await api.get('/menu-items')
     return Array.isArray(res.data) ? res.data.map(normalizeMenuItem) : []
@@ -70,12 +122,19 @@ export const menuService = {
       if (shouldFail) {
         throw new Error('Could not save right now. Availability was restored.')
       }
-      const item = memoryItems.find((i) => i.id === itemId)
-      if (item) {
-        item.is_available = nextAvailable
-        return item.is_available
+      const branchId = getMockSecondaryBranchId()
+      const baseItem = memoryItems.find((i) => i.id === itemId)
+      if (!baseItem) return false
+      if (branchId !== null) {
+        mockBranchOverrides[branchId] ??= {}
+        mockBranchOverrides[branchId][itemId] = {
+          ...(mockBranchOverrides[branchId][itemId] ?? {}),
+          is_available: nextAvailable,
+        }
+        return nextAvailable
       }
-      return false
+      baseItem.is_available = nextAvailable
+      return baseItem.is_available
     }
 
     const res = await api.patch(`/menu-items/${itemId}/availability`, {
@@ -178,14 +237,32 @@ export const menuService = {
     dailyStock: number | null,
     lowStockThreshold?: number,
     defaultDailyStock?: number | null,
+    priceOverride?: number | null,
   ): Promise<MenuItem> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 80))
       const found = memoryItems.find((i) => i.id === itemId)
       if (!found) throw new Error('Dish not found')
+      const branchId = getMockSecondaryBranchId()
+      if (branchId !== null) {
+        mockBranchOverrides[branchId] ??= {}
+        const current = mockBranchOverrides[branchId][itemId] ?? {}
+        const nextOverride: MockBranchMenuOverride = {
+          ...current,
+          daily_stock: dailyStock,
+          ...(defaultDailyStock !== undefined ? { default_daily_stock: defaultDailyStock } : {}),
+          ...(lowStockThreshold !== undefined ? { low_stock_threshold: lowStockThreshold } : {}),
+          ...(priceOverride !== undefined ? { price: priceOverride } : {}),
+        }
+        if (dailyStock !== null && dailyStock <= 0) nextOverride.is_available = false
+        else if (dailyStock === null || dailyStock > 0) nextOverride.is_available = true
+        mockBranchOverrides[branchId][itemId] = nextOverride
+        return applyMockBranchOverride(found, branchId)
+      }
       found.daily_stock = dailyStock
       if (defaultDailyStock !== undefined) found.default_daily_stock = defaultDailyStock
       if (lowStockThreshold !== undefined) found.low_stock_threshold = lowStockThreshold
+      if (priceOverride !== undefined && priceOverride !== null) found.price = priceOverride
       if (dailyStock !== null && dailyStock <= 0) found.is_available = false
       else if (dailyStock === null || dailyStock > 0) found.is_available = true
       return JSON.parse(JSON.stringify(found))
@@ -198,6 +275,9 @@ export const menuService = {
     if (defaultDailyStock !== undefined) {
       payload.default_daily_stock = defaultDailyStock
     }
+    if (priceOverride !== undefined) {
+      payload.price_override = priceOverride
+    }
     const res = await api.patch(`/menu-items/${itemId}/stock`, payload)
     return normalizeMenuItem(res.data)
   },
@@ -205,7 +285,38 @@ export const menuService = {
   async resetDailyStock(): Promise<{ message: string; updated_count: number; items: MenuItem[] }> {
     if (USE_MOCK) {
       await new Promise((r) => setTimeout(r, 90))
+      const branchId = getMockSecondaryBranchId()
       let updatedCount = 0
+      if (branchId !== null) {
+        mockBranchOverrides[branchId] ??= {}
+        memoryItems.forEach((baseItem) => {
+          const cur = mockBranchOverrides[branchId]?.[baseItem.id]
+          const targetDefault = cur ? cur.default_daily_stock : baseItem.default_daily_stock
+          if (targetDefault != null) {
+            const target = Number(targetDefault)
+            const avail = target > 0
+            const currentStock = cur?.daily_stock !== undefined ? cur.daily_stock : baseItem.daily_stock
+            const currentAvail = cur?.is_available !== undefined ? cur.is_available : baseItem.is_available
+            if (currentStock !== target || currentAvail !== avail) {
+              mockBranchOverrides[branchId]![baseItem.id] = {
+                ...(cur ?? {}),
+                daily_stock: target,
+                default_daily_stock: target,
+                is_available: avail,
+              }
+              updatedCount += 1
+            }
+          }
+        })
+        return {
+          message:
+            updatedCount > 0
+              ? `Opening portion stock reset for ${updatedCount} dish(es).`
+              : 'All tracked dishes are already at their opening portion stock.',
+          updated_count: updatedCount,
+          items: memoryItems.map((item) => applyMockBranchOverride(item, branchId)),
+        }
+      }
       memoryItems.forEach((item) => {
         if (item.default_daily_stock != null) {
           const target = Number(item.default_daily_stock)

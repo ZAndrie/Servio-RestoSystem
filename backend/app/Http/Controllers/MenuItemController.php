@@ -230,27 +230,13 @@ class MenuItemController extends Controller
         $stock = $data['daily_stock'] !== null ? (int) $data['daily_stock'] : null;
 
         if ($branchCatalogService->isDefaultBranch($branch->id)) {
-            $updates = [
-                'daily_stock' => $stock,
-            ];
-
-            if (array_key_exists('low_stock_threshold', $data)) {
-                $updates['low_stock_threshold'] = (int) $data['low_stock_threshold'];
-            }
-            if (array_key_exists('default_daily_stock', $data)) {
-                $updates['default_daily_stock'] = $data['default_daily_stock'] !== null
-                    ? (int) $data['default_daily_stock']
-                    : null;
-            }
-
-            if ($stock !== null && $stock <= 0) {
-                $updates['is_available'] = false;
-            } elseif ($request->has('is_available')) {
-                $updates['is_available'] = $request->boolean('is_available');
-            } elseif (! $menuItem->is_available && ($stock === null || $stock > 0)) {
-                $updates['is_available'] = true;
-            }
-
+            $updates = $this->buildStockUpdatePayload(
+                $request,
+                $data,
+                $stock,
+                (bool) $menuItem->is_available,
+                allowNullPrice: false,
+            );
             $menuItem->update($updates);
 
             return response()->json($menuItem->fresh('category'));
@@ -260,29 +246,17 @@ class MenuItemController extends Controller
             $lockedBase = MenuItem::query()->lockForUpdate()->findOrFail($menuItem->id);
             $override = $branchCatalogService->lockOrCreateOverride($lockedBase, $branch->id);
 
-            $updates = [
-                'daily_stock' => $stock,
-            ];
-            if (array_key_exists('low_stock_threshold', $data)) {
-                $updates['low_stock_threshold'] = (int) $data['low_stock_threshold'];
-            }
-            if (array_key_exists('default_daily_stock', $data)) {
-                $updates['default_daily_stock'] = $data['default_daily_stock'] !== null
-                    ? (int) $data['default_daily_stock']
-                    : null;
-            }
-
             $currentAvailable = $override->is_available !== null
                 ? (bool) $override->is_available
                 : (bool) $lockedBase->is_available;
 
-            if ($stock !== null && $stock <= 0) {
-                $updates['is_available'] = false;
-            } elseif ($request->has('is_available')) {
-                $updates['is_available'] = $request->boolean('is_available');
-            } elseif (! $currentAvailable && ($stock === null || $stock > 0)) {
-                $updates['is_available'] = true;
-            }
+            $updates = $this->buildStockUpdatePayload(
+                $request,
+                $data,
+                $stock,
+                $currentAvailable,
+                allowNullPrice: true,
+            );
 
             $override->update($updates);
 
@@ -290,6 +264,50 @@ class MenuItemController extends Controller
         });
 
         return response()->json($updated);
+    }
+
+    /**
+     * Build the normalized stock, threshold, availability, and optional branch price update payload.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function buildStockUpdatePayload(
+        UpdateMenuItemStockRequest $request,
+        array $data,
+        ?int $stock,
+        bool $currentAvailable,
+        bool $allowNullPrice,
+    ): array {
+        $updates = [
+            'daily_stock' => $stock,
+        ];
+
+        if (array_key_exists('low_stock_threshold', $data)) {
+            $updates['low_stock_threshold'] = (int) $data['low_stock_threshold'];
+        }
+        if (array_key_exists('default_daily_stock', $data)) {
+            $updates['default_daily_stock'] = $data['default_daily_stock'] !== null
+                ? (int) $data['default_daily_stock']
+                : null;
+        }
+        if (array_key_exists('price_override', $data)) {
+            if ($data['price_override'] !== null) {
+                $updates['price'] = round((float) $data['price_override'], 2);
+            } elseif ($allowNullPrice) {
+                $updates['price'] = null;
+            }
+        }
+
+        if ($stock !== null && $stock <= 0) {
+            $updates['is_available'] = false;
+        } elseif ($request->has('is_available')) {
+            $updates['is_available'] = $request->boolean('is_available');
+        } elseif (! $currentAvailable && ($stock === null || $stock > 0)) {
+            $updates['is_available'] = true;
+        }
+
+        return $updates;
     }
 
     public function resetDailyStock(

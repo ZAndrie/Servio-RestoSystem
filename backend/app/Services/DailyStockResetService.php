@@ -134,6 +134,25 @@ class DailyStockResetService
         });
     }
 
+    /**
+     * Refill tracked opening stock across the default branch and all active secondary branches.
+     */
+    public function resetAllBranches(): int
+    {
+        $totalUpdated = $this->resetAllTracked(null);
+
+        $secondaryBranchIds = Branch::query()
+            ->where('is_default', false)
+            ->where('is_active', true)
+            ->pluck('id');
+
+        foreach ($secondaryBranchIds as $branchId) {
+            $totalUpdated += $this->resetAllTracked((int) $branchId);
+        }
+
+        return $totalUpdated;
+    }
+
     private function applyResetToTrackedItems(): int
     {
         $trackedItems = MenuItem::query()

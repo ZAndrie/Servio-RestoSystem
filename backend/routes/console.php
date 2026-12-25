@@ -60,9 +60,17 @@ Artisan::command('servio:seed-if-empty', function () {
     return self::SUCCESS;
 })->purpose('Seed starter dining tables and menu catalog once when the database is empty');
 
-Artisan::command('servio:reset-daily-stock', function (DailyStockResetService $resetService) {
-    $count = $resetService->resetAllTracked();
-    $this->info("Daily stock reset complete ({$count} dish(es) updated).");
+Artisan::command('servio:reset-daily-stock {--branch=}', function (DailyStockResetService $resetService) {
+    $branchOption = $this->option('branch');
+    if ($branchOption !== null && $branchOption !== '') {
+        $count = $resetService->resetAllTracked((int) $branchOption);
+        $this->info("Daily stock reset complete for branch #{$branchOption} ({$count} dish(es) updated).");
+
+        return self::SUCCESS;
+    }
+
+    $count = $resetService->resetAllBranches();
+    $this->info("Daily stock reset complete across active branches ({$count} dish entry/entries updated).");
 
     return self::SUCCESS;
 })->purpose('Refill all menu items with an opening default_daily_stock amount');
