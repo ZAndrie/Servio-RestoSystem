@@ -4,14 +4,23 @@
     <header class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
       <div class="space-y-1 min-w-0">
         <h1 class="servio-page-title text-[var(--color-ink)]">
-          Orders
+          Orders &amp; Serving
         </h1>
         <p class="servio-compact-hide-sub text-sm sm:text-base text-[var(--color-muted)] text-pretty">
-          See what the kitchen is cooking and which orders are ready to serve or pick up.
+          Serve ready dishes to tables, track kitchen cooking status, and manage unpaid counter bills separately.
         </p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <BaseButton
+          v-if="authStore.canCollectPayment"
+          variant="outline"
+          size="md"
+          icon="receipt"
+          @click="router.push('/payment')"
+        >
+          Pay Bill Counter
+        </BaseButton>
         <BaseButton variant="outline" size="md" icon="cart" @click="startTakeout">
           New Takeout
         </BaseButton>
@@ -36,32 +45,78 @@
       </div>
     </header>
 
-    <!-- Mode Switcher: Live Active Orders vs Past Orders & Receipts Archive -->
+    <!-- Separated Operational Workspace Tabs -->
     <div
       v-if="!authStore.isKitchen"
       role="tablist"
-      aria-label="Order view mode"
-      class="inline-flex p-1 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] gap-1"
+      aria-label="Order workspace tabs"
+      class="inline-flex flex-wrap p-1 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] gap-1"
     >
       <button
         type="button"
         role="tab"
-        :aria-selected="viewMode === 'active'"
-        class="min-h-[38px] px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui cursor-pointer"
+        :aria-selected="viewMode === 'serving'"
+        class="min-h-[38px] px-3.5 sm:px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui cursor-pointer inline-flex items-center gap-1.5"
         :class="
-          viewMode === 'active'
+          viewMode === 'serving'
             ? 'bg-[#0F1115] text-white'
             : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
         "
-        @click="switchViewMode('active')"
+        @click="switchViewMode('serving')"
       >
-        Active Orders ({{ ordersStore.activeOrders.length }})
+        <BaseIcon name="cloche" :size="14" />
+        <span>Ready &amp; Serving ({{ servingCount }})</span>
       </button>
+
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="viewMode === 'kitchen'"
+        class="min-h-[38px] px-3.5 sm:px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui cursor-pointer inline-flex items-center gap-1.5"
+        :class="
+          viewMode === 'kitchen'
+            ? 'bg-[#0F1115] text-white'
+            : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+        "
+        @click="switchViewMode('kitchen')"
+      >
+        <BaseIcon name="cooking" :size="14" />
+        <span>In Kitchen ({{ kitchenCount }})</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="viewMode === 'payment'"
+        class="min-h-[38px] px-3.5 sm:px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui cursor-pointer inline-flex items-center gap-1.5"
+        :class="
+          viewMode === 'payment'
+            ? 'bg-[#0F1115] text-white'
+            : 'text-[var(--color-muted)] hover:text-[var(--color-ink)]'
+        "
+        @click="switchViewMode('payment')"
+      >
+        <BaseIcon name="cash" :size="14" />
+        <span>Payment Queue</span>
+        <span
+          class="px-1.5 py-0.5 rounded text-xs font-bold tabular-nums"
+          :class="
+            viewMode === 'payment'
+              ? 'bg-white/20 text-white'
+              : ordersStore.unpaidOrders.length > 0
+                ? 'bg-[var(--color-honey-bg)] text-[var(--color-honey-ink)]'
+                : 'bg-[var(--color-surface-alt)] text-[var(--color-muted)]'
+          "
+        >
+          {{ ordersStore.unpaidOrders.length }}
+        </span>
+      </button>
+
       <button
         type="button"
         role="tab"
         :aria-selected="viewMode === 'archive'"
-        class="min-h-[38px] px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui cursor-pointer inline-flex items-center gap-1.5"
+        class="min-h-[38px] px-3.5 sm:px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui cursor-pointer inline-flex items-center gap-1.5"
         :class="
           viewMode === 'archive'
             ? 'bg-[#0F1115] text-white'
@@ -74,10 +129,10 @@
       </button>
     </div>
 
-    <template v-if="viewMode === 'active'">
+    <template v-if="viewMode !== 'archive'">
     <!-- Ready-for-Pickup Callout Banner (calm, high signal, one dominant alert) -->
     <section
-      v-if="ordersStore.kdsReadyOrders.length > 0"
+      v-if="ordersStore.kdsReadyOrders.length > 0 && !(viewMode === 'serving' && servingFilter === 'ready')"
       aria-label="Ready for pickup"
       class="rounded-[var(--radius-card)] bg-[var(--color-leaf-bg)] border border-[var(--color-leaf)]/50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
     >
@@ -98,32 +153,37 @@
       <button
         type="button"
         class="min-h-[44px] px-4 rounded-[var(--radius-input)] bg-[var(--color-leaf-ink)] text-[var(--color-surface)] text-sm font-semibold transition-ui hover:opacity-90 cursor-pointer shrink-0"
-        @click="activeFilter = 'ready'"
+        @click="showReadyForServing"
       >
         Show ready ({{ ordersStore.kdsReadyOrders.length }})
       </button>
     </section>
 
-    <!-- Filter Tabs (Crisp 6px architectural controls) -->
-    <div class="flex items-center gap-1.5 overflow-x-auto pb-1" role="group" aria-label="Filter active orders">
+    <!-- Sub-filters / Context Header per Active Workspace Tab -->
+    <div
+      v-if="viewMode === 'serving' || viewMode === 'kitchen'"
+      class="flex items-center gap-1.5 overflow-x-auto pb-1"
+      role="group"
+      :aria-label="viewMode === 'serving' ? 'Filter serving orders' : 'Filter kitchen orders'"
+    >
       <button
-        v-for="tab in filterTabs"
+        v-for="tab in subFilterTabs"
         :key="tab.value"
         type="button"
-        :aria-pressed="activeFilter === tab.value"
-        class="min-h-[44px] px-4 rounded-[var(--radius-input)] text-sm font-semibold transition-ui inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shrink-0 border"
+        :aria-pressed="currentSubFilter === tab.value"
+        class="min-h-[40px] px-3.5 rounded-[var(--radius-input)] text-sm font-semibold transition-ui inline-flex items-center gap-2 whitespace-nowrap cursor-pointer shrink-0 border"
         :class="
-          activeFilter === tab.value
+          currentSubFilter === tab.value
             ? 'bg-[var(--color-ink)] text-[var(--color-surface)] border-[var(--color-ink)]'
             : 'bg-[var(--color-surface)] text-[var(--color-ink)] border-[var(--color-line)] hover:border-[var(--color-line-strong)]'
         "
-        @click="activeFilter = tab.value"
+        @click="setSubFilter(tab.value)"
       >
         <span>{{ tab.label }}</span>
         <span
-          class="text-sm tabular-nums px-1.5 py-0.5 rounded-[var(--radius-input)]"
+          class="text-xs tabular-nums px-1.5 py-0.5 rounded-[var(--radius-input)]"
           :class="
-            activeFilter === tab.value
+            currentSubFilter === tab.value
               ? 'bg-[var(--color-surface)]/20 text-[var(--color-surface)]'
               : 'bg-[var(--color-surface-alt)] text-[var(--color-muted)]'
           "
@@ -131,6 +191,29 @@
           {{ tab.count }}
         </span>
       </button>
+    </div>
+
+    <div
+      v-else-if="viewMode === 'payment'"
+      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+    >
+      <div class="space-y-0.5">
+        <p class="text-sm font-semibold text-[var(--color-ink)]">
+          Orders awaiting payment at the counter
+        </p>
+        <p class="text-xs sm:text-sm text-[var(--color-muted)]">
+          Paid orders go straight to Kitchen &amp; Serving — unpaid slips stay isolated here until settled.
+        </p>
+      </div>
+      <BaseButton
+        v-if="authStore.canCollectPayment"
+        variant="primary"
+        size="sm"
+        icon="receipt"
+        @click="router.push('/payment')"
+      >
+        Open Pay Bill Screen
+      </BaseButton>
     </div>
 
     <!-- Loading State -->
@@ -162,17 +245,30 @@
     <!-- Empty State -->
     <div
       v-else-if="filteredOrders.length === 0"
-      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] px-6 py-12 text-center space-y-2"
+      class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] px-6 py-12 text-center space-y-3"
     >
-      <div class="w-12 h-12 mx-auto rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] text-[var(--color-muted)] flex items-center justify-center mb-3">
-        <BaseIcon name="cloche" :size="22" custom-class="optical-cloche" />
+      <div class="w-12 h-12 mx-auto rounded-[var(--radius-input)] bg-[var(--color-surface-alt)] text-[var(--color-muted)] flex items-center justify-center">
+        <BaseIcon :name="emptyStateCopy.icon" :size="22" :custom-class="emptyStateCopy.icon === 'cloche' ? 'optical-cloche' : ''" />
       </div>
-      <p class="font-display text-xl font-semibold text-[var(--color-ink)]">
-        Nothing cooking yet
-      </p>
-      <p class="text-base text-[var(--color-muted)] prose-measure mx-auto text-pretty">
-        When waiters place a table order, tickets appear here in real time.
-      </p>
+      <div class="space-y-1">
+        <p class="font-display text-xl font-semibold text-[var(--color-ink)]">
+          {{ emptyStateCopy.title }}
+        </p>
+        <p class="text-base text-[var(--color-muted)] prose-measure mx-auto text-pretty">
+          {{ emptyStateCopy.subtitle }}
+        </p>
+      </div>
+      <div v-if="quickJumpTabs.length > 0" class="flex flex-wrap items-center justify-center gap-2 pt-1">
+        <BaseButton
+          v-for="jump in quickJumpTabs"
+          :key="jump.mode"
+          variant="outline"
+          size="sm"
+          @click="switchViewMode(jump.mode)"
+        >
+          {{ jump.label }}
+        </BaseButton>
+      </div>
     </div>
 
     <!-- Active Orders Grid -->
@@ -566,7 +662,9 @@ import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 
-type FilterKey = 'all' | 'unpaid' | 'ready' | 'preparing' | 'pending' | 'served'
+type OrderWorkspaceMode = 'serving' | 'kitchen' | 'payment' | 'archive'
+type ServingFilterKey = 'all' | 'ready' | 'served'
+type KitchenFilterKey = 'all' | 'preparing' | 'pending'
 
 const router = useRouter()
 const ordersStore = useOrdersStore()
@@ -575,8 +673,9 @@ const authStore = useAuthStore()
 const settingsStore = useSettingsStore()
 const toastStore = useToastStore()
 
-const activeFilter = ref<FilterKey>('all')
-const viewMode = ref<'active' | 'archive'>('active')
+const servingFilter = ref<ServingFilterKey>('all')
+const kitchenFilter = ref<KitchenFilterKey>('all')
+const viewMode = ref<OrderWorkspaceMode>('serving')
 const orderToCancel = ref<Order | null>(null)
 const timelineOrder = ref<Order | null>(null)
 const referenceSlipOrder = ref<Order | null>(null)
@@ -615,11 +714,16 @@ const loadArchiveOrders = async () => {
   }
 }
 
-const switchViewMode = (mode: 'active' | 'archive') => {
+const switchViewMode = (mode: OrderWorkspaceMode) => {
   viewMode.value = mode
   if (mode === 'archive' && archiveOrders.value.length === 0) {
     void loadArchiveOrders()
   }
+}
+
+const showReadyForServing = () => {
+  viewMode.value = 'serving'
+  servingFilter.value = 'ready'
 }
 
 const resetArchiveFilters = () => {
@@ -670,32 +774,90 @@ const readyBannerTitle = computed(() => {
   return `${ready.length} orders have food ready!`
 })
 
-const filterTabs = computed<{ label: string; value: FilterKey; count: number }[]>(() => [
-  { label: 'All Orders', value: 'all', count: ordersStore.activeOrders.length },
-  { label: 'Unpaid', value: 'unpaid', count: ordersStore.unpaidOrders.length },
-  { label: 'Ready', value: 'ready', count: ordersStore.kdsReadyOrders.length },
-  { label: 'Cooking', value: 'preparing', count: ordersStore.kdsPreparingOrders.length },
-  { label: 'Waiting', value: 'pending', count: ordersStore.kdsPendingOrders.length },
-  { label: 'Served', value: 'served', count: ordersStore.servedOrders.length },
-])
+const servingCount = computed(
+  () => ordersStore.kdsReadyOrders.length + ordersStore.servedOrders.length,
+)
+
+const kitchenCount = computed(
+  () => ordersStore.kdsPreparingOrders.length + ordersStore.kdsPendingOrders.length,
+)
+
+const subFilterTabs = computed<{ label: string; value: string; count: number }[]>(() => {
+  if (viewMode.value === 'kitchen') {
+    return [
+      { label: 'All In Kitchen', value: 'all', count: kitchenCount.value },
+      { label: 'Cooking Now', value: 'preparing', count: ordersStore.kdsPreparingOrders.length },
+      { label: 'Queued', value: 'pending', count: ordersStore.kdsPendingOrders.length },
+    ]
+  }
+  return [
+    { label: 'All Serving', value: 'all', count: servingCount.value },
+    { label: 'Ready at Counter', value: 'ready', count: ordersStore.kdsReadyOrders.length },
+    { label: 'Served / Dining', value: 'served', count: ordersStore.servedOrders.length },
+  ]
+})
+
+const currentSubFilter = computed(() =>
+  viewMode.value === 'kitchen' ? kitchenFilter.value : servingFilter.value,
+)
+
+const setSubFilter = (value: string) => {
+  if (viewMode.value === 'kitchen') {
+    kitchenFilter.value = value as KitchenFilterKey
+  } else {
+    servingFilter.value = value as ServingFilterKey
+  }
+}
 
 const filteredOrders = computed(() => {
-  if (activeFilter.value === 'unpaid') return ordersStore.unpaidOrders
-  if (activeFilter.value === 'ready') return ordersStore.kdsReadyOrders
-  if (activeFilter.value === 'preparing') return ordersStore.kdsPreparingOrders
-  if (activeFilter.value === 'pending') return ordersStore.kdsPendingOrders
-  if (activeFilter.value === 'served') return ordersStore.servedOrders
-
-  // Prioritize Ready (food at counter) and Unpaid (waiting at register) at the top
-  const rank = (o: Order) => {
-    if (o.payment_status === 'unpaid') return 1
-    if (o.status === 'ready') return 0
-    if (o.status === 'preparing') return 2
-    if (o.status === 'pending') return 3
-    if (o.status === 'served') return 4
-    return 9
+  if (viewMode.value === 'payment') {
+    return ordersStore.unpaidOrders
   }
-  return [...ordersStore.activeOrders].sort((a, b) => rank(a) - rank(b))
+  if (viewMode.value === 'kitchen') {
+    if (kitchenFilter.value === 'preparing') return ordersStore.kdsPreparingOrders
+    if (kitchenFilter.value === 'pending') return ordersStore.kdsPendingOrders
+    return [...ordersStore.kdsPreparingOrders, ...ordersStore.kdsPendingOrders]
+  }
+  // Serving tab: Ready plates at top, then Served tables waiting to be cleared
+  if (servingFilter.value === 'ready') return ordersStore.kdsReadyOrders
+  if (servingFilter.value === 'served') return ordersStore.servedOrders
+  return [...ordersStore.kdsReadyOrders, ...ordersStore.servedOrders]
+})
+
+const emptyStateCopy = computed<{ icon: 'cloche' | 'cooking' | 'cash'; title: string; subtitle: string }>(() => {
+  if (viewMode.value === 'payment') {
+    return {
+      icon: 'cash',
+      title: 'No unpaid bills right now',
+      subtitle: 'Once a table order is placed without checkout yet, it queues here for payment.',
+    }
+  }
+  if (viewMode.value === 'kitchen') {
+    return {
+      icon: 'cooking',
+      title: 'Nothing cooking yet',
+      subtitle: 'Paid orders waiting on or being prepared by the kitchen appear here automatically.',
+    }
+  }
+  return {
+    icon: 'cloche',
+    title: 'No plates waiting or dining',
+    subtitle: 'When the kitchen marks an order ready to serve, it lands here for pickup and table delivery.',
+  }
+})
+
+const quickJumpTabs = computed<{ mode: OrderWorkspaceMode; label: string }[]>(() => {
+  const jumps: { mode: OrderWorkspaceMode; label: string }[] = []
+  if (viewMode.value !== 'serving' && servingCount.value > 0) {
+    jumps.push({ mode: 'serving', label: `View ${servingCount.value} in Ready & Serving` })
+  }
+  if (viewMode.value !== 'kitchen' && kitchenCount.value > 0) {
+    jumps.push({ mode: 'kitchen', label: `View ${kitchenCount.value} in In Kitchen` })
+  }
+  if (viewMode.value !== 'payment' && ordersStore.unpaidOrders.length > 0) {
+    jumps.push({ mode: 'payment', label: `View ${ordersStore.unpaidOrders.length} in Payment Queue` })
+  }
+  return jumps
 })
 
 const startTakeout = () => {

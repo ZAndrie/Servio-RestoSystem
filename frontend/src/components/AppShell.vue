@@ -368,6 +368,9 @@ const homeRoute = computed(() => {
 
 const navGroups = computed<NavGroup[]>(() => {
   if (authStore.isAdmin) {
+    const unpaidCount = ordersStore.unpaidOrders.length
+    const paidServiceCount = Math.max(0, ordersStore.activeOrders.length - unpaidCount)
+
     return [
       {
         heading: 'Management',
@@ -392,12 +395,21 @@ const navGroups = computed<NavGroup[]>(() => {
         heading: 'Operations',
         items: [
           {
+            label: 'Pay Bill',
+            shortLabel: 'Pay',
+            to: '/payment',
+            matchPrefix: '/payment',
+            icon: 'receipt',
+            badge: unpaidCount,
+            badgeTone: 'amber',
+          },
+          {
             label: 'Orders & Archive',
             shortLabel: 'Orders',
             to: '/orders',
             matchPrefix: '/orders',
             icon: 'clock',
-            badge: ordersStore.activeOrders.length,
+            badge: paidServiceCount,
           },
           { label: 'Floor Tables', shortLabel: 'Tables', to: '/tables', matchPrefix: '/tables', icon: 'table' },
           { label: 'Kitchen Board', shortLabel: 'Kitchen', to: '/kitchen', matchPrefix: '/kitchen', icon: 'cooking' },
