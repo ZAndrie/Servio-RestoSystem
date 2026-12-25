@@ -282,41 +282,53 @@
               variant="primary"
               size="md"
               icon="receipt"
-              custom-class="flex-1"
+              custom-class="w-full whitespace-nowrap"
               @click="goToCheckout(order.id)"
             >
               Collect Payment
             </BaseButton>
-            <span
+            <div
               v-else
-              class="flex-1 min-h-[44px] px-3 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/40 text-[var(--color-honey-ink)] text-sm font-semibold inline-flex items-center justify-center text-center"
+              class="w-full min-h-[42px] px-3 rounded-[var(--radius-input)] bg-[var(--color-honey-bg)] border border-[var(--color-honey)]/40 text-[var(--color-honey-ink)] text-sm font-semibold inline-flex items-center justify-center text-center"
             >
               Waiting at Cashier
-            </span>
-            <BaseButton
-              variant="outline"
-              size="md"
-              icon="printer"
-              @click="referenceSlipOrder = order"
-            >
-              Ref Slip
-            </BaseButton>
-            <BaseButton
-              variant="ghost"
-              size="md"
-              icon="clock"
-              @click="timelineOrder = order"
-            >
-              Timeline
-            </BaseButton>
-            <BaseButton
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <BaseButton
+                variant="outline"
+                size="sm"
+                icon="printer"
+                custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                @click="referenceSlipOrder = order"
+              >
+                Ref Slip
+              </BaseButton>
+              <BaseButton
+                variant="secondary"
+                size="sm"
+                icon="clock"
+                custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                @click="timelineOrder = order"
+              >
+                Timeline
+              </BaseButton>
+            </div>
+
+            <div
               v-if="authStore.canCollectPayment"
-              variant="ghost"
-              size="md"
-              @click="orderToCancel = order"
+              class="flex justify-end pt-1.5 border-t border-[var(--color-line)]/70"
             >
-              Cancel
-            </BaseButton>
+              <BaseButton
+                variant="ghost"
+                size="sm"
+                icon="x"
+                custom-class="!min-h-[34px] !px-2.5 !text-xs whitespace-nowrap text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)]"
+                @click="orderToCancel = order"
+              >
+                Cancel Order
+              </BaseButton>
+            </div>
           </template>
 
           <!-- Paid order: dining / takeout lifecycle -->
@@ -329,14 +341,14 @@
               variant="primary"
               size="md"
               icon="check"
-              custom-class="flex-1"
+              custom-class="w-full whitespace-nowrap"
               @click="ordersStore.updateStatus(order.id, 'served')"
             >
               {{ order.order_type === 'takeout' ? 'Handed to Guest' : 'Served to Table' }}
             </BaseButton>
 
             <BaseButton
-              v-if="
+              v-else-if="
                 authStore.canManageTables &&
                 order.order_type !== 'takeout' &&
                 order.table_id != null &&
@@ -347,7 +359,7 @@
               size="md"
               icon="check"
               :loading="ordersStore.isSubmitting"
-              custom-class="flex-1"
+              custom-class="w-full whitespace-nowrap"
               @click="ordersStore.clearTableAfterDining(order.table_id)"
             >
               Mark Done &amp; Clear Table
@@ -363,61 +375,70 @@
               size="md"
               icon="check"
               :loading="ordersStore.isSubmitting"
-              custom-class="flex-1"
+              custom-class="w-full whitespace-nowrap"
               @click="completeTakeout(order)"
             >
               Mark as Done
             </BaseButton>
 
-            <BaseButton
-              v-if="
-                order.order_type !== 'takeout' &&
-                order.table_id != null &&
-                ['pending', 'preparing', 'ready', 'served'].includes(order.status)
-              "
-              variant="secondary"
-              size="md"
-              icon="plus"
-              @click="addMoreItems(order)"
+            <div
+              class="grid gap-2"
+              :class="canAddExtraFood(order) ? 'grid-cols-2' : 'grid-cols-1'"
             >
-              Extra Food
-            </BaseButton>
+              <BaseButton
+                v-if="canAddExtraFood(order)"
+                variant="secondary"
+                size="sm"
+                icon="plus"
+                custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                @click="addMoreItems(order)"
+              >
+                Extra Food
+              </BaseButton>
 
-            <BaseButton
-              variant="outline"
-              size="md"
-              icon="printer"
-              @click="receiptOrder = order"
-            >
-              Receipt
-            </BaseButton>
+              <BaseButton
+                variant="outline"
+                size="sm"
+                icon="printer"
+                custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                @click="receiptOrder = order"
+              >
+                Receipt
+              </BaseButton>
+            </div>
 
-            <BaseButton
-              variant="ghost"
-              size="md"
-              icon="clock"
-              @click="timelineOrder = order"
-            >
-              Timeline
-            </BaseButton>
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--color-line)]/70">
+              <BaseButton
+                variant="ghost"
+                size="sm"
+                icon="clock"
+                custom-class="!min-h-[34px] !px-2 !text-xs whitespace-nowrap"
+                @click="timelineOrder = order"
+              >
+                Timeline
+              </BaseButton>
 
-            <BaseButton
-              v-if="authStore.isAdmin"
-              variant="ghost"
-              size="md"
-              @click="refundTarget = order"
-            >
-              Refund
-            </BaseButton>
-
-            <BaseButton
-              v-if="authStore.isAdmin && ['pending', 'preparing'].includes(order.status)"
-              variant="ghost"
-              size="md"
-              @click="orderToCancel = order"
-            >
-              Cancel
-            </BaseButton>
+              <div v-if="authStore.isAdmin" class="flex items-center gap-1">
+                <BaseButton
+                  v-if="['pending', 'preparing'].includes(order.status)"
+                  variant="ghost"
+                  size="sm"
+                  custom-class="!min-h-[34px] !px-2.5 !text-xs whitespace-nowrap hover:text-[var(--color-berry-ink)]"
+                  @click="orderToCancel = order"
+                >
+                  Cancel
+                </BaseButton>
+                <BaseButton
+                  variant="ghost"
+                  size="sm"
+                  icon="undo"
+                  custom-class="!min-h-[34px] !px-2.5 !text-xs whitespace-nowrap hover:text-[var(--color-berry-ink)]"
+                  @click="refundTarget = order"
+                >
+                  Refund
+                </BaseButton>
+              </div>
+            </div>
           </template>
         </template>
       </OrderCard>
@@ -532,32 +553,44 @@
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4">
           <OrderCard v-for="order in paginatedArchiveOrders" :key="`arch-${order.id}`" :order="order">
             <template #actions>
-              <BaseButton
-                v-if="order.payment_status === 'paid'"
-                variant="outline"
-                size="md"
-                icon="printer"
-                @click="receiptOrder = order"
+              <div
+                class="grid gap-2"
+                :class="order.payment_status === 'paid' ? 'grid-cols-2' : 'grid-cols-1'"
               >
-                Reprint Receipt
-              </BaseButton>
-              <BaseButton
-                variant="ghost"
-                size="md"
-                icon="clock"
-                @click="timelineOrder = order"
-              >
-                Timeline
-              </BaseButton>
-              <BaseButton
+                <BaseButton
+                  v-if="order.payment_status === 'paid'"
+                  variant="outline"
+                  size="sm"
+                  icon="printer"
+                  custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                  @click="receiptOrder = order"
+                >
+                  Receipt
+                </BaseButton>
+                <BaseButton
+                  variant="secondary"
+                  size="sm"
+                  icon="clock"
+                  custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                  @click="timelineOrder = order"
+                >
+                  Timeline
+                </BaseButton>
+              </div>
+              <div
                 v-if="authStore.isAdmin && order.payment_status === 'paid' && order.status !== 'cancelled'"
-                variant="ghost"
-                size="md"
-                icon="undo"
-                @click="refundTarget = order"
+                class="flex justify-end pt-1.5 border-t border-[var(--color-line)]/70"
               >
-                Refund
-              </BaseButton>
+                <BaseButton
+                  variant="ghost"
+                  size="sm"
+                  icon="undo"
+                  custom-class="!min-h-[34px] !px-2.5 !text-xs whitespace-nowrap hover:text-[var(--color-berry-ink)]"
+                  @click="refundTarget = order"
+                >
+                  Refund
+                </BaseButton>
+              </div>
             </template>
           </OrderCard>
         </div>
@@ -859,6 +892,11 @@ const quickJumpTabs = computed<{ mode: OrderWorkspaceMode; label: string }[]>(()
   }
   return jumps
 })
+
+const canAddExtraFood = (order: Order) =>
+  order.order_type !== 'takeout' &&
+  order.table_id != null &&
+  ['pending', 'preparing', 'ready', 'served'].includes(order.status)
 
 const startTakeout = () => {
   cartStore.setTakeout('')
