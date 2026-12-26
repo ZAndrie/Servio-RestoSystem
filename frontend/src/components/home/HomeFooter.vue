@@ -111,7 +111,7 @@
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-white/60">
           <span>Dining · Counter · Kitchen · Office</span>
           <span class="hidden sm:inline text-white/25" aria-hidden="true">·</span>
-          <span>Hostess · Cashier · Kitchen · Manager</span>
+          <span>Server · Cashier · Kitchen · Manager</span>
         </div>
       </div>
     </div>

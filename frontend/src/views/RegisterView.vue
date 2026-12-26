@@ -51,7 +51,7 @@
           Create your account
         </h1>
         <p class="text-xs sm:text-sm text-[var(--color-muted)] leading-snug text-pretty">
-          Pick Hostess, Cashier, or Kitchen. An Admin activates access before your shift.
+          Pick Server, Cashier, or Kitchen. An Admin activates access before your shift.
         </p>
       </header>
 
@@ -255,7 +255,7 @@ const registrationRoles: ReadonlyArray<{
   label: string
   title: string
 }> = [
-  { value: 'hostess', label: 'Hostess', title: 'Dining room seating and orders' },
+  { value: 'hostess', label: 'Server', title: 'Dining room seating and orders' },
   { value: 'cashier', label: 'Cashier', title: 'Counter payments and receipts' },
   { value: 'kitchen', label: 'Kitchen', title: 'Kitchen cooking board' },
 ]

@@ -143,7 +143,7 @@ export const useAuthStore = defineStore('auth', {
       if (state.user.role === 'admin') {
         return state.user.is_owner ? 'Store Owner' : 'Manager'
       }
-      if (state.user.role === 'hostess') return 'Hostess'
+      if (state.user.role === 'hostess') return 'Server'
       if (state.user.role === 'cashier') return 'Cashier'
       if (state.user.role === 'kitchen') return 'Kitchen'
       return 'Staff'

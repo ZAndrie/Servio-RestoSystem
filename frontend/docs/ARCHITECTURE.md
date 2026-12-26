@@ -31,7 +31,7 @@ Servio is a Vue 3 + TypeScript + Pinia + Vue Router + Tailwind CSS v4 + `@vuetif
 
 Enforced in [src/router/index.ts](../src/router/index.ts) and reflected in [src/components/AppShell.vue](../src/components/AppShell.vue):
 
-| Route | View Component | Store Owner / Manager (`admin`) | Cashier | Hostess | Kitchen |
+| Route | View Component | Store Owner / Manager (`admin`) | Cashier | Server (`hostess`) | Kitchen |
 | :--- | :--- | :---: | :---: | :---: | :---: |
 | `/setup`, `/login`, `/forgot-password`, `/reset-password` | Setup / Auth Views | Guest only | Guest only | Guest only | Guest only |
 | `/tables` | `TablesView.vue` | Yes | Blocked | **Default** | Blocked |

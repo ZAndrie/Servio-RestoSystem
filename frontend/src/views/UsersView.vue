@@ -7,7 +7,7 @@
           Staff &amp; Access
         </h1>
         <p class="text-sm text-[var(--color-muted)]">
-          {{ authStore.isSuperAdmin ? 'Create Manager and staff accounts, update roles, or turn off inactive accounts.' : 'Create and manage Hostess, Cashier, and Kitchen accounts. Only the Store Owner can create or manage Manager accounts.' }}
+          {{ authStore.isSuperAdmin ? 'Create Manager and staff accounts, update roles, or turn off inactive accounts.' : 'Create and manage Server, Cashier, and Kitchen accounts. Only the Store Owner can create or manage Manager accounts.' }}
         </p>
       </div>
 
@@ -784,7 +784,7 @@ const handleStaffAction = (staff: User, key: string) => {
 }
 
 const roleOptions: SelectOption<Role>[] = [
-  { label: 'Hostess', value: 'hostess' },
+  { label: 'Server', value: 'hostess' },
   { label: 'Cashier', value: 'cashier' },
   { label: 'Kitchen', value: 'kitchen' },
   { label: 'Manager', value: 'admin' },
@@ -834,7 +834,7 @@ const filterTabs = computed<{ label: string; value: StaffFilter; count: number }
   { label: 'Active', value: 'active', count: staffList.value.filter((u) => u.is_active).length },
   { label: 'Manager', value: 'admin', count: staffList.value.filter((u) => u.role === 'admin').length },
   { label: 'Cashier', value: 'cashier', count: staffList.value.filter((u) => u.role === 'cashier').length },
-  { label: 'Hostess', value: 'hostess', count: staffList.value.filter((u) => u.role === 'hostess').length },
+  { label: 'Server', value: 'hostess', count: staffList.value.filter((u) => u.role === 'hostess').length },
   { label: 'Kitchen', value: 'kitchen', count: staffList.value.filter((u) => u.role === 'kitchen').length },
 ])
 const filteredStaffList = computed(() => {
@@ -1024,7 +1024,7 @@ const formatRoleLabel = (role: Role): string => {
   if (role === 'admin') return 'Manager'
   if (role === 'kitchen') return 'Kitchen'
   if (role === 'cashier') return 'Cashier'
-  return 'Hostess'
+  return 'Server'
 }
 
 const formatUserRoleLabel = (user: User): string => {

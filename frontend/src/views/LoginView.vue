@@ -343,7 +343,7 @@ const fieldErrors = reactive({
 
 const demoStaff = USE_MOCK
   ? [
-      { email: 'hostess@servio.local', password: 'hostess123', firstName: 'Ana', roleLabel: 'Hostess' },
+      { email: 'hostess@servio.local', password: 'hostess123', firstName: 'Ana', roleLabel: 'Server' },
       { email: 'cashier@servio.local', password: 'cashier123', firstName: 'Paolo', roleLabel: 'Cashier' },
       { email: 'kitchen@servio.local', password: 'kitchen123', firstName: 'Ramon', roleLabel: 'Kitchen' },
       { email: 'admin@servio.local', password: 'admin123', firstName: 'Maria', roleLabel: 'Admin' },

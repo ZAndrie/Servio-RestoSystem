@@ -11,7 +11,7 @@
         Create Store Owner Account
       </h1>
       <p class="text-sm text-[var(--color-muted)] leading-snug text-pretty">
-        Create the main owner account. Only the Store Owner can create Manager, Hostess, Cashier, and Kitchen accounts.
+        Create the main owner account. Only the Store Owner can create Manager, Server, Cashier, and Kitchen accounts.
       </p>
     </header>
 

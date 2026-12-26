@@ -44,7 +44,7 @@ The `backend/Dockerfile`, `backend/docker/entrypoint.sh`, and `.github/workflows
 - **Roles:**
   - **Store Owner (`admin`, `is_owner: true`):** Full access + branch creation/deletion + Manager account creation + `All Branches` analytics.
   - **Manager (`admin`, `is_owner: false`):** Full operational/admin management within accessible branch(es); cannot manage branches or Admin/Owner accounts.
-  - **Hostess (`hostess`):** Tables, Take Order, Mark `Served to Table` / `Handed to Guest`, Clear Table (`served -> paid`).
+  - **Server (`hostess`):** Tables, Take Order, Mark `Served to Table` / `Handed to Guest`, Clear Table (`served -> paid`).
   - **Cashier (`cashier`):** Pay Bill, Take Order, edit/cancel unpaid orders, Handed to Guest (takeout), Shift Closeouts & Daily Audit.
   - **Kitchen (`kitchen`):** Locked to paid KDS feed (`KitchenOrderResource` with financials stripped), `pending -> preparing -> ready`.
 - **Multi-Branch Context:** Authenticated unpinned Owners/Managers filter requests with `X-Branch-Id: <id|all>` or `?branch_id=`; branch-pinned staff (`branch_id != null`) are enforced server-side to their assigned branch.

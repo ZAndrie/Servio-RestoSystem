@@ -1,6 +1,6 @@
 # Servio — Staff Operations Guide
 
-A plain-English guide for **Store Owners**, **Managers**, **Hostesses**, **Cashiers**, and **Kitchen Staff** using Servio during daily service.
+A plain-English guide for **Store Owners**, **Managers**, **Servers**, **Cashiers**, and **Kitchen Staff** using Servio during daily service.
 
 ---
 
@@ -16,7 +16,7 @@ A plain-English guide for **Store Owners**, **Managers**, **Hostesses**, **Cashi
 
 ## 2. Floor, Ordering, Billing & Serving (**Pay First, Dine After**)
 
-### Hostess (Dining Floor & Seating)
+### Server (Dining Floor & Seating)
 1. **Floor Tables (`/tables`):** Tap any **Available** table to start a dine-in order (`/pos`), tap **New Takeout** for counter orders, or tap an **Occupied** table to add extra food or clear the table once guests finish dining.
 2. **Take Order (`/pos`):** Tap dishes to add them straight to **Your Order** (use **Add kitchen note** for special requests). Tap **Proceed to Payment** (or print the **Ref Slip** `ORD-#` for the guest to pay at the counter).
 3. **Orders & Serving (`/orders`):**

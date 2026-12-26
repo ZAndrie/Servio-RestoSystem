@@ -264,9 +264,9 @@ const roleWorkspaces: RoleWorkspace[] = [
   {
     id: 'hostess',
     icon: 'table',
-    tabLabel: 'Hostess',
+    tabLabel: 'Server',
     areaLabel: 'Dining Room Floor',
-    deviceNote: 'Used on floor tablets and host stands',
+    deviceNote: 'Used on floor tablets and dining stations',
     deviceBadge: 'Dining Floor',
     benefits: [
       'See open and seated tables at a glance without checking the counter',
@@ -275,7 +275,7 @@ const roleWorkspaces: RoleWorkspace[] = [
     ],
     headline: 'Seat guests, take orders, and keep tables moving.',
     summary:
-      'Hostesses manage dining-room seating, take table orders with custom guest notes, track ready meals from the kitchen pass, and free tables once parties finish.',
+      'Servers manage dining-room seating, take table orders with custom guest notes, track ready meals from the kitchen pass, and free tables once parties finish.',
     tasks: [
       {
         title: 'Seat Open Tables',

@@ -42,7 +42,7 @@
 
         <dl class="pt-4 border-t border-white/15 grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <dt class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent-bright)]">Hostess</dt>
+            <dt class="text-[11px] font-semibold uppercase tracking-wider text-[var(--color-accent-bright)]">Server</dt>
             <dd class="mt-0.5 text-xs font-semibold text-white">Tables &amp; Orders</dd>
           </div>
           <div>

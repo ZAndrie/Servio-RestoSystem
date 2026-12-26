@@ -42,7 +42,7 @@
 
         <!-- Supporting Description -->
         <p class="text-base sm:text-[1.125rem] text-white/82 leading-relaxed max-w-[54ch] mx-auto text-pretty">
-          Servio helps hostesses, cashiers, cooks, and store owners stay organized through every rush
+          Servio helps servers, cashiers, cooks, and store owners stay organized through every rush
           hour — taking table or takeout orders, settling bills upfront, and sending paid orders
           straight to the kitchen.
         </p>

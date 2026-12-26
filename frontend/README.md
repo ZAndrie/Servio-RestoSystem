@@ -14,10 +14,10 @@ It runs across floor staff phones and tablets (`360px`–`1024px`), counter POS 
    Table Cleared (/tables) <-  Orders & Serving (/orders) <- Kitchen Board (/kitchen)
 ```
 
-1. **Hostess / Counter** picks an open table (`/tables`) or starts takeout (`/pos`), adds dishes with optional kitchen notes, and proceeds to payment (or prints an unpaid Order Reference Slip).
+1. **Server / Counter** picks an open table (`/tables`) or starts takeout (`/pos`), adds dishes with optional kitchen notes, and proceeds to payment (or prints an unpaid Order Reference Slip).
 2. **Cashier / Store Owner** settles **Pay Bill** (`/payment` — Cash, GCash, Card, split tender, BIR Senior/PWD & promos) and prints an **80 mm receipt** (browser print or direct WebSerial/WebUSB thermal printing). Payment releases the ticket straight to the Kitchen.
 3. **Kitchen Staff** see only paid tickets on a full-screen dark **Kitchen Board** (`/kitchen` — audio chime, `All-day prep` dish tally, branch badge) and advance **New Orders -> Cooking Now -> Ready to Serve**.
-4. **Hostess / Counter** marks ready items **Served to Table** / **Handed to Guest** inside **Orders & Serving** (`/orders`), clears finished tables, and searches past receipts inside **Order Archive** (`/orders/archive`).
+4. **Server / Counter** marks ready items **Served to Table** / **Handed to Guest** inside **Orders & Serving** (`/orders`), clears finished tables, and searches past receipts inside **Order Archive** (`/orders/archive`).
 
 ---
 
@@ -51,7 +51,7 @@ Quick shift sign-in buttons on `/login`:
 | Staff Name | Email | Password | Role | Default Landing Screen |
 | :--- | :--- | :--- | :--- | :--- |
 | **Maria Santos** | `admin@servio.local` | `admin123` | Store Owner (`admin`, `is_owner`) | `/admin/dashboard` |
-| **Ana Reyes** | `hostess@servio.local` | `hostess123` | Hostess | `/tables` |
+| **Ana Reyes** | `hostess@servio.local` | `hostess123` | Server (`hostess`) | `/tables` |
 | **Paolo Mendoza** | `cashier@servio.local` | `cashier123` | Cashier | `/payment` |
 | **Ramon Cruz** | `kitchen@servio.local` | `kitchen123` | Kitchen | `/kitchen` |
 
@@ -82,4 +82,4 @@ Quick shift sign-in buttons on `/login`:
 - **[System Architecture & Analysis](docs/ARCHITECTURE.md)** — Modules, roles, Pay-First lifecycle, Pinia stores, multi-branch switching, and UI/testing architecture.
 - **[Backend API Contract](docs/API_CONTRACT.md)** — Endpoints, headers (`Authorization`, `X-Branch-Id`), multipart upload, sessions, and Pay-First invariants.
 - **[Design System Specification](docs/DESIGN_SYSTEM.md)** — Black, White & Warm Orange OKLCH tokens, self-hosted typography, and 80 mm receipt printing.
-- **[Staff Operations Guide](docs/USER_GUIDE.md)** — Operational manual for Store Owners, Managers, Hostesses, Cashiers, and Kitchen Staff.
+- **[Staff Operations Guide](docs/USER_GUIDE.md)** — Operational manual for Store Owners, Managers, Servers, Cashiers, and Kitchen Staff.

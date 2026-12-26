@@ -23,7 +23,7 @@
               Made for steady service during rush hour.
             </h2>
             <p class="text-sm sm:text-[15px] text-[var(--color-muted)] leading-relaxed">
-              Everything is kept straightforward so hostesses, cashiers, cooks, and managers spend
+              Everything is kept straightforward so servers, cashiers, cooks, and managers spend
               time caring for guests instead of troubleshooting screens.
             </p>
           </div>
@@ -147,7 +147,7 @@ const commonQuestions: AccordionItem[] = [
     id: 'faq-updates',
     question: 'How do dining tables, the counter, and the kitchen stay updated together?',
     answer:
-      'As soon as a hostess saves an order or a cashier settles a bill, tables and the kitchen board update automatically so everyone sees the latest status without paper slips or shouting across the room.',
+      'As soon as a server saves an order or a cashier settles a bill, tables and the kitchen board update automatically so everyone sees the latest status without paper slips or shouting across the room.',
   },
   {
     id: 'faq-pay-first',

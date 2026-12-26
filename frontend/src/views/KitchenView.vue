@@ -246,7 +246,7 @@
         class="pt-4 border-t border-[var(--color-kds-line)] space-y-3"
       >
         <h2 class="label-tracked text-[var(--color-kds-leaf)]">
-          Ready to serve · waiting for Hostess / Counter
+          Ready to serve · waiting for Server / Counter
         </h2>
         <div class="flex flex-wrap gap-3">
           <div
@@ -288,7 +288,7 @@
       >
         <span class="inline-flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-[var(--color-kds-leaf)]/70" aria-hidden="true" />
-          Ready at pass: 0 waiting for Hostess / Counter
+          Ready at pass: 0 waiting for Server / Counter
         </span>
         <span class="tabular-nums">
           Auto-sync every 3.5s · {{ branchStore.activeBranchLabel }}

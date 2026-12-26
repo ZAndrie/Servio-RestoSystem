@@ -40,10 +40,10 @@ All requests use the shared Axios client in [src/services/api.ts](../src/service
 | `GET` | `/branches` | All auth | Returns all branches for unpinned Owners/Managers or only the staff member's assigned branch |
 | `POST/PUT/DELETE` | `/branches` | Store Owner (`is_owner`) | Create (optional `seed_default_tables` `T-01`..`T-08`), edit VAT/service charge/TIN/receipt details, delete unused non-default branches |
 | `GET / PUT` | `/settings` | Public `GET` / Admin `PUT` | Active branch/store branding, VAT, dine-in service charge, `receipt_print_mode` (`browser` \| `thermal`), `auto_print_receipt` |
-| `GET` | `/tables` | Hostess, Cashier, Admin | Branch-scoped table list + active order reference |
+| `GET` | `/tables` | Server (`hostess`), Cashier, Admin | Branch-scoped table list + active order reference |
 | `POST/PUT/DELETE` | `/tables` | Admin | Manage branch tables (`(branch_id, table_number)` composite unique) |
-| `PATCH` | `/tables/{id}/occupy` | Hostess, Admin | Lock table with `order_id` |
-| `PATCH` | `/tables/{id}/release` | Hostess, Admin | Release table (Admin-only `force: true` override if unserved food remains) |
+| `PATCH` | `/tables/{id}/occupy` | Server (`hostess`), Admin | Lock table with `order_id` |
+| `PATCH` | `/tables/{id}/release` | Server (`hostess`), Admin | Release table (Admin-only `force: true` override if unserved food remains) |
 
 ---
 

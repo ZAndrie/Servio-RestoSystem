@@ -516,7 +516,7 @@ const keyBenefits = [
     metric: '4 ROLES',
     title: 'Clear Staff Views',
     detail:
-      'Hostess, Cashier, Kitchen, and Owner screens each show only the buttons needed for their station.',
+      'Server, Cashier, Kitchen, and Owner screens each show only the buttons needed for their station.',
   },
   {
     icon: 'shield',
