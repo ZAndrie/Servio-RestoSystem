@@ -37,7 +37,6 @@
           <div class="space-y-1 text-xs text-white/70">
             <p class="font-semibold text-white/90">{{ businessName }}</p>
             <p v-if="businessContactLine">{{ businessContactLine }}</p>
-            <p v-else>Philippines · Configure address &amp; contact in Store Settings</p>
           </div>
 
           <div

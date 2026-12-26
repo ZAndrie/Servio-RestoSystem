@@ -34,7 +34,7 @@
       <div class="space-y-4 border-b border-[var(--color-line)] pb-5">
         <div class="space-y-1.5">
           <p class="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
-            Legal &amp; Store Policies
+            Store Policies
           </p>
           <h1 class="font-display text-2xl sm:text-3xl font-bold text-[var(--color-ink)] tracking-tight">
             {{ activeSectionMeta.title }}
@@ -61,67 +61,40 @@
         </nav>
       </div>
 
-      <!-- 1. PRIVACY & BROWSER STORAGE POLICY -->
+      <!-- 1. PRIVACY POLICY -->
       <article
         v-if="activePolicy === 'privacy'"
         class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] p-6 sm:p-8 space-y-6 text-sm sm:text-[15px] leading-relaxed text-[var(--color-ink)]"
       >
         <section class="space-y-2">
-          <h2 class="font-display text-lg font-bold">1. Data We Collect (Data Minimization)</h2>
+          <h2 class="font-display text-lg font-bold">1. What Information We Collect</h2>
           <p class="text-[var(--color-muted)]">
-            In line with the Philippine Data Privacy Act of 2012 (Republic Act No. 10173), {{ businessName }} collects only the minimum operational information required to run restaurant service and shift accountability:
+            In line with the Philippine Data Privacy Act (RA 10173), {{ businessName }} only collects the basic details needed to take orders, serve guests, and manage daily shifts:
           </p>
           <ul class="list-disc pl-5 space-y-1.5 text-[var(--color-muted)]">
-            <li><strong class="text-[var(--color-ink)]">Staff accounts:</strong> Full name, work email address, encrypted password hash, assigned job role, branch assignment, and active shift tokens.</li>
-            <li><strong class="text-[var(--color-ink)]">Guest orders:</strong> Optional guest name or table number, ordered dishes, special dietary/kitchen notes, and payment confirmation reference numbers (such as external GCash or card terminal approval references). Servio does <strong class="text-[var(--color-ink)]">not</strong> collect or store full credit/debit card numbers, CVVs, or guest birthdates.</li>
-            <li><strong class="text-[var(--color-ink)]">Audit &amp; security records:</strong> Order status timestamps, manager-approved refund/cancellation notes, shift cash closeouts, and sign-in/role-change logs.</li>
+            <li><strong class="text-[var(--color-ink)]">Staff accounts:</strong> Full name, work email address, protected password, job role, and assigned branch.</li>
+            <li><strong class="text-[var(--color-ink)]">Guest orders:</strong> Table number or optional guest name, ordered food and drinks, special kitchen notes (such as allergies or preferences), and payment reference numbers for GCash or card payments. We never ask for or store credit card numbers, security codes, or guest birthdates.</li>
+            <li><strong class="text-[var(--color-ink)]">Daily store records:</strong> Order times, shift cash counts, and manager-approved refund or cancellation notes.</li>
           </ul>
         </section>
 
         <section class="space-y-2">
-          <h2 class="font-display text-lg font-bold">2. Cookies &amp; Browser Storage</h2>
+          <h2 class="font-display text-lg font-bold">2. Cookies &amp; Saved Preferences</h2>
           <p class="text-[var(--color-muted)]">
-            Servio does <strong class="text-[var(--color-ink)]">not</strong> load advertising trackers, third-party analytics scripts, or cross-site marketing cookies. Only strictly necessary browser storage is used on staff terminals:
+            We do <strong class="text-[var(--color-ink)]">not</strong> use advertising cookies or third-party tracking tools. Your device only remembers essential preferences needed for daily service:
           </p>
-          <div class="overflow-x-auto rounded-[var(--radius-input)] border border-[var(--color-line)]">
-            <table class="w-full text-left text-xs sm:text-sm">
-              <thead class="bg-[var(--color-bg)] border-b border-[var(--color-line)] text-[var(--color-muted)]">
-                <tr>
-                  <th class="py-2.5 px-3.5 font-semibold">Storage Key</th>
-                  <th class="py-2.5 px-3.5 font-semibold">Location</th>
-                  <th class="py-2.5 px-3.5 font-semibold">Purpose</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-[var(--color-line)] text-[var(--color-muted)]">
-                <tr>
-                  <td class="py-2 px-3.5 font-mono text-[var(--color-ink)]">servio_token, servio_user, servio_expires_at</td>
-                  <td class="py-2 px-3.5">localStorage</td>
-                  <td class="py-2 px-3.5">Keeps authenticated staff signed in and enforces session expiry (staff emails are stripped from browser storage).</td>
-                </tr>
-                <tr>
-                  <td class="py-2 px-3.5 font-mono text-[var(--color-ink)]">servio_active_branch</td>
-                  <td class="py-2 px-3.5">localStorage</td>
-                  <td class="py-2 px-3.5">Remembers selected branch view for multi-branch owners and managers.</td>
-                </tr>
-                <tr>
-                  <td class="py-2 px-3.5 font-mono text-[var(--color-ink)]">servio_kds_sound_muted, servio_thermal_transport</td>
-                  <td class="py-2 px-3.5">localStorage</td>
-                  <td class="py-2 px-3.5">Saves local kitchen chime mute preference and 80 mm printer connection preference.</td>
-                </tr>
-                <tr>
-                  <td class="py-2 px-3.5 font-mono text-[var(--color-ink)]">servio_cart, servio_settings_cache</td>
-                  <td class="py-2 px-3.5">sessionStorage</td>
-                  <td class="py-2 px-3.5">Preserves the active draft order and store settings within the current browser tab only.</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <ul class="list-disc pl-5 space-y-1.5 text-[var(--color-muted)]">
+            <li>Keeping staff members signed in during their shift.</li>
+            <li>Remembering the selected branch for multi-branch owners and managers.</li>
+            <li>Keeping an unfinished order on screen while switching tabs.</li>
+            <li>Saving local kitchen alert sound and counter receipt printer settings.</li>
+          </ul>
         </section>
 
         <section class="space-y-2">
-          <h2 class="font-display text-lg font-bold">3. Cloud Hosting, Retention &amp; Your Rights</h2>
+          <h2 class="font-display text-lg font-bold">3. Protecting &amp; Keeping Records</h2>
           <p class="text-[var(--color-muted)]">
-            Application hosting and database infrastructure may run on cloud providers (such as Vercel, Microsoft Azure, and Neon PostgreSQL) with TLS encryption in transit. Staff accounts tied to historical orders are deactivated rather than permanently erased so sales, tax, and audit trails remain intact under applicable accounting and tax record-keeping duties. Staff members may request profile corrections, password resets, or session revocation (via <strong class="text-[var(--color-ink)]">Account &amp; Active Devices</strong> or by contacting the Store Owner).
+            Store records are kept on protected cloud services using secure connections. When a staff member leaves, their account is turned off rather than deleted so past sales and shift records stay accurate. Staff can sign out of all devices anytime from <strong class="text-[var(--color-ink)]">Account &amp; Active Devices</strong>, or contact the Store Owner to update their account details.
           </p>
         </section>
       </article>
@@ -132,23 +105,23 @@
         class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] p-6 sm:p-8 space-y-6 text-sm sm:text-[15px] leading-relaxed text-[var(--color-ink)]"
       >
         <section class="space-y-2">
-          <h2 class="font-display text-lg font-bold">1. Authorized Staff Access</h2>
+          <h2 class="font-display text-lg font-bold">1. Authorized Staff Use</h2>
           <p class="text-[var(--color-muted)]">
-            Servio workspaces (Floor Tables, Take Order, Pay Bill, Kitchen Board, and Admin reports) are strictly for authorized staff of {{ businessName }}. Staff must keep sign-in credentials confidential, change temporary passwords on first sign-in, and sign out or revoke sessions when leaving a shared tablet unattended.
+            Servio workspaces (Floor Tables, Take Order, Pay Bill, Kitchen Board, and Management pages) are only for authorized team members of {{ businessName }}. Staff should keep passwords private, set a personal password on first sign-in, and sign out when stepping away from a shared tablet or counter screen.
           </p>
         </section>
 
         <section class="space-y-2">
-          <h2 class="font-display text-lg font-bold">2. Operational Slips &amp; Philippine Tax Compliance</h2>
+          <h2 class="font-display text-lg font-bold">2. Customer Order Slips &amp; Tax Invoices</h2>
           <p class="text-[var(--color-muted)]">
-            Order slips and summaries printed by Servio are internal restaurant order records and customer copies—they are <strong class="text-[var(--color-ink)]">not BIR-accredited Official Receipts or Sales Invoices</strong> unless the operating restaurant has obtained formal Bureau of Internal Revenue (BIR) Permit to Use (PTU) / POS accreditation. Stores must issue their registered BIR Sales Invoice and verify Senior Citizen (RA 9994) / PWD (RA 10754) ID documentation and group proration rules alongside Servio.
+            Slips printed from Servio are customer order copies and internal store records—they are <strong class="text-[var(--color-ink)]">not official BIR Sales Invoices</strong> unless the restaurant has registered this system with the Bureau of Internal Revenue (BIR). Stores should continue issuing their registered BIR Sales Invoice and checking Senior Citizen / PWD ID cards alongside Servio.
           </p>
         </section>
 
         <section class="space-y-2">
-          <h2 class="font-display text-lg font-bold">3. External Payment Channels</h2>
+          <h2 class="font-display text-lg font-bold">3. Payments</h2>
           <p class="text-[var(--color-muted)]">
-            Servio records payment methods (Cash, GCash, Card, and split tenders) and optional external reference numbers for shift reconciliation. Servio does not directly hold funds, process bank settlements, or operate as a payment gateway; GCash and card terminals are operated by their respective licensed providers.
+            Servio helps staff record Cash, GCash, Card, and split payments for daily cash counts. Servio does not hold funds or directly process bank or wallet transfers—GCash and card payments are processed by their own payment providers.
           </p>
         </section>
       </article>
@@ -159,21 +132,21 @@
         class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] p-6 sm:p-8 space-y-6 text-sm sm:text-[15px] leading-relaxed text-[var(--color-ink)]"
       >
         <section class="space-y-2">
-          <h2 class="font-display text-lg font-bold">1. Pay-First, Dine-After Orders</h2>
+          <h2 class="font-display text-lg font-bold">1. Pay-First Ordering</h2>
           <p class="text-[var(--color-muted)]">
-            {{ businessName }} follows a Pay-First workflow: orders are confirmed and sent to the kitchen once payment is settled at the counter. Unpaid orders may be modified or cancelled at the counter anytime before payment is collected.
+            {{ businessName }} collects payment at the counter before sending orders to the kitchen. Unpaid orders can be changed or cancelled at the counter anytime before payment is settled.
           </p>
         </section>
 
         <section class="space-y-2">
-          <h2 class="font-display text-lg font-bold">2. Refunds, Corrections &amp; Consumer Rights</h2>
+          <h2 class="font-display text-lg font-bold">2. Refunds &amp; Order Corrections</h2>
           <p class="text-[var(--color-muted)]">
-            In compliance with the Philippine Consumer Act (RA 7394) and DTI guidelines, guests remain entitled to a replacement or refund for wrong, missing, spoiled, or defective food items, or verified billing errors:
+            In line with Philippine consumer protection rules, guests are entitled to a replacement or refund for wrong, missing, or unsatisfactory food items, or billing errors:
           </p>
           <ul class="list-disc pl-5 space-y-1.5 text-[var(--color-muted)]">
-            <li><strong class="text-[var(--color-ink)]">Manager verification:</strong> Paid refunds and post-payment cancellations are processed by an on-duty Store Owner or Manager with a logged reason for transparency.</li>
-            <li><strong class="text-[var(--color-ink)]">Method of refund:</strong> Cash payments are refunded at the counter; GCash or card refunds follow the original payment channel or store-agreed settlement with reference notes logged on the updated order slip.</li>
-            <li><strong class="text-[var(--color-ink)]">Order slip:</strong> Please present your Order Reference Number (<span class="font-mono text-[var(--color-ink)]">ORD-#</span>) or customer order slip at the counter so staff can locate your transaction immediately.</li>
+            <li><strong class="text-[var(--color-ink)]">Manager approval:</strong> Paid refunds and post-payment cancellations are handled by the Store Owner or on-duty Manager with a clear reason noted on the order.</li>
+            <li><strong class="text-[var(--color-ink)]">How refunds are returned:</strong> Cash payments are refunded at the counter; GCash or card refunds are returned through the original payment method or a mutually agreed counter settlement.</li>
+            <li><strong class="text-[var(--color-ink)]">Order slip:</strong> Please present your order slip or reference number at the counter so our team can assist you right away.</li>
           </ul>
         </section>
       </article>
@@ -182,7 +155,7 @@
       <section class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-sm">
         <div class="space-y-0.5">
           <p class="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-            Store &amp; Privacy Contact
+            Store Contact
           </p>
           <p class="font-semibold text-[var(--color-ink)]">{{ businessName }}</p>
           <p class="text-xs sm:text-sm text-[var(--color-muted)]">
@@ -213,9 +186,9 @@ const route = useRoute()
 const settingsStore = useSettingsStore()
 
 const policyTabs: { key: PolicyKey; label: string; to: string; title: string }[] = [
-  { key: 'privacy', label: 'Privacy & Storage', to: '/privacy', title: 'Privacy & Browser Storage Policy' },
+  { key: 'privacy', label: 'Privacy Policy', to: '/privacy', title: 'Privacy Policy' },
   { key: 'terms', label: 'Terms of Service', to: '/terms', title: 'Terms of Service' },
-  { key: 'refund', label: 'Refund Policy', to: '/refund-policy', title: 'Refund & Cancellation Policy' },
+  { key: 'refund', label: 'Refund Policy', to: '/refund-policy', title: 'Refund Policy' },
 ]
 
 const activePolicy = computed<PolicyKey>(() => {
@@ -238,6 +211,6 @@ const businessDetailsLine = computed(() => {
     settingsStore.settings.contact_phone?.trim(),
   ].filter(Boolean)
   if (parts.length > 0) return parts.join(' · ')
-  return 'Philippines · Contact your store counter or Store Owner via Store Settings for privacy or order inquiries.'
+  return 'Philippines · For questions about your order or privacy, please speak with the store counter or Store Owner.'
 })
 </script>

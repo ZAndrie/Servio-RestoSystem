@@ -229,7 +229,7 @@ const routes: RouteRecordRaw[] = [
     meta: {
       fullScreen: true,
       title: 'Privacy Policy | Servio',
-      description: 'How Servio handles restaurant staff and order information and browser storage.',
+      description: 'How Servio protects restaurant staff and guest order information.',
       noindex: false,
     },
   },
