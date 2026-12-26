@@ -35,56 +35,66 @@
     <!-- Search & Date Range Filters -->
     <section aria-label="Past orders archive" class="space-y-4">
       <form
-        class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+        class="rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] p-4 flex flex-col lg:flex-row lg:items-end gap-3"
         @submit.prevent="loadArchiveOrders"
       >
-        <div class="sm:col-span-5 space-y-1">
+        <div class="flex-1 min-w-0 space-y-1">
           <label for="archive-search" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
             Search orders or payment ref
           </label>
-          <div class="relative">
-            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)] pointer-events-none">
-              <BaseIcon name="search" :size="15" />
-            </span>
-            <input
-              id="archive-search"
-              v-model="archiveSearch"
-              type="text"
-              placeholder="ORD-#, guest name, table, GCash/Card ref..."
-              class="w-full min-h-[40px] pl-9 pr-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-            />
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1 min-w-0">
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-muted)] pointer-events-none">
+                <BaseIcon name="search" :size="15" />
+              </span>
+              <input
+                id="archive-search"
+                v-model="archiveSearch"
+                type="text"
+                placeholder="ORD-#, guest name, table, GCash/Card ref..."
+                class="w-full h-[38px] pl-9 pr-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              />
+            </div>
+            <BaseButton type="submit" variant="primary" size="sm" icon="search" :loading="isLoadingArchive">
+              Search
+            </BaseButton>
           </div>
         </div>
 
-        <div class="sm:col-span-2 space-y-1">
-          <label for="archive-start" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-            From
-          </label>
-          <input
-            id="archive-start"
-            v-model="archiveStartDate"
-            type="date"
-            class="w-full min-h-[40px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-          />
-        </div>
+        <div class="grid grid-cols-2 sm:flex sm:items-end gap-2.5 shrink-0">
+          <div class="space-y-1">
+            <label for="archive-start" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+              From
+            </label>
+            <input
+              id="archive-start"
+              v-model="archiveStartDate"
+              type="date"
+              class="w-full sm:w-[144px] h-[38px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              @change="loadArchiveOrders"
+            />
+          </div>
 
-        <div class="sm:col-span-2 space-y-1">
-          <label for="archive-end" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
-            To
-          </label>
-          <input
-            id="archive-end"
-            v-model="archiveEndDate"
-            type="date"
-            class="w-full min-h-[40px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-          />
-        </div>
+          <div class="space-y-1">
+            <label for="archive-end" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+              To
+            </label>
+            <input
+              id="archive-end"
+              v-model="archiveEndDate"
+              type="date"
+              class="w-full sm:w-[144px] h-[38px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              @change="loadArchiveOrders"
+            />
+          </div>
 
-        <div class="sm:col-span-3 flex items-center gap-2">
-          <BaseButton type="submit" variant="primary" size="md" custom-class="flex-1" :loading="isLoadingArchive">
-            Search
-          </BaseButton>
-          <BaseButton type="button" variant="outline" size="md" @click="resetArchiveFilters">
+          <BaseButton
+            type="button"
+            variant="subtle"
+            size="sm"
+            custom-class="col-span-2 sm:col-span-1"
+            @click="resetArchiveFilters"
+          >
             Reset
           </BaseButton>
         </div>
