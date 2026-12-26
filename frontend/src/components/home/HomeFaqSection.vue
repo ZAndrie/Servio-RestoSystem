@@ -159,7 +159,7 @@ const commonQuestions: AccordionItem[] = [
     id: 'faq-bir-split',
     question: 'How does it handle Senior Citizen, PWD discounts, and split payments?',
     answer:
-      'Selecting Senior Citizen or PWD automatically takes off the 12% VAT and applies the 20% discount down to the exact centavo. Guests can also split a bill across Cash, GCash, and Card with reference numbers noted for each payment.',
+      'Selecting Senior Citizen or PWD automatically removes 12% VAT and applies the 20% discount to the order total (stores issuing BIR Sales Invoices or prorating shared group meals should verify final figures against their accredited tax invoice). Guests can also split a bill across Cash, GCash, and Card with confirmation reference numbers logged for each leg.',
   },
   {
     id: 'faq-extra-food',

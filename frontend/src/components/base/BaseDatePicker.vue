@@ -113,15 +113,21 @@
             </span>
           </div>
 
-          <div class="grid grid-cols-7 gap-0.5">
+          <div class="grid grid-cols-7 gap-0.5" role="grid" aria-label="Calendar dates">
             <button
               v-for="cell in calendarCells"
               :key="cell.iso"
               type="button"
+              :data-date="cell.iso"
+              :tabindex="cell.iso === focusedIso ? 0 : -1"
+              :aria-selected="cell.iso === modelValue"
+              :aria-label="formatAccessibleDate(cell.iso)"
               :disabled="isOutOfBounds(cell.iso)"
-              class="h-[34px] w-full rounded-[8px] text-[13px] tabular-nums inline-flex items-center justify-center transition-all duration-100"
+              class="h-[34px] w-full rounded-[8px] text-[13px] tabular-nums inline-flex items-center justify-center transition-all duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-accent)]"
               :class="dayCellClasses(cell)"
+              @focus="focusedIso = cell.iso"
               @click="selectDate(cell.iso)"
+              @keydown="onDayKeydown($event, cell.iso)"
             >
               {{ cell.day }}
             </button>
@@ -241,6 +247,13 @@ const todayIso = computed(() => getManilaDateISO())
 const initialParts = parseIsoParts(props.modelValue) ?? parseIsoParts(todayIso.value)!
 const viewYear = ref(initialParts.year)
 const viewMonth = ref(initialParts.month)
+const focusedIso = ref(props.modelValue || todayIso.value)
+
+const formatAccessibleDate = (iso: string): string => {
+  const parts = parseIsoParts(iso)
+  if (!parts) return iso
+  return `${MONTH_NAMES[parts.month]} ${parts.day}, ${parts.year}`
+}
 
 const displayLabel = computed(() => {
   const parts = parseIsoParts(props.modelValue)
@@ -383,12 +396,72 @@ const openPopover = async () => {
   const parsed = parseIsoParts(props.modelValue) ?? parseIsoParts(todayIso.value)!
   viewYear.value = parsed.year
   viewMonth.value = parsed.month
+  focusedIso.value = props.modelValue || todayIso.value
   mode.value = 'days'
 
   isOpen.value = true
   attachListeners()
   await nextTick()
   updatePosition()
+  focusDayCell(focusedIso.value)
+}
+
+const focusDayCell = (iso: string) => {
+  const btn = popoverRef.value?.querySelector<HTMLButtonElement>(`button[data-date="${iso}"]`)
+  btn?.focus()
+}
+
+const moveFocusByDays = async (fromIso: string, deltaDays: number) => {
+  const parts = parseIsoParts(fromIso) ?? parseIsoParts(todayIso.value)!
+  const nextIso = formatIsoParts(parts.year, parts.month, parts.day + deltaDays)
+  const nextParts = parseIsoParts(nextIso)!
+  viewYear.value = nextParts.year
+  viewMonth.value = nextParts.month
+  focusedIso.value = nextIso
+  await nextTick()
+  focusDayCell(nextIso)
+}
+
+const onDayKeydown = (e: KeyboardEvent, iso: string) => {
+  const parts = parseIsoParts(iso)
+  if (!parts) return
+  if (e.key === 'ArrowRight') {
+    e.preventDefault()
+    void moveFocusByDays(iso, 1)
+  } else if (e.key === 'ArrowLeft') {
+    e.preventDefault()
+    void moveFocusByDays(iso, -1)
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault()
+    void moveFocusByDays(iso, 7)
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault()
+    void moveFocusByDays(iso, -7)
+  } else if (e.key === 'Home') {
+    e.preventDefault()
+    const dow = new Date(Date.UTC(parts.year, parts.month, parts.day)).getUTCDay()
+    void moveFocusByDays(iso, -dow)
+  } else if (e.key === 'End') {
+    e.preventDefault()
+    const dow = new Date(Date.UTC(parts.year, parts.month, parts.day)).getUTCDay()
+    void moveFocusByDays(iso, 6 - dow)
+  } else if (e.key === 'PageUp') {
+    e.preventDefault()
+    const target = formatIsoParts(parts.year, parts.month - 1, Math.min(parts.day, 28))
+    const nextParts = parseIsoParts(target)!
+    viewYear.value = nextParts.year
+    viewMonth.value = nextParts.month
+    focusedIso.value = target
+    void nextTick(() => focusDayCell(target))
+  } else if (e.key === 'PageDown') {
+    e.preventDefault()
+    const target = formatIsoParts(parts.year, parts.month + 1, Math.min(parts.day, 28))
+    const nextParts = parseIsoParts(target)!
+    viewYear.value = nextParts.year
+    viewMonth.value = nextParts.month
+    focusedIso.value = target
+    void nextTick(() => focusDayCell(target))
+  }
 }
 
 const toggleOpen = () => {

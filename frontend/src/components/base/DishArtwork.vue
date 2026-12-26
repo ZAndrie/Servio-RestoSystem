@@ -75,7 +75,7 @@ const props = withDefaults(
 const imgLoaded = ref(false)
 const imgFailed = ref(false)
 
-// Per-photo optical framing so original authentic photos crop out clutter/watermarks/box edges cleanly without zooming low-res photos
+// Per-photo optical framing so dish thumbnails center cleanly on the focal plate without zooming low-res photos
 const imageFramingClass = computed(() => {
   const src = (props.image || '').toLowerCase()
   if (src.includes('kare-kare')) return 'object-[center_60%] scale-[1.08]'

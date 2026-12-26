@@ -201,7 +201,7 @@
         </p>
       </div>
 
-      <div class="pt-0.5">
+      <div class="pt-0.5 space-y-2">
         <BaseButton
           type="submit"
           variant="primary"
@@ -211,6 +211,12 @@
         >
           {{ authStore.isLoading ? 'Creating Store Owner account...' : 'Create Store Owner Account' }}
         </BaseButton>
+        <p class="text-[11px] text-center text-[var(--color-muted)] leading-snug">
+          By creating this account, you acknowledge the
+          <router-link to="/terms" class="font-semibold text-[var(--color-accent)] hover:underline">Terms of Service</router-link>
+          and
+          <router-link to="/privacy" class="font-semibold text-[var(--color-accent)] hover:underline">Privacy Policy</router-link>.
+        </p>
       </div>
     </form>
 

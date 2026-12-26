@@ -465,7 +465,7 @@ const restaurantFeatures: RestaurantFeature[] = [
     icon: 'receipt',
     title: 'Senior, PWD & Promo Savings',
     description:
-      'Accurate Philippine VAT and Senior Citizen / PWD discount calculations built right into checkout.',
+      'Built-in Philippine 12% VAT and 20% Senior Citizen / PWD order calculations right at checkout.',
     highlights: [
       'Clear 12% VAT breakdown shown on standard guest bills',
       'One-tap 20% Senior Citizen & PWD discount with VAT removed',
@@ -491,7 +491,7 @@ const restaurantFeatures: RestaurantFeature[] = [
     description:
       'A dark, glare-free kitchen screen designed to stay easy to read across the counter.',
     highlights: [
-      'Shows paid orders only so unpaid orders never waste ingredients',
+      'Shows paid orders only to help prevent wasted ingredients on unpaid tickets',
       'Displays dish quantities and notes cleanly with zero prices',
       'Simple step buttons move dishes smoothly from cooking to ready',
     ],

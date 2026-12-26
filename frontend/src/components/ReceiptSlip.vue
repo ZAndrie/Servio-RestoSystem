@@ -35,7 +35,7 @@
       <p
         :class="forPrint ? 'text-black' : 'text-[10px] font-semibold uppercase tracking-wider text-[var(--color-muted)] pt-0.5'"
       >
-        Official Order Receipt
+        Order Slip · Customer Copy
       </p>
     </div>
 
@@ -229,9 +229,15 @@
       </template>
     </div>
 
-    <!-- Warm Footer Copy -->
-    <div :class="forPrint ? 'pt-3 space-y-1' : 'pt-1.5'" class="text-center">
+    <!-- Warm Footer Copy & Non-Invoice Disclaimer -->
+    <div :class="forPrint ? 'pt-3 space-y-1' : 'pt-1.5 space-y-0.5'" class="text-center">
       <p :class="forPrint ? 'text-sm' : 'text-[11px]'" class="font-semibold">{{ storeSettings.receipt_footer || 'Salamat po! Thank you for dining with us.' }}</p>
+      <p
+        :class="forPrint ? 'text-[10px] font-semibold text-black' : 'text-[9px] font-medium text-[var(--color-muted)]'"
+        class="uppercase tracking-wider"
+      >
+        THIS IS NOT AN OFFICIAL RECEIPT / SALES INVOICE
+      </p>
     </div>
   </div>
 </template>

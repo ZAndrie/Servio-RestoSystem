@@ -465,6 +465,10 @@
             </div>
           </div>
         </div>
+        <p class="text-[11px] text-[var(--color-muted)] leading-snug pt-0.5">
+          Staff names and work emails are used strictly for shift access and order accountability under our
+          <router-link to="/privacy" class="font-semibold text-[var(--color-accent)] hover:underline">Privacy Policy</router-link>.
+        </p>
       </form>
 
       <template #footer>

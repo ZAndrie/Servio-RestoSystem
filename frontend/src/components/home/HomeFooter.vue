@@ -34,6 +34,12 @@
             Philippine dining rooms and cafés.
           </p>
 
+          <div class="space-y-1 text-xs text-white/70">
+            <p class="font-semibold text-white/90">{{ businessName }}</p>
+            <p v-if="businessContactLine">{{ businessContactLine }}</p>
+            <p v-else>Philippines · Configure address &amp; contact in Store Settings</p>
+          </div>
+
           <div
             class="inline-flex items-center gap-2 px-3 py-1.5 rounded-[var(--radius-pill)] bg-white/[0.06] border border-white/12 text-xs font-medium text-white/85"
           >
@@ -103,16 +109,24 @@
         </div>
       </div>
 
-      <!-- Bottom Copyright & Metadata Bar -->
+      <!-- Bottom Copyright & Legal Links Bar -->
       <div
-        class="pt-6 border-t border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-white/65"
+        class="pt-6 border-t border-white/12 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-white/70"
       >
-        <p>© {{ currentYear }} Servio Restaurant System. All rights reserved.</p>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-white/60">
-          <span>Dining · Counter · Kitchen · Office</span>
-          <span class="hidden sm:inline text-white/25" aria-hidden="true">·</span>
-          <span>Server · Cashier · Kitchen · Manager</span>
-        </div>
+        <p>© {{ currentYear }} {{ businessName }}. All rights reserved.</p>
+        <nav aria-label="Legal policies" class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-white/75">
+          <router-link to="/privacy" class="hover:text-white hover:underline transition-ui">
+            Privacy Policy
+          </router-link>
+          <span class="text-white/25" aria-hidden="true">·</span>
+          <router-link to="/terms" class="hover:text-white hover:underline transition-ui">
+            Terms of Service
+          </router-link>
+          <span class="text-white/25" aria-hidden="true">·</span>
+          <router-link to="/refund-policy" class="hover:text-white hover:underline transition-ui">
+            Refund Policy
+          </router-link>
+        </nav>
       </div>
     </div>
   </footer>
@@ -121,6 +135,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { useSettingsStore } from '@/stores/settings'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 import ServioLogo from '@/components/icons/ServioLogo.vue'
 import type { HomeSectionLink } from './HomeHeader.vue'
@@ -130,7 +145,18 @@ defineProps<{
 }>()
 
 const authStore = useAuthStore()
+const settingsStore = useSettingsStore()
 const currentYear = new Date().getFullYear()
+
+const businessName = computed(
+  () => settingsStore.settings.restaurant_name?.trim() || 'Servio Restaurant System',
+)
+
+const businessContactLine = computed(() =>
+  [settingsStore.settings.branch_address?.trim(), settingsStore.settings.contact_phone?.trim()]
+    .filter(Boolean)
+    .join(' · '),
+)
 
 const visibleTerminalLinks = computed(() => {
   if (!authStore.isAuthenticated) {

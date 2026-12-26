@@ -7,6 +7,7 @@
       :disabled="disabled"
       :aria-expanded="isOpen"
       :aria-controls="listboxId"
+      :aria-activedescendant="isOpen ? `${listboxId}-opt-${activeIndex}` : undefined"
       :aria-labelledby="ariaLabelledby"
       :aria-label="!ariaLabelledby ? ariaLabel || placeholder : undefined"
       :aria-invalid="invalid || undefined"
@@ -63,6 +64,7 @@
         <ul class="max-h-56 overflow-y-auto p-1.5 space-y-0.5">
           <li
             v-for="(option, idx) in options"
+            :id="`${listboxId}-opt-${idx}`"
             :key="option.value"
             role="option"
             :aria-selected="option.value === modelValue"

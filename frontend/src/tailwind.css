@@ -24,8 +24,8 @@
   --color-sidebar-muted: oklch(69% 0.009 45);
   --color-sidebar-line: oklch(24% 0.009 40);
 
-  /* Focal Operational Accent — Warm Orange (high-contrast burnt orange on light, vibrant tangerine on dark) */
-  --color-accent: oklch(56.5% 0.185 44.5);
+  /* Focal Operational Accent — Warm Orange (WCAG AA >= 4.7:1 on accent-subtle & >= 5.2:1 with white text) */
+  --color-accent: oklch(54.8% 0.185 44.5);
   --color-accent-hover: oklch(48.5% 0.172 42);
   --color-accent-bright: oklch(73.5% 0.182 48);
   --color-accent-soft: oklch(91% 0.055 48);

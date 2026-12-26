@@ -496,6 +496,7 @@ class AuthAndRoleAccessTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'DENY')
             ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
             ->assertJsonStructure(['token', 'token_type', 'expires_at', 'user']);
 
         $this->assertStringContainsString('no-store', (string) $loginA->headers->get('Cache-Control'));

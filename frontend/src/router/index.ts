@@ -223,6 +223,39 @@ const routes: RouteRecordRaw[] = [
     },
   },
   {
+    path: '/privacy',
+    name: 'privacy',
+    component: () => import('@/views/LegalView.vue'),
+    meta: {
+      fullScreen: true,
+      title: 'Privacy Policy | Servio',
+      description: 'How Servio handles restaurant staff and order information and browser storage.',
+      noindex: false,
+    },
+  },
+  {
+    path: '/terms',
+    name: 'terms',
+    component: () => import('@/views/LegalView.vue'),
+    meta: {
+      fullScreen: true,
+      title: 'Terms of Service | Servio',
+      description: 'Terms of use for Servio restaurant operations software.',
+      noindex: false,
+    },
+  },
+  {
+    path: '/refund-policy',
+    name: 'refund-policy',
+    component: () => import('@/views/LegalView.vue'),
+    meta: {
+      fullScreen: true,
+      title: 'Refund & Cancellation Policy | Servio',
+      description: 'Pay-first cancellation and manager-verified refund terms.',
+      noindex: false,
+    },
+  },
+  {
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('@/views/NotFoundView.vue'),
@@ -251,8 +284,9 @@ router.beforeEach(async (to) => {
   const authStore = useAuthStore()
 
   // Enforce temporary password change across refreshes & direct navigation
+  const PUBLIC_POLICY_PATHS = new Set(['/', '/login', '/privacy', '/terms', '/refund-policy'])
   if (authStore.isAuthenticated && authStore.mustChangePassword && !authStore.loggingOut) {
-    if (to.path !== '/login' && to.path !== '/') {
+    if (!PUBLIC_POLICY_PATHS.has(to.path)) {
       return { path: '/login', query: { redirect: to.fullPath } }
     }
     return true

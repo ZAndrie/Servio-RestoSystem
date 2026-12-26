@@ -89,13 +89,22 @@
         <slot />
       </section>
 
-      <!-- Bottom Station Help Anchor Matching Left Showcase Rail -->
+      <!-- Bottom Station Help & Legal Anchor -->
       <footer class="w-full pt-2 border-t border-[var(--color-line)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--color-muted)] shrink-0">
         <span>Need an account? Ask your Store Owner or Manager.</span>
-        <span class="inline-flex items-center gap-1.5 font-semibold text-[var(--color-ink)]">
-          <span class="w-1.5 h-1.5 rounded-full bg-[var(--color-accent)]" aria-hidden="true" />
-          <span>Cash · GCash · Card Ready</span>
-        </span>
+        <nav aria-label="Legal links" class="inline-flex items-center gap-2 font-medium">
+          <router-link to="/privacy" class="hover:text-[var(--color-ink)] hover:underline">
+            Privacy
+          </router-link>
+          <span class="text-[var(--color-line-strong)]" aria-hidden="true">·</span>
+          <router-link to="/terms" class="hover:text-[var(--color-ink)] hover:underline">
+            Terms
+          </router-link>
+          <span class="text-[var(--color-line-strong)]" aria-hidden="true">·</span>
+          <router-link to="/refund-policy" class="hover:text-[var(--color-ink)] hover:underline">
+            Refunds
+          </router-link>
+        </nav>
       </footer>
     </div>
   </main>

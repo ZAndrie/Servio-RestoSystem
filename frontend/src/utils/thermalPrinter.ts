@@ -182,7 +182,7 @@ export function buildOrderReceiptEscPos(order: Order, settings: StoreSetting): U
   if (settings.branch_address) b.line(settings.branch_address)
   if (settings.contact_phone) b.line(settings.contact_phone)
   if (settings.tin) b.line(`TIN: ${settings.tin}`)
-  b.line('OFFICIAL ORDER RECEIPT').align('left').divider()
+  b.line('ORDER SLIP - CUSTOMER COPY').align('left').divider()
 
   b.line(formatCols('Order', order.order_ref))
   b.line(formatCols(order.order_type === 'takeout' ? 'Type' : 'Table', order.order_type === 'takeout' ? 'Takeout' : order.table_number))
@@ -256,7 +256,7 @@ export function buildOrderReceiptEscPos(order: Order, settings: StoreSetting): U
 
   b.divider().align('center').bold(true)
   b.line(settings.receipt_footer || 'Salamat po! Thank you for dining with us.')
-  b.bold(false).feedAndCut()
+  b.bold(false).line('NOT AN OFFICIAL RECEIPT / SALES INVOICE').feedAndCut()
 
   return b.build()
 }
@@ -310,7 +310,7 @@ export function buildTestSlipEscPos(settings: StoreSetting): Uint8Array {
   b.line(formatCols('Status', 'Ready for rush hour'))
   b.divider().align('center').bold(true)
   b.line(settings.receipt_footer || 'Salamat po! Thank you for dining with us.')
-  b.bold(false).feedAndCut()
+  b.bold(false).line('NOT AN OFFICIAL RECEIPT / SALES INVOICE').feedAndCut()
   return b.build()
 }
 
