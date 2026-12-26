@@ -540,9 +540,9 @@
                 Guest changed their mind?
               </span>
               <BaseButton
-                variant="ghost"
-                size="sm"
-                custom-class="whitespace-nowrap shrink-0"
+                variant="danger-soft"
+                size="xs"
+                icon="x"
                 :disabled="ordersStore.isSubmitting"
                 @click="handleCancelUnpaid"
               >

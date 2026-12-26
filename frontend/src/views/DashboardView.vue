@@ -44,7 +44,7 @@
           </select>
         </div>
         <BaseButton
-          variant="ghost"
+          variant="subtle"
           size="sm"
           icon="refresh"
           :loading="isLoadingReport"

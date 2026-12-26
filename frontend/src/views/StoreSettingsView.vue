@@ -15,7 +15,7 @@
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
-        <BaseButton variant="ghost" size="sm" @click="resetToDefaults">
+        <BaseButton variant="subtle" size="sm" icon="undo" @click="resetToDefaults">
           Reset defaults
         </BaseButton>
         <BaseButton
@@ -364,6 +364,12 @@
                 Main Default
               </span>
               <span
+                v-if="branchStore.activeBranchId === branch.id"
+                class="px-2 py-0.5 rounded-[5px] bg-[var(--color-leaf-bg)] text-[11px] font-semibold text-[var(--color-leaf-ink)]"
+              >
+                Editing
+              </span>
+              <span
                 v-if="!branch.is_active"
                 class="px-2 py-0.5 rounded-[5px] bg-[var(--color-berry-bg)] text-[11px] font-semibold text-[var(--color-berry-ink)]"
               >
@@ -380,27 +386,12 @@
             </p>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <BaseButton
-              v-if="branchStore.activeBranchId !== branch.id"
-              variant="outline"
-              size="sm"
-              @click="branchStore.setBranchScope(branch.id)"
-            >
-              Switch to branch
-            </BaseButton>
-            <BaseButton variant="ghost" size="sm" @click="openEditBranchModal(branch)">
-              Edit
-            </BaseButton>
-            <BaseButton
-              v-if="!branch.is_default"
-              variant="ghost"
-              size="sm"
-              icon="trash"
-              @click="confirmDeleteBranch(branch)"
-            >
-              Delete
-            </BaseButton>
+          <div class="inline-flex items-center justify-end gap-2 shrink-0">
+            <ActionMenu
+              :items="getBranchActions(branch)"
+              :label="`Actions for ${branch.name}`"
+              @select="handleBranchAction(branch, $event)"
+            />
           </div>
         </div>
       </div>
@@ -564,6 +555,8 @@ import {
   isDirectThermalSupported,
   sendEscPosBytes,
 } from '@/utils/thermalPrinter'
+import ActionMenu from '@/components/base/ActionMenu.vue'
+import type { ActionMenuItem } from '@/components/base/ActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseSwitch from '@/components/base/BaseSwitch.vue'
@@ -573,6 +566,30 @@ const authStore = useAuthStore()
 const branchStore = useBranchStore()
 const settingsStore = useSettingsStore()
 const toastStore = useToastStore()
+
+const getBranchActions = (branch: Branch): ActionMenuItem[] => {
+  const items: ActionMenuItem[] = []
+  if (branchStore.activeBranchId !== branch.id) {
+    items.push({ key: 'switch', label: 'Switch to branch', icon: 'check', tone: 'accent' })
+  }
+  items.push({ key: 'edit', label: 'Edit branch', icon: 'pencil' })
+  if (!branch.is_default) {
+    items.push({
+      key: 'delete',
+      label: 'Delete branch',
+      icon: 'trash',
+      tone: 'danger',
+      dividerBefore: true,
+    })
+  }
+  return items
+}
+
+const handleBranchAction = (branch: Branch, key: string) => {
+  if (key === 'switch') void branchStore.setBranchScope(branch.id)
+  else if (key === 'edit') openEditBranchModal(branch)
+  else if (key === 'delete') confirmDeleteBranch(branch)
+}
 
 const thermalSupported = isDirectThermalSupported()
 const serialSupported = hasSerialSupport()

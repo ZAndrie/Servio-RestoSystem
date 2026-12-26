@@ -88,20 +88,20 @@
           </p>
           <BaseButton
             v-if="!confirmLogoutAll"
-            variant="outline"
-            size="sm"
+            variant="danger-soft"
+            size="xs"
             icon="logout"
             @click="confirmLogoutAll = true"
           >
             Sign out all devices
           </BaseButton>
           <div v-else class="flex items-center gap-1.5">
-            <BaseButton variant="ghost" size="sm" @click="confirmLogoutAll = false">
+            <BaseButton variant="subtle" size="xs" @click="confirmLogoutAll = false">
               Cancel
             </BaseButton>
             <BaseButton
               variant="danger"
-              size="sm"
+              size="xs"
               :loading="isRevokingAll"
               @click="handleLogoutAll"
             >

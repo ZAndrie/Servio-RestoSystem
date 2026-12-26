@@ -136,43 +136,34 @@
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3.5 sm:gap-4">
           <OrderCard v-for="order in paginatedArchiveOrders" :key="`arch-${order.id}`" :order="order">
             <template #actions>
-              <div
-                class="grid gap-2"
-                :class="order.payment_status === 'paid' ? 'grid-cols-2' : 'grid-cols-1'"
-              >
+              <div class="flex items-center gap-2">
                 <BaseButton
                   v-if="order.payment_status === 'paid'"
                   variant="outline"
                   size="sm"
                   icon="printer"
-                  custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                  custom-class="flex-1 !px-3 !text-sm whitespace-nowrap"
                   @click="receiptOrder = order"
                 >
                   Receipt
                 </BaseButton>
                 <BaseButton
+                  v-else
                   variant="secondary"
                   size="sm"
                   icon="clock"
-                  custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                  custom-class="flex-1 !px-3 !text-sm whitespace-nowrap"
                   @click="timelineOrder = order"
                 >
                   Timeline
                 </BaseButton>
-              </div>
-              <div
-                v-if="authStore.isAdmin && order.payment_status === 'paid' && order.status !== 'cancelled'"
-                class="flex justify-end pt-1.5 border-t border-[var(--color-line)]/70"
-              >
-                <BaseButton
-                  variant="ghost"
+                <ActionMenu
+                  v-if="getArchiveOrderActions(order).length > 0"
                   size="sm"
-                  icon="undo"
-                  custom-class="!min-h-[34px] !px-2.5 !text-xs whitespace-nowrap hover:text-[var(--color-berry-ink)]"
-                  @click="refundTarget = order"
-                >
-                  Refund
-                </BaseButton>
+                  :items="getArchiveOrderActions(order)"
+                  :label="`Actions for ${order.order_ref}`"
+                  @select="handleArchiveMenuAction(order, $event)"
+                />
               </div>
             </template>
           </OrderCard>
@@ -240,6 +231,8 @@ import OrderCard from '@/components/OrderCard.vue'
 import OrderReceiptModal from '@/components/OrderReceiptModal.vue'
 import OrderTimelineModal from '@/components/OrderTimelineModal.vue'
 import RefundOrderModal from '@/components/RefundOrderModal.vue'
+import ActionMenu from '@/components/base/ActionMenu.vue'
+import type { ActionMenuItem } from '@/components/base/ActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 
@@ -259,6 +252,26 @@ const toastStore = useToastStore()
 
 const timelineOrder = ref<Order | null>(null)
 const refundTarget = ref<Order | null>(null)
+
+const getArchiveOrderActions = (order: Order): ActionMenuItem[] => {
+  if (order.payment_status !== 'paid') return []
+  const items: ActionMenuItem[] = [{ key: 'timeline', label: 'Order timeline', icon: 'clock' }]
+  if (authStore.isAdmin && order.status !== 'cancelled') {
+    items.push({
+      key: 'refund',
+      label: 'Issue refund',
+      icon: 'undo',
+      tone: 'danger',
+      dividerBefore: true,
+    })
+  }
+  return items
+}
+
+const handleArchiveMenuAction = (order: Order, key: string) => {
+  if (key === 'timeline') timelineOrder.value = order
+  else if (key === 'refund') refundTarget.value = order
+}
 const receiptOrder = ref<Order | null>(null)
 
 const todayIso = getManilaDateISO()

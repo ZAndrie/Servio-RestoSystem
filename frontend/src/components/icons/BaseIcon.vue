@@ -315,6 +315,29 @@
       <path d="m16 9 6 6" />
     </template>
 
+    <template v-else-if="name === 'pencil'">
+      <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+      <path d="m15 5 4 4" />
+    </template>
+
+    <template v-else-if="name === 'key'">
+      <path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4" />
+      <path d="m21 2-9.6 9.6" />
+      <circle cx="7.5" cy="15.5" r="5.5" />
+    </template>
+
+    <template v-else-if="name === 'more-horizontal'">
+      <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="18.5" cy="12" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="5.5" cy="12" r="1.25" fill="currentColor" stroke="none" />
+    </template>
+
+    <template v-else-if="name === 'more-vertical'">
+      <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="5.5" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="18.5" r="1.25" fill="currentColor" stroke="none" />
+    </template>
+
     <template v-else>
       <circle cx="12" cy="12" r="9" />
     </template>

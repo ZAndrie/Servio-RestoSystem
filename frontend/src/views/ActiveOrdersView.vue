@@ -277,40 +277,22 @@
               Waiting at Cashier
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="flex items-center gap-2">
               <BaseButton
                 variant="outline"
                 size="sm"
                 icon="printer"
-                custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                custom-class="flex-1 !px-3 !text-sm whitespace-nowrap"
                 @click="referenceSlipOrder = order"
               >
                 Ref Slip
               </BaseButton>
-              <BaseButton
-                variant="secondary"
+              <ActionMenu
                 size="sm"
-                icon="clock"
-                custom-class="w-full !px-3 !text-sm whitespace-nowrap"
-                @click="timelineOrder = order"
-              >
-                Timeline
-              </BaseButton>
-            </div>
-
-            <div
-              v-if="authStore.canCollectPayment"
-              class="flex justify-end pt-1.5 border-t border-[var(--color-line)]/70"
-            >
-              <BaseButton
-                variant="ghost"
-                size="sm"
-                icon="x"
-                custom-class="!min-h-[34px] !px-2.5 !text-xs whitespace-nowrap text-[var(--color-berry-ink)] hover:bg-[var(--color-berry-bg)]"
-                @click="orderToCancel = order"
-              >
-                Cancel Order
-              </BaseButton>
+                :items="getUnpaidOrderActions()"
+                :label="`Actions for ${order.order_ref}`"
+                @select="handleOrderMenuAction(order, $event)"
+              />
             </div>
           </template>
 
@@ -364,16 +346,13 @@
               Mark as Done
             </BaseButton>
 
-            <div
-              class="grid gap-2"
-              :class="canAddExtraFood(order) ? 'grid-cols-2' : 'grid-cols-1'"
-            >
+            <div class="flex items-center gap-2">
               <BaseButton
                 v-if="canAddExtraFood(order)"
                 variant="secondary"
                 size="sm"
                 icon="plus"
-                custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                custom-class="flex-1 !px-3 !text-sm whitespace-nowrap"
                 @click="addMoreItems(order)"
               >
                 Extra Food
@@ -383,44 +362,18 @@
                 variant="outline"
                 size="sm"
                 icon="printer"
-                custom-class="w-full !px-3 !text-sm whitespace-nowrap"
+                custom-class="flex-1 !px-3 !text-sm whitespace-nowrap"
                 @click="receiptOrder = order"
               >
                 Receipt
               </BaseButton>
-            </div>
 
-            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-[var(--color-line)]/70">
-              <BaseButton
-                variant="ghost"
+              <ActionMenu
                 size="sm"
-                icon="clock"
-                custom-class="!min-h-[34px] !px-2 !text-xs whitespace-nowrap"
-                @click="timelineOrder = order"
-              >
-                Timeline
-              </BaseButton>
-
-              <div v-if="authStore.isAdmin" class="flex items-center gap-1">
-                <BaseButton
-                  v-if="['pending', 'preparing'].includes(order.status)"
-                  variant="ghost"
-                  size="sm"
-                  custom-class="!min-h-[34px] !px-2.5 !text-xs whitespace-nowrap hover:text-[var(--color-berry-ink)]"
-                  @click="orderToCancel = order"
-                >
-                  Cancel
-                </BaseButton>
-                <BaseButton
-                  variant="ghost"
-                  size="sm"
-                  icon="undo"
-                  custom-class="!min-h-[34px] !px-2.5 !text-xs whitespace-nowrap hover:text-[var(--color-berry-ink)]"
-                  @click="refundTarget = order"
-                >
-                  Refund
-                </BaseButton>
-              </div>
+                :items="getPaidOrderActions(order)"
+                :label="`Actions for ${order.order_ref}`"
+                @select="handleOrderMenuAction(order, $event)"
+              />
             </div>
           </template>
         </template>
@@ -471,6 +424,8 @@ import CancelOrderModal from '@/components/CancelOrderModal.vue'
 import OrderReferenceSlipModal from '@/components/OrderReferenceSlipModal.vue'
 import OrderTimelineModal from '@/components/OrderTimelineModal.vue'
 import RefundOrderModal from '@/components/RefundOrderModal.vue'
+import ActionMenu from '@/components/base/ActionMenu.vue'
+import type { ActionMenuItem } from '@/components/base/ActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 
@@ -483,6 +438,43 @@ const ordersStore = useOrdersStore()
 const cartStore = useCartStore()
 const authStore = useAuthStore()
 const toastStore = useToastStore()
+
+const getUnpaidOrderActions = (): ActionMenuItem[] => {
+  const items: ActionMenuItem[] = [{ key: 'timeline', label: 'Order timeline', icon: 'clock' }]
+  if (authStore.canCollectPayment) {
+    items.push({
+      key: 'cancel',
+      label: 'Cancel order',
+      icon: 'x',
+      tone: 'danger',
+      dividerBefore: true,
+    })
+  }
+  return items
+}
+
+const getPaidOrderActions = (order: Order): ActionMenuItem[] => {
+  const items: ActionMenuItem[] = [{ key: 'timeline', label: 'Order timeline', icon: 'clock' }]
+  if (authStore.isAdmin) {
+    if (['pending', 'preparing'].includes(order.status)) {
+      items.push({ key: 'cancel', label: 'Cancel order', icon: 'x', tone: 'danger', dividerBefore: true })
+    }
+    items.push({
+      key: 'refund',
+      label: 'Issue refund',
+      icon: 'undo',
+      tone: 'danger',
+      dividerBefore: !['pending', 'preparing'].includes(order.status),
+    })
+  }
+  return items
+}
+
+const handleOrderMenuAction = (order: Order, key: string) => {
+  if (key === 'timeline') timelineOrder.value = order
+  else if (key === 'cancel') orderToCancel.value = order
+  else if (key === 'refund') refundTarget.value = order
+}
 
 const servingFilter = ref<ServingFilterKey>('all')
 const kitchenFilter = ref<KitchenFilterKey>('all')

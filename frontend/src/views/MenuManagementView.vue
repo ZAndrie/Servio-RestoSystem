@@ -270,7 +270,11 @@
                 :label="item.is_available ? 'Available' : 'Sold out'"
                 @update:model-value="menuStore.toggleAvailability(item.id)"
               />
-              <BaseButton variant="outline" size="sm" @click="openEditor(item)">Edit</BaseButton>
+              <ActionMenu
+                :items="getDishActions(item)"
+                :label="`Actions for ${item.name}`"
+                @select="handleDishAction(item, $event)"
+              />
             </div>
           </li>
         </ul>
@@ -358,9 +362,11 @@
                 </td>
 
                 <td class="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
-                  <BaseButton variant="ghost" size="sm" @click="openEditor(item)">
-                    Edit
-                  </BaseButton>
+                  <ActionMenu
+                    :items="getDishActions(item)"
+                    :label="`Actions for ${item.name}`"
+                    @select="handleDishAction(item, $event)"
+                  />
                 </td>
               </tr>
             </tbody>
@@ -379,7 +385,7 @@
         <p class="text-sm text-[var(--color-muted)]">
           Reusable checkout discounts shown on Cashier payment screens.
         </p>
-        <BaseButton variant="ghost" size="sm" icon="refresh" :loading="isLoadingPromos" @click="loadPromos(false)">
+        <BaseButton variant="subtle" size="xs" icon="refresh" :loading="isLoadingPromos" @click="loadPromos(false)">
           Refresh
         </BaseButton>
       </div>
@@ -426,9 +432,12 @@
                   @update:model-value="handleTogglePromo(promo)"
                 />
               </td>
-              <td class="py-3 px-4 text-right whitespace-nowrap space-x-1">
-                <BaseButton variant="ghost" size="sm" @click="openPromoModal(promo)">Edit</BaseButton>
-                <BaseButton variant="ghost" size="sm" icon="trash" @click="handleDeletePromo(promo)">Remove</BaseButton>
+              <td class="py-3 px-4 text-right whitespace-nowrap">
+                <ActionMenu
+                  :items="getPromoActions(promo)"
+                  :label="`Actions for ${promo.name}`"
+                  @select="handlePromoAction(promo, $event)"
+                />
               </td>
             </tr>
           </tbody>
@@ -675,20 +684,19 @@
                 maxlength="60"
                 class="flex-1 min-h-[38px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
               />
-              <BaseButton variant="primary" size="sm" :loading="isSavingCategory" @click="handleUpdateCategory(cat.id)">Save</BaseButton>
-              <BaseButton variant="ghost" size="sm" @click="editingCategoryId = null">Cancel</BaseButton>
+              <BaseButton variant="primary" size="xs" :loading="isSavingCategory" @click="handleUpdateCategory(cat.id)">Save</BaseButton>
+              <BaseButton variant="subtle" size="xs" @click="editingCategoryId = null">Cancel</BaseButton>
             </template>
             <template v-else>
               <div class="min-w-0">
                 <p class="text-sm font-semibold text-[var(--color-ink)] truncate">{{ cat.name }}</p>
                 <p class="text-xs text-[var(--color-muted)] tabular-nums">{{ categoryItemCount(cat.id) }} dishes</p>
               </div>
-              <div class="flex items-center gap-1 shrink-0">
-                <BaseButton variant="ghost" size="sm" @click="startEditCategory(cat.id, cat.name)">Rename</BaseButton>
-                <BaseButton variant="ghost" size="sm" icon="trash" :disabled="categoryItemCount(cat.id) > 0 || isSavingCategory" @click="handleDeleteCategory(cat.id)">
-                  Delete
-                </BaseButton>
-              </div>
+              <ActionMenu
+                :items="getCategoryActions(cat)"
+                :label="`Actions for ${cat.name}`"
+                @select="handleCategoryAction(cat, $event)"
+              />
             </template>
           </li>
         </ul>
@@ -883,6 +891,8 @@ import { useBranchStore } from '@/stores/branch'
 import { useMenuStore } from '@/stores/menu'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency } from '@/utils/format'
+import ActionMenu from '@/components/base/ActionMenu.vue'
+import type { ActionMenuItem } from '@/components/base/ActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseCombobox from '@/components/base/BaseCombobox.vue'
 import type { ComboboxOption } from '@/components/base/BaseCombobox.vue'
@@ -900,6 +910,65 @@ const route = useRoute()
 const branchStore = useBranchStore()
 const menuStore = useMenuStore()
 const toastStore = useToastStore()
+
+const getDishActions = (item: MenuItem): ActionMenuItem[] => [
+  { key: 'edit', label: 'Edit dish', icon: 'pencil' },
+  {
+    key: 'stock',
+    label: branchStore.hasMultipleBranches && isSecondaryBranch.value ? 'Branch stock & price' : 'Daily stock',
+    icon: 'layers',
+  },
+  {
+    key: 'toggle',
+    label: item.is_available ? 'Mark sold out' : 'Mark available',
+    icon: item.is_available ? 'eye-off' : 'check',
+  },
+]
+
+const handleDishAction = (item: MenuItem, key: string) => {
+  if (key === 'edit') openEditor(item)
+  else if (key === 'stock') openStockModal(item)
+  else if (key === 'toggle') void menuStore.toggleAvailability(item.id)
+}
+
+const getPromoActions = (promo: Promo): ActionMenuItem[] => [
+  { key: 'edit', label: 'Edit promo', icon: 'pencil' },
+  {
+    key: 'toggle',
+    label: promo.is_active ? 'Pause promo' : 'Activate promo',
+    icon: promo.is_active ? 'eye-off' : 'check',
+  },
+  {
+    key: 'delete',
+    label: 'Remove promo',
+    icon: 'trash',
+    tone: 'danger',
+    dividerBefore: true,
+  },
+]
+
+const handlePromoAction = (promo: Promo, key: string) => {
+  if (key === 'edit') openPromoModal(promo)
+  else if (key === 'toggle') void handleTogglePromo(promo)
+  else if (key === 'delete') void handleDeletePromo(promo)
+}
+
+const getCategoryActions = (cat: { id: number; name: string }): ActionMenuItem[] => [
+  { key: 'rename', label: 'Rename', icon: 'pencil' },
+  {
+    key: 'delete',
+    label: 'Delete category',
+    icon: 'trash',
+    tone: 'danger',
+    dividerBefore: true,
+    disabled: categoryItemCount(cat.id) > 0 || isSavingCategory.value,
+  },
+]
+
+const handleCategoryAction = (cat: { id: number; name: string }, key: string) => {
+  if (key === 'rename') startEditCategory(cat.id, cat.name)
+  else if (key === 'delete') void handleDeleteCategory(cat.id)
+}
 
 const activeBranchObj = computed(
   () =>

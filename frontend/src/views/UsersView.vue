@@ -146,12 +146,13 @@
                 </span>
                 <button
                   type="button"
-                  class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+                  class="inline-flex items-center gap-1 h-7 touch-extend-44 px-2.5 rounded-full bg-[var(--color-bg)] border border-[var(--color-line)] hover:border-[var(--color-line-strong)] hover:bg-[var(--color-surface-alt)] text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)] whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer"
                   :aria-pressed="Boolean(revealedUserIds[staff.id])"
                   :aria-label="revealedUserIds[staff.id] ? `Hide email for ${staff.name}` : `Show email for ${staff.name}`"
                   @click="toggleRevealEmail(staff.id)"
                 >
-                  {{ revealedUserIds[staff.id] ? 'Hide' : 'Show email' }}
+                  <BaseIcon :name="revealedUserIds[staff.id] ? 'eye-off' : 'eye'" :size="13" />
+                  <span>{{ revealedUserIds[staff.id] ? 'Hide' : 'Show' }}</span>
                 </button>
               </div>
             </div>
@@ -177,37 +178,26 @@
               :disabled="staff.id === authStore.user?.id || !canManageUser(staff)"
               @update:model-value="handleToggleActive(staff)"
             />
-            <div class="flex flex-wrap items-center gap-1.5">
-              <BaseButton v-if="canManageUser(staff)" variant="ghost" size="sm" @click="openEditModal(staff)">
-                Edit
-              </BaseButton>
-              <BaseButton v-if="canManageUser(staff)" variant="outline" size="sm" @click="openResetModal(staff)">
-                Reset password
-              </BaseButton>
-              <BaseButton
-                v-if="staff.id !== authStore.user?.id && canManageUser(staff)"
-                variant="ghost"
-                size="sm"
-                icon="trash"
-                @click="deleteTarget = staff"
-              >
-                Delete
-              </BaseButton>
-            </div>
+            <ActionMenu
+              v-if="getStaffActions(staff).length > 0"
+              :items="getStaffActions(staff)"
+              :label="`Actions for ${staff.name}`"
+              @select="handleStaffAction(staff, $event)"
+            />
           </div>
         </li>
       </ul>
 
       <!-- Tablet / Desktop Table -->
       <div class="hidden md:block overflow-x-auto">
-        <table class="w-full text-left text-base">
+        <table class="w-full text-left text-sm">
           <thead>
-            <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/60 text-sm text-[var(--color-muted)]">
-              <th class="py-3.5 px-5 font-semibold">Staff member</th>
-              <th class="py-3.5 px-4 font-semibold">Sign-in email</th>
-              <th class="py-3.5 px-4 font-semibold">Role</th>
-              <th class="py-3.5 px-4 font-semibold">Status</th>
-              <th class="py-3.5 px-5 font-semibold text-right">Actions</th>
+            <tr class="border-b border-[var(--color-line)] bg-[var(--color-bg)]/60 text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
+              <th class="py-3 px-5 font-semibold">Staff member</th>
+              <th class="py-3 px-4 font-semibold">Sign-in email</th>
+              <th class="py-3 px-4 font-semibold">Role</th>
+              <th class="py-3 px-4 font-semibold">Status</th>
+              <th class="py-3 px-5 font-semibold text-right">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-[var(--color-line)]">
@@ -217,42 +207,43 @@
               class="transition-ui"
               :class="!staff.is_active ? 'bg-[var(--color-surface-alt)]/50 opacity-75' : 'hover:bg-[var(--color-bg)]/50'"
             >
-              <td class="py-4 px-5 text-base font-semibold text-[var(--color-ink)]">
+              <td class="py-3.5 px-5 text-sm sm:text-[15px] font-semibold text-[var(--color-ink)]">
                 {{ staff.name }}
               </td>
-              <td class="py-4 px-4">
+              <td class="py-3.5 px-4">
                 <div class="flex items-center gap-2">
-                  <span class="text-sm sm:text-base text-[var(--color-muted)]">
+                  <span class="text-sm text-[var(--color-muted)] tabular-nums">
                     {{ revealedUserIds[staff.id] ? staff.email : maskEmail(staff.email) }}
                   </span>
                   <button
                     type="button"
-                    class="min-h-[44px] px-2.5 rounded-[var(--radius-input)] text-sm font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)] transition-ui cursor-pointer"
+                    class="inline-flex items-center gap-1 h-7 touch-extend-44 px-2.5 rounded-full bg-[var(--color-bg)] border border-[var(--color-line)] hover:border-[var(--color-line-strong)] hover:bg-[var(--color-surface-alt)] text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-ink)] whitespace-nowrap shrink-0 transition-all duration-150 cursor-pointer"
                     :aria-pressed="Boolean(revealedUserIds[staff.id])"
                     :aria-label="revealedUserIds[staff.id] ? `Hide email for ${staff.name}` : `Show email for ${staff.name}`"
                     @click="toggleRevealEmail(staff.id)"
                   >
-                    {{ revealedUserIds[staff.id] ? 'Hide' : 'Show email' }}
+                    <BaseIcon :name="revealedUserIds[staff.id] ? 'eye-off' : 'eye'" :size="13" />
+                    <span>{{ revealedUserIds[staff.id] ? 'Hide' : 'Show' }}</span>
                   </button>
                 </div>
               </td>
-              <td class="py-4 px-4">
+              <td class="py-3.5 px-4">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span
-                    class="inline-flex items-center px-2.5 py-1 rounded-[var(--radius-input)] text-sm font-medium border"
+                    class="inline-flex items-center px-2.5 py-0.5 rounded-[6px] text-xs sm:text-[13px] font-medium border whitespace-nowrap"
                     :class="staff.is_owner ? 'bg-[var(--color-accent-subtle)] text-[var(--color-accent)] border-[var(--color-accent)]/30 font-semibold' : 'bg-[var(--color-surface-alt)] text-[var(--color-ink)] border-[var(--color-line)]'"
                   >
                     {{ formatUserRoleLabel(staff) }}
                   </span>
                   <span
                     v-if="branchStore.hasMultipleBranches"
-                    class="inline-flex items-center px-2 py-1 rounded-[var(--radius-input)] text-xs font-medium bg-[var(--color-bg)] border border-[var(--color-line)] text-[var(--color-muted)]"
+                    class="inline-flex items-center px-2 py-0.5 rounded-[6px] text-xs font-medium bg-[var(--color-bg)] border border-[var(--color-line)] text-[var(--color-muted)] whitespace-nowrap"
                   >
                     {{ formatStaffBranchLabel(staff) }}
                   </span>
                 </div>
               </td>
-              <td class="py-4 px-4">
+              <td class="py-3.5 px-4 whitespace-nowrap">
                 <BaseSwitch
                   :model-value="staff.is_active"
                   :label="staff.is_active ? 'Active' : 'Inactive'"
@@ -260,29 +251,14 @@
                   @update:model-value="handleToggleActive(staff)"
                 />
               </td>
-              <td class="py-4 px-5 text-right">
-                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
-                  <BaseButton v-if="canManageUser(staff)" variant="ghost" size="sm" @click="openEditModal(staff)">
-                    Edit
-                  </BaseButton>
-                  <BaseButton
-                    v-if="canManageUser(staff)"
-                    variant="outline"
-                    size="sm"
-                    @click="openResetModal(staff)"
-                  >
-                    Reset password
-                  </BaseButton>
-                  <BaseButton
-                    v-if="staff.id !== authStore.user?.id && canManageUser(staff)"
-                    variant="ghost"
-                    size="sm"
-                    icon="trash"
-                    @click="deleteTarget = staff"
-                  >
-                    Delete
-                  </BaseButton>
-                </div>
+              <td class="py-3.5 px-5 text-right whitespace-nowrap">
+                <ActionMenu
+                  v-if="getStaffActions(staff).length > 0"
+                  :items="getStaffActions(staff)"
+                  :label="`Actions for ${staff.name}`"
+                  @select="handleStaffAction(staff, $event)"
+                />
+                <span v-else class="text-xs text-[var(--color-muted)]">—</span>
               </td>
             </tr>
             <tr v-if="filteredStaffList.length === 0">
@@ -784,6 +760,8 @@ import { useAuthStore } from '@/stores/auth'
 import { useBranchStore } from '@/stores/branch'
 import { useToastStore } from '@/stores/toast'
 import { maskEmail } from '@/utils/format'
+import ActionMenu from '@/components/base/ActionMenu.vue'
+import type { ActionMenuItem } from '@/components/base/ActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
@@ -794,6 +772,30 @@ import BaseSwitch from '@/components/base/BaseSwitch.vue'
 const authStore = useAuthStore()
 const branchStore = useBranchStore()
 const toastStore = useToastStore()
+
+const getStaffActions = (staff: User): ActionMenuItem[] => {
+  if (!canManageUser(staff)) return []
+  const items: ActionMenuItem[] = [
+    { key: 'edit', label: 'Edit account', icon: 'pencil' },
+    { key: 'reset', label: 'Reset password', icon: 'key' },
+  ]
+  if (staff.id !== authStore.user?.id) {
+    items.push({
+      key: 'delete',
+      label: 'Delete account',
+      icon: 'trash',
+      tone: 'danger',
+      dividerBefore: true,
+    })
+  }
+  return items
+}
+
+const handleStaffAction = (staff: User, key: string) => {
+  if (key === 'edit') openEditModal(staff)
+  else if (key === 'reset') openResetModal(staff)
+  else if (key === 'delete') deleteTarget.value = staff
+}
 
 const roleOptions: SelectOption<Role>[] = [
   { label: 'Hostess', value: 'hostess' },

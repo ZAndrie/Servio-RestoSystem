@@ -247,15 +247,12 @@
             </template>
           </button>
 
-          <button
+          <ActionMenu
             v-if="authStore.isAdmin"
-            type="button"
-            class="min-h-[32px] px-2.5 rounded-[var(--radius-input)] border border-[var(--color-line)] bg-[var(--color-bg)] hover:border-[var(--color-line-strong)] hover:bg-[var(--color-surface-alt)] text-xs font-semibold text-[var(--color-muted)] hover:text-[var(--color-ink)] transition-ui cursor-pointer shrink-0"
-            :aria-label="`Edit ${friendlyTableName(entry.table.table_number)}`"
-            @click="openTableEditor(entry.table)"
-          >
-            Edit
-          </button>
+            :items="getTableActions(entry)"
+            :label="`Actions for ${friendlyTableName(entry.table.table_number)}`"
+            @select="handleTableAction(entry, $event)"
+          />
         </div>
       </article>
     </section>
@@ -574,6 +571,8 @@ import { useCartStore } from '@/stores/cart'
 import { useToastStore } from '@/stores/toast'
 import { formatCurrency, formatElapsedClock, formatOrderTarget, formatTableLabel, getManilaGreeting } from '@/utils/format'
 import { useTicker } from '@/composables/useTicker'
+import ActionMenu from '@/components/base/ActionMenu.vue'
+import type { ActionMenuItem } from '@/components/base/ActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDialog from '@/components/base/BaseDialog.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
@@ -582,6 +581,16 @@ interface TableEntry {
   table: DiningTable
   order: Order | null
   isOccupied: boolean
+}
+
+const getTableActions = (entry: TableEntry): ActionMenuItem[] => [
+  { key: 'open', label: entry.order ? 'Manage / View bill' : 'Seat & order', icon: 'arrow-right' },
+  { key: 'edit', label: 'Edit table', icon: 'pencil' },
+]
+
+const handleTableAction = (entry: TableEntry, key: string) => {
+  if (key === 'open') handleTableTap(entry)
+  else if (key === 'edit') openTableEditor(entry.table)
 }
 
 const router = useRouter()
