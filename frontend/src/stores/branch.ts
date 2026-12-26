@@ -51,6 +51,23 @@ export const useBranchStore = defineStore('branch', () => {
 
   const hasMultipleBranches = computed(() => branches.value.length > 1)
 
+  const branchOptions = computed(() =>
+    branches.value.map((b) => ({
+      label: `${b.name} (${b.code})`,
+      value: String(b.id),
+    })),
+  )
+
+  const scopeOptions = computed(() => [
+    { label: 'All Branches', value: 'all' },
+    ...branchOptions.value,
+  ])
+
+  function setScopeFromSelect(value: string | number): void {
+    const raw = String(value)
+    void setBranchScope(raw === 'all' ? 'all' : Number(raw))
+  }
+
   const activeBranchId = computed<number | null>(() => {
     if (!authStore.isAuthenticated || !authStore.user) return null
     if (authStore.user.branch_id != null) {
@@ -225,6 +242,9 @@ export const useBranchStore = defineStore('branch', () => {
     canSwitchBranches,
     defaultBranch,
     hasMultipleBranches,
+    branchOptions,
+    scopeOptions,
+    setScopeFromSelect,
     activeBranchId,
     writeBranchId,
     activeBranch,

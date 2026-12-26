@@ -66,11 +66,11 @@
             <label for="archive-start" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
               From
             </label>
-            <input
+            <BaseDatePicker
               id="archive-start"
               v-model="archiveStartDate"
-              type="date"
-              class="w-full sm:w-[144px] h-[38px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              aria-label="From date"
+              class="w-full sm:w-[152px]"
               @change="loadArchiveOrders"
             />
           </div>
@@ -79,11 +79,11 @@
             <label for="archive-end" class="block text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
               To
             </label>
-            <input
+            <BaseDatePicker
               id="archive-end"
               v-model="archiveEndDate"
-              type="date"
-              class="w-full sm:w-[144px] h-[38px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              aria-label="To date"
+              class="w-full sm:w-[152px]"
               @change="loadArchiveOrders"
             />
           </div>
@@ -244,6 +244,7 @@ import RefundOrderModal from '@/components/RefundOrderModal.vue'
 import ActionMenu from '@/components/base/ActionMenu.vue'
 import type { ActionMenuItem } from '@/components/base/ActionMenu.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseDatePicker from '@/components/base/BaseDatePicker.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
 
 type ArchiveStatusFilter = 'all' | 'paid' | 'cancelled'

@@ -103,17 +103,15 @@
           <label for="menu-branch-select" class="text-xs font-semibold text-[var(--color-muted)]">
             Branch:
           </label>
-          <select
+          <BaseSelect
             id="menu-branch-select"
-            :value="String(branchStore.writeBranchId)"
+            :model-value="String(branchStore.writeBranchId)"
+            :options="branchStore.branchOptions"
+            size="sm"
             aria-label="Select branch for menu stock and pricing"
-            class="min-h-[34px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-xs font-semibold text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none cursor-pointer"
-            @change="onMenuBranchChange"
-          >
-            <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
-              {{ b.name }} ({{ b.code }})
-            </option>
-          </select>
+            class="!w-[190px]"
+            @update:model-value="onMenuBranchChange"
+          />
         </div>
       </div>
 
@@ -981,8 +979,8 @@ const isSecondaryBranch = computed(
   () => Boolean(activeBranchObj.value && !activeBranchObj.value.is_default),
 )
 
-const onMenuBranchChange = (event: Event) => {
-  const nextId = Number((event.target as HTMLSelectElement).value)
+const onMenuBranchChange = (value: string | number) => {
+  const nextId = Number(value)
   if (Number.isInteger(nextId) && nextId > 0) {
     void branchStore.setBranchScope(nextId)
   }

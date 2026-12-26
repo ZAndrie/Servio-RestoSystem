@@ -90,6 +90,7 @@
 html {
   scroll-behavior: smooth;
   scroll-padding-top: 6rem;
+  accent-color: var(--color-accent);
   font-kerning: normal;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

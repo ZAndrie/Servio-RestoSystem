@@ -361,19 +361,12 @@
           <label for="staff-branch" class="block text-sm font-medium text-[var(--color-ink)]">
             Assigned branch
           </label>
-          <select
+          <BaseSelect
             id="staff-branch"
             v-model="newStaffBranchValue"
+            :options="getStaffBranchOptions(newStaff.role)"
             aria-label="Assigned branch"
-            class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-          >
-            <option v-if="newStaff.role === 'admin' && authStore.isSuperAdmin" value="all">
-              All Branches (Multi-Store Manager)
-            </option>
-            <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
-              {{ b.name }} ({{ b.code }})
-            </option>
-          </select>
+          />
         </div>
 
         <div class="space-y-1.5">
@@ -690,19 +683,12 @@
           <label for="edit-staff-branch" class="block text-sm font-medium text-[var(--color-ink)]">
             Assigned branch
           </label>
-          <select
+          <BaseSelect
             id="edit-staff-branch"
             v-model="editFormBranchValue"
+            :options="getStaffBranchOptions(editForm.role)"
             aria-label="Edit assigned branch"
-            class="w-full min-h-[40px] px-3 rounded-[var(--radius-input)] bg-[var(--color-bg)] border border-[var(--color-line)] text-sm text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-          >
-            <option v-if="editForm.role === 'admin' && authStore.isSuperAdmin" value="all">
-              All Branches (Multi-Store Manager)
-            </option>
-            <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
-              {{ b.name }} ({{ b.code }})
-            </option>
-          </select>
+          />
         </div>
       </form>
 
@@ -810,6 +796,16 @@ const createRoleOptions = computed<SelectOption<Role>[]>(() => {
   }
   return roleOptions.filter((opt) => opt.value !== 'admin')
 })
+
+const getStaffBranchOptions = (role: Role): SelectOption<string>[] => {
+  if (role === 'admin' && authStore.isSuperAdmin) {
+    return [
+      { label: 'All Branches (Multi-Store Manager)', value: 'all' },
+      ...branchStore.branchOptions,
+    ]
+  }
+  return branchStore.branchOptions
+}
 
 const editRoleOptions = computed<SelectOption<Role>[]>(() => {
   if (authStore.isSuperAdmin || editTarget.value?.role === 'admin') {

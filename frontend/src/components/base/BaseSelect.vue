@@ -10,9 +10,16 @@
       :aria-labelledby="ariaLabelledby"
       :aria-label="!ariaLabelledby ? ariaLabel || placeholder : undefined"
       :aria-invalid="invalid || undefined"
-      class="w-full min-h-[40px] px-3.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-base text-left flex items-center justify-between gap-2 transition-ui focus:border-[var(--color-accent)] focus:outline-none"
+      class="w-full rounded-[var(--radius-input)] border text-left flex items-center justify-between gap-2 transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]/30"
       :class="[
-        invalid ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)] hover:border-[var(--color-line-strong)]',
+        size === 'sm' ? 'min-h-[36px] h-[36px] px-2.5 text-xs sm:text-sm' : 'min-h-[40px] px-3.5 text-base',
+        tone === 'dark'
+          ? invalid
+            ? 'bg-white/[0.06] border-[var(--color-kds-berry)] text-white'
+            : 'bg-white/[0.06] border-white/15 hover:border-white/30 text-white'
+          : invalid
+            ? 'bg-[var(--color-bg)] border-[var(--color-berry)]'
+            : 'bg-[var(--color-bg)] border-[var(--color-line)] hover:border-[var(--color-line-strong)]',
         disabled ? 'opacity-55 cursor-not-allowed' : 'cursor-pointer',
       ]"
       @click="toggleOpen"
@@ -20,15 +27,19 @@
     >
       <span
         class="truncate"
-        :class="selectedOption ? 'text-[var(--color-ink)] font-medium' : 'text-[var(--color-muted)]'"
+        :class="
+          tone === 'dark'
+            ? selectedOption ? 'text-white font-semibold' : 'text-[var(--color-sidebar-muted)]'
+            : selectedOption ? 'text-[var(--color-ink)] font-medium' : 'text-[var(--color-muted)]'
+        "
       >
         {{ selectedOption ? selectedOption.label : placeholder }}
       </span>
       <BaseIcon
         name="chevron-down"
-        :size="16"
+        :size="size === 'sm' ? 14 : 16"
         :custom-class="[
-          'text-[var(--color-muted)] shrink-0 optical-chevron transition-transform duration-150',
+          tone === 'dark' ? 'text-[var(--color-sidebar-muted)] shrink-0 optical-chevron transition-transform duration-150' : 'text-[var(--color-muted)] shrink-0 optical-chevron transition-transform duration-150',
           isOpen ? 'rotate-180' : '',
         ].join(' ')"
       />
@@ -42,29 +53,39 @@
         role="listbox"
         :aria-label="ariaLabel || placeholder"
         :style="dropdownStyle"
-        class="fixed z-[80] rounded-[var(--radius-card)] bg-[var(--color-surface)] border border-[var(--color-line)] shadow-[var(--shadow-float)] overflow-hidden"
+        class="fixed z-[85] rounded-[var(--radius-card)] border shadow-[var(--shadow-float)] overflow-hidden"
+        :class="
+          tone === 'dark'
+            ? 'bg-[#1a1816] border-white/15 text-white'
+            : 'bg-[var(--color-surface)] border-[var(--color-line)] text-[var(--color-ink)]'
+        "
       >
-        <ul class="max-h-52 overflow-y-auto p-1.5 space-y-0.5">
+        <ul class="max-h-56 overflow-y-auto p-1.5 space-y-0.5">
           <li
             v-for="(option, idx) in options"
             :key="option.value"
             role="option"
             :aria-selected="option.value === modelValue"
-            class="min-h-[40px] px-3 py-1.5 rounded-[var(--radius-input)] flex items-center justify-between gap-2 cursor-pointer transition-ui select-none"
-            :class="
-              idx === activeIndex
-                ? 'bg-[var(--color-accent-subtle)] text-[var(--color-ink)]'
-                : 'text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)]'
-            "
+            class="rounded-[var(--radius-input)] px-3 flex items-center justify-between gap-2 cursor-pointer transition-ui select-none"
+            :class="[
+              size === 'sm' ? 'min-h-[34px] py-1 text-xs sm:text-sm' : 'min-h-[40px] py-1.5 text-base',
+              tone === 'dark'
+                ? idx === activeIndex
+                  ? 'bg-white/12 text-white'
+                  : 'text-white/90 hover:bg-white/8'
+                : idx === activeIndex
+                  ? 'bg-[var(--color-accent-subtle)] text-[var(--color-ink)]'
+                  : 'text-[var(--color-ink)] hover:bg-[var(--color-surface-alt)]',
+            ]"
             @mouseenter="activeIndex = idx"
             @mousedown.prevent="selectOption(option)"
           >
-            <span class="truncate text-base font-medium">{{ option.label }}</span>
+            <span class="truncate font-medium">{{ option.label }}</span>
             <BaseIcon
               v-if="option.value === modelValue"
               name="check"
-              :size="16"
-              custom-class="text-[var(--color-accent)] shrink-0"
+              :size="size === 'sm' ? 14 : 16"
+              :custom-class="tone === 'dark' ? 'text-[var(--color-accent-bright)] shrink-0' : 'text-[var(--color-accent)] shrink-0'"
             />
           </li>
         </ul>
@@ -93,6 +114,8 @@ const props = withDefaults(
     disabled?: boolean
     invalid?: boolean
     id?: string
+    size?: 'sm' | 'md'
+    tone?: 'light' | 'dark'
   }>(),
   {
     placeholder: 'Select option...',
@@ -101,6 +124,8 @@ const props = withDefaults(
     disabled: false,
     invalid: false,
     id: undefined,
+    size: 'md',
+    tone: 'light',
   },
 )
 
@@ -126,16 +151,18 @@ const updateDropdownPosition = () => {
   const spaceBelow = window.innerHeight - rect.bottom - 12
   const spaceAbove = rect.top - 12
   const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow
+  const dropdownWidth = Math.max(rect.width, props.size === 'sm' ? 190 : rect.width)
+  const left = Math.max(10, Math.min(rect.left, window.innerWidth - dropdownWidth - 10))
 
   dropdownStyle.value = openUpward
     ? {
-        left: `${rect.left}px`,
-        width: `${rect.width}px`,
+        left: `${left}px`,
+        width: `${dropdownWidth}px`,
         bottom: `${window.innerHeight - rect.top + 6}px`,
       }
     : {
-        left: `${rect.left}px`,
-        width: `${rect.width}px`,
+        left: `${left}px`,
+        width: `${dropdownWidth}px`,
         top: `${rect.bottom + 6}px`,
       }
 }

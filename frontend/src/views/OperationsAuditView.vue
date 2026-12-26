@@ -18,28 +18,25 @@
             class="flex items-center gap-1.5"
           >
             <label for="audit-branch-filter" class="sr-only">Filter branch</label>
-            <select
+            <BaseSelect
               id="audit-branch-filter"
-              :value="String(branchStore.selectedScope)"
+              :model-value="String(branchStore.selectedScope)"
+              :options="branchStore.scopeOptions"
+              size="sm"
               aria-label="Filter operations branch"
-              class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm font-semibold text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none cursor-pointer"
-              @change="onBranchFilterChange"
-            >
-              <option value="all">All Branches</option>
-              <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
-                {{ b.name }} ({{ b.code }})
-              </option>
-            </select>
+              class="!w-[178px]"
+              @update:model-value="branchStore.setScopeFromSelect"
+            />
           </div>
           <div v-if="activeTab === 'closeout' && authStore.isAdmin" class="flex items-center gap-1.5">
             <label for="closeout-shift-date" class="text-xs font-medium text-[var(--color-muted)]">
               Shift date
             </label>
-            <input
+            <BaseDatePicker
               id="closeout-shift-date"
               v-model="shiftDate"
-              type="date"
-              class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm font-medium tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
+              aria-label="Shift date"
+              class="w-[152px]"
               @change="loadCloseoutData(true)"
             />
           </div>
@@ -119,19 +116,19 @@
     <section v-if="activeTab === 'done'" aria-label="Completed orders" class="space-y-4">
       <div v-if="authStore.isAdmin" class="flex flex-wrap items-center justify-end gap-2">
         <label for="done-start" class="text-xs font-medium text-[var(--color-muted)]">From</label>
-        <input
+        <BaseDatePicker
           id="done-start"
           v-model="auditStartDate"
-          type="date"
-          class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm tabular-nums text-[var(--color-ink)]"
+          aria-label="Completed orders start date"
+          class="w-[152px]"
           @change="loadAuditData"
         />
         <label for="done-end" class="text-xs font-medium text-[var(--color-muted)]">To</label>
-        <input
+        <BaseDatePicker
           id="done-end"
           v-model="auditEndDate"
-          type="date"
-          class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm tabular-nums text-[var(--color-ink)]"
+          aria-label="Completed orders end date"
+          class="w-[152px]"
           @change="loadAuditData"
         />
       </div>
@@ -479,19 +476,19 @@
 
         <div v-if="authStore.isAdmin" class="flex flex-wrap items-center gap-2">
           <label for="audit-start" class="text-xs font-medium text-[var(--color-muted)]">From</label>
-          <input
+          <BaseDatePicker
             id="audit-start"
             v-model="auditStartDate"
-            type="date"
-            class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm tabular-nums text-[var(--color-ink)]"
+            aria-label="Refunds and cancellations start date"
+            class="w-[152px]"
             @change="loadAuditData"
           />
           <label for="audit-end" class="text-xs font-medium text-[var(--color-muted)]">To</label>
-          <input
+          <BaseDatePicker
             id="audit-end"
             v-model="auditEndDate"
-            type="date"
-            class="min-h-[36px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm tabular-nums text-[var(--color-ink)]"
+            aria-label="Refunds and cancellations end date"
+            class="w-[152px]"
             @change="loadAuditData"
           />
         </div>
@@ -596,17 +593,14 @@ import { useToastStore } from '@/stores/toast'
 import type { AuditReport, ShiftCloseout, ShiftCloseoutSummary } from '@/types'
 import { formatCurrency, formatDateTimePH, getManilaDateISO } from '@/utils/format'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseDatePicker from '@/components/base/BaseDatePicker.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 
 type AuditFilterType = 'all' | 'refunds' | 'cancellations' | 'force_clears'
 
 const authStore = useAuthStore()
 const branchStore = useBranchStore()
 const toastStore = useToastStore()
-
-const onBranchFilterChange = (event: Event) => {
-  const raw = (event.target as HTMLSelectElement).value
-  void branchStore.setBranchScope(raw === 'all' ? 'all' : Number(raw))
-}
 
 watch(
   () => branchStore.scopeVersion,

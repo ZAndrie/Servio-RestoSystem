@@ -41,23 +41,15 @@
         <div v-if="branchStore.branches.length > 0" class="hidden xl:block px-1">
           <div v-if="branchStore.canSwitchBranches && branchStore.hasMultipleBranches" class="space-y-1">
             <label for="sidebar-branch-select" class="sr-only">Active Branch</label>
-            <select
+            <BaseSelect
               id="sidebar-branch-select"
-              :value="String(branchStore.selectedScope)"
+              :model-value="String(branchStore.selectedScope)"
+              :options="branchStore.scopeOptions"
+              size="sm"
+              tone="dark"
               aria-label="Active Branch"
-              class="w-full min-h-[32px] px-2.5 rounded-[var(--radius-input)] bg-white/[0.06] border border-white/12 text-xs font-semibold text-white focus:border-[var(--color-accent-bright)] focus:outline-none cursor-pointer"
-              @change="onBranchSelectChange"
-            >
-              <option value="all" class="bg-[#181615] text-white">All Branches</option>
-              <option
-                v-for="b in branchStore.branches"
-                :key="b.id"
-                :value="String(b.id)"
-                class="bg-[#181615] text-white"
-              >
-                {{ b.name }} ({{ b.code }})
-              </option>
-            </select>
+              @update:model-value="branchStore.setScopeFromSelect"
+            />
           </div>
           <div
             v-else
@@ -323,6 +315,7 @@ import { pendingStaffCount, userService } from '@/services/userService'
 import { formatDiscreetStaffName } from '@/utils/format'
 import AccountSecurityModal from '@/components/AccountSecurityModal.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import ServioLogo from '@/components/icons/ServioLogo.vue'
 
 interface NavItem {
@@ -365,12 +358,6 @@ watch(
   },
   { immediate: true },
 )
-
-const onBranchSelectChange = (event: Event) => {
-  const val = (event.target as HTMLSelectElement).value
-  const nextScope = val === 'all' ? 'all' : Number(val)
-  void branchStore.setBranchScope(nextScope)
-}
 
 watch(
   () => authStore.isAdmin && authStore.isAuthenticated && !authStore.mustChangePassword,

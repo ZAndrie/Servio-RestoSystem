@@ -10,19 +10,17 @@
             <h1 class="font-display text-lg sm:text-xl font-bold text-[var(--color-kds-ink)]">
               Kitchen Board
             </h1>
-            <select
+            <BaseSelect
               v-if="branchStore.canSwitchBranches && branchStore.hasMultipleBranches"
               id="kds-branch-select"
-              :value="String(branchStore.selectedScope)"
+              :model-value="String(branchStore.selectedScope)"
+              :options="branchStore.scopeOptions"
+              size="sm"
+              tone="dark"
               aria-label="Filter kitchen branch"
-              class="min-h-[30px] px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] border border-[var(--color-kds-line)] text-xs font-semibold text-[var(--color-kds-ink)] focus:border-[var(--color-kds-honey)] focus:outline-none cursor-pointer"
-              @change="onBranchChange"
-            >
-              <option value="all">All Branches</option>
-              <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
-                {{ b.name }} ({{ b.code }})
-              </option>
-            </select>
+              class="w-[180px]"
+              @update:model-value="branchStore.setScopeFromSelect"
+            />
             <span
               v-else
               class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[var(--radius-input)] bg-[var(--color-kds-surface)] border border-[var(--color-kds-line)] text-xs font-semibold text-[var(--color-kds-muted)]"
@@ -311,6 +309,7 @@ import { formatElapsedClock, formatOrderTarget, formatTimePH } from '@/utils/for
 import OrderCard from '@/components/OrderCard.vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import ServioLogo from '@/components/icons/ServioLogo.vue'
 
 const SOUND_MUTE_KEY = 'servio_kds_sound_muted'
@@ -492,11 +491,6 @@ const allDayDishTotals = computed(() => {
   }
   return Array.from(counts.values()).sort((a, b) => b.totalQty - a.totalQty || a.name.localeCompare(b.name))
 })
-
-const onBranchChange = (event: Event) => {
-  const raw = (event.target as HTMLSelectElement).value
-  void branchStore.setBranchScope(raw === 'all' ? 'all' : Number(raw))
-}
 
 const refreshBoard = async () => {
   if (isManualRefreshing.value) return

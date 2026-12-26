@@ -30,18 +30,15 @@
           class="flex items-center gap-1.5"
         >
           <label for="dashboard-branch-filter" class="sr-only">Filter branch</label>
-          <select
+          <BaseSelect
             id="dashboard-branch-filter"
-            :value="String(branchStore.selectedScope)"
+            :model-value="String(branchStore.selectedScope)"
+            :options="branchStore.scopeOptions"
+            size="sm"
             aria-label="Filter dashboard branch"
-            class="min-h-[34px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-surface)] border border-[var(--color-line)] text-xs sm:text-sm font-semibold text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none cursor-pointer"
-            @change="onHeaderBranchChange"
-          >
-            <option value="all">All Branches</option>
-            <option v-for="b in branchStore.branches" :key="b.id" :value="String(b.id)">
-              {{ b.name }} ({{ b.code }})
-            </option>
-          </select>
+            class="!w-[178px]"
+            @update:model-value="branchStore.setScopeFromSelect"
+          />
         </div>
         <BaseButton
           variant="subtle"
@@ -208,28 +205,26 @@
             <label for="report-start" class="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
               From
             </label>
-            <input
+            <BaseDatePicker
               id="report-start"
               v-model="startDate"
-              type="date"
-              :aria-invalid="isInvalidRange ? 'true' : undefined"
+              aria-label="Report start date"
+              :invalid="isInvalidRange"
               :aria-describedby="isInvalidRange ? 'date-range-error' : undefined"
-              class="min-h-[38px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm font-medium tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-              :class="isInvalidRange ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+              class="w-full sm:w-[152px]"
             />
           </div>
           <div class="flex items-center gap-1.5">
             <label for="report-end" class="text-xs font-semibold uppercase tracking-wider text-[var(--color-muted)]">
               To
             </label>
-            <input
+            <BaseDatePicker
               id="report-end"
               v-model="endDate"
-              type="date"
-              :aria-invalid="isInvalidRange ? 'true' : undefined"
+              aria-label="Report end date"
+              :invalid="isInvalidRange"
               :aria-describedby="isInvalidRange ? 'date-range-error' : undefined"
-              class="min-h-[38px] px-2.5 rounded-[var(--radius-input)] bg-[var(--color-bg)] border text-sm font-medium tabular-nums text-[var(--color-ink)] focus:border-[var(--color-accent)] focus:outline-none"
-              :class="isInvalidRange ? 'border-[var(--color-berry)]' : 'border-[var(--color-line)]'"
+              class="w-full sm:w-[152px]"
             />
           </div>
         </div>
@@ -1179,7 +1174,9 @@ import {
   getManilaGreeting,
 } from '@/utils/format'
 import BaseButton from '@/components/base/BaseButton.vue'
+import BaseDatePicker from '@/components/base/BaseDatePicker.vue'
 import BaseIcon from '@/components/icons/BaseIcon.vue'
+import BaseSelect from '@/components/base/BaseSelect.vue'
 import SalesReportPrintModal from '@/components/SalesReportPrintModal.vue'
 import StatusBadge from '@/components/base/StatusBadge.vue'
 
@@ -1294,11 +1291,6 @@ watch(
   },
   { immediate: true },
 )
-
-const onHeaderBranchChange = (event: Event) => {
-  const raw = (event.target as HTMLSelectElement).value
-  void branchStore.setBranchScope(raw === 'all' ? 'all' : Number(raw))
-}
 
 watch([startDate, endDate], () => {
   if (!isInvalidRange.value) {
